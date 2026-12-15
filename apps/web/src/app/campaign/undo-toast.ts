@@ -25,7 +25,18 @@ const NOTICE_MS = 4000;
             <span class="min-w-0 break-words">Deleted "{{ u.title }}"{{ u.subpages ? ' and ' + u.subpages + (u.subpages === 1 ? ' subpage' : ' subpages') : '' }}</span>
             <span class="sr-only">Undo is available for {{ seconds }} seconds.</span>
             <span class="ml-auto flex items-center gap-1 max-sm:w-full">
-              <button type="button" class="min-h-[44px] rounded-md bg-accent px-3 py-1.5 font-semibold text-accent-ink max-sm:flex-1" [attr.aria-label]="'Undo delete of &quot;' + u.title + '&quot;'" [attr.aria-disabled]="busy() || null" [attr.aria-busy]="busy() || null" (click)="undo()">{{ busy() ? 'Undoing…' : 'Undo' }}</button>
+              <button type="button" class="min-h-[44px] rounded-md bg-accent px-3 py-1.5 font-semibold text-accent-ink max-sm:flex-1" [attr.aria-label]="'Undo delete of &quot;' + u.title + '&quot;'" [attr.aria-disabled]="$any(busy()) || null" [attr.aria-busy]="$any(busy()) || null" (click)="undo()">{{ busy() ? 'Undoing…' : 'Undo' }}</button>
+              <button type="button" class="min-h-[44px] min-w-[44px] rounded px-2 py-1 text-muted hover:text-ink" aria-label="Dismiss" (click)="dismiss()">✕</button>
+            </span>
+          </div>
+        }
+      } @else if (store.undoProperty(); as up) {
+        @if (!store.undoPropertyFailed()) {
+          <div class="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-panel px-4 py-3 text-sm shadow-xl" (mouseenter)="hovered.set(true)" (mouseleave)="hovered.set(false)" (focusin)="focused.set(true)" (focusout)="focused.set(false)">
+            <span class="min-w-0 break-words">Deleted the property "{{ up.label }}"</span>
+            <span class="sr-only">Undo is available for {{ seconds }} seconds.</span>
+            <span class="ml-auto flex items-center gap-1 max-sm:w-full">
+              <button type="button" class="min-h-[44px] rounded-md bg-accent px-3 py-1.5 font-semibold text-accent-ink max-sm:flex-1" [attr.aria-label]="'Undo delete of the property &quot;' + up.label + '&quot;'" [attr.aria-disabled]="$any(busy()) || null" [attr.aria-busy]="$any(busy()) || null" (click)="undoProperty()">{{ busy() ? 'Undoing…' : 'Undo' }}</button>
               <button type="button" class="min-h-[44px] min-w-[44px] rounded px-2 py-1 text-muted hover:text-ink" aria-label="Dismiss" (click)="dismiss()">✕</button>
             </span>
           </div>
@@ -42,6 +53,13 @@ const NOTICE_MS = 4000;
           <button type="button" class="ml-auto min-h-[44px] min-w-[44px] rounded px-2 py-1 text-muted hover:text-ink" aria-label="Dismiss" (click)="dismiss()">✕</button>
         </div>
       }
+      @if (store.undoProperty() && store.undoPropertyFailed(); as why) {
+        <div class="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-panel px-4 py-3 text-sm shadow-xl">
+          <span class="min-w-0 break-words">{{ why }}</span>
+          <a #settingsLink class="cn-link" [routerLink]="['settings']" (click)="dismiss()">Settings</a>
+          <button type="button" class="ml-auto min-h-[44px] min-w-[44px] rounded px-2 py-1 text-muted hover:text-ink" aria-label="Dismiss" (click)="dismiss()">✕</button>
+        </div>
+      }
     </div>`,
 })
 export class UndoToast {
@@ -50,6 +68,7 @@ export class UndoToast {
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly trashLink = viewChild<ElementRef<HTMLElement>>('trashLink');
+  private readonly settingsLink = viewChild<ElementRef<HTMLElement>>('settingsLink');
   protected readonly seconds = UNDO_SECONDS;
   protected readonly hovered = signal(false);
   protected readonly focused = signal(false);
@@ -60,6 +79,7 @@ export class UndoToast {
     // A new or removed offer starts with a clean slate, so a replaced card cannot leave the next timer paused
     effect(() => {
       this.store.undo();
+      this.store.undoProperty();
       untracked(() => {
         this.hovered.set(false);
         this.focused.set(false);
@@ -70,6 +90,13 @@ export class UndoToast {
       const paused = this.hovered() || this.focused();
       if (!u || this.store.undoFailed() || paused) return;
       const t = setTimeout(() => untracked(() => this.store.dismissUndo()), UNDO_SECONDS * 1000);
+      onCleanup(() => clearTimeout(t));
+    });
+    effect((onCleanup) => {
+      const p = this.store.undoProperty();
+      const paused = this.hovered() || this.focused();
+      if (!p || this.store.undoPropertyFailed() || paused) return;
+      const t = setTimeout(() => untracked(() => this.store.dismissUndoProperty()), UNDO_SECONDS * 1000);
       onCleanup(() => clearTimeout(t));
     });
     effect((onCleanup) => {
@@ -98,15 +125,30 @@ export class UndoToast {
     }
   }
 
+  /** Undo a property-definition delete; the toast then confirms, or the alert card says why it failed. */
+  protected async undoProperty() {
+    if (this.busy()) return;
+    this.busy.set(true);
+    try {
+      await this.store.undoDeleteProperty();
+      this.hovered.set(false);
+      this.focused.set(false);
+      if (this.store.undoPropertyFailed()) afterNextRender(() => this.settingsLink()?.nativeElement.focus(), { injector: this.injector });
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   protected dismiss() {
     this.store.dismissUndo();
+    this.store.dismissUndoProperty();
     this.hovered.set(false);
     this.focused.set(false);
     this.focusMain();
   }
 
   protected onEscape() {
-    if (this.store.undo()) this.dismiss();
+    if (this.store.undo() || this.store.undoProperty()) this.dismiss();
   }
 
   /**

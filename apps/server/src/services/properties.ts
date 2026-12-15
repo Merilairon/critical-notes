@@ -1,6 +1,6 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import { generateKeyBetween } from 'fractional-indexing';
-import { normalizePropertyValue, type CreatePropertyInput, type PageType, type PropertyDefDto, type PropertyType, type UpdatePropertyInput } from '@cn/shared';
+import { normalizePropertyValue, type CreatePropertyInput, type PageType, type PropertyDefDto, type PropertyTrashDto, type PropertyType, type UpdatePropertyInput } from '@cn/shared';
 import type { AppDb } from '../db';
 import { pagePropertyValues, propertyDefs } from '../db/schema';
 import { badRequest, notFound } from '../lib/http';
@@ -35,14 +35,33 @@ function slugify(label: string): string {
 
 /** Campaign-wide custom properties (Notion-style typed fields) and their per-page values. */
 export class PropertyService {
+  private linksChanged: ((campaignId: string, defIds: string[]) => void) | null = null;
+
   constructor(private readonly db: AppDb) {}
 
-  list(campaignId: string): PropertyDefDto[] {
-    return this.db.select().from(propertyDefs).where(eq(propertyDefs.campaignId, campaignId)).orderBy(asc(propertyDefs.sortKey)).all().map(toDto);
+  /** Wired in createServices: the page index keeps pageLink property links, which a lifecycle change must update. */
+  onLinksChanged(handler: (campaignId: string, defIds: string[]) => void) {
+    this.linksChanged = handler;
   }
 
+  /** Live definitions (the trash is not included), so deleted ones and their values stay out of every read path. */
+  list(campaignId: string): PropertyDefDto[] {
+    return this.db
+      .select()
+      .from(propertyDefs)
+      .where(and(eq(propertyDefs.campaignId, campaignId), isNull(propertyDefs.deletedAt)))
+      .orderBy(asc(propertyDefs.sortKey))
+      .all()
+      .map(toDto);
+  }
+
+  /** Live definitions only: a deleted one answers "not found" to edits and delete. */
   private def(campaignId: string, id: string): DefRow {
-    const d = this.db.select().from(propertyDefs).where(and(eq(propertyDefs.id, id), eq(propertyDefs.campaignId, campaignId))).get();
+    const d = this.db
+      .select()
+      .from(propertyDefs)
+      .where(and(eq(propertyDefs.id, id), eq(propertyDefs.campaignId, campaignId), isNull(propertyDefs.deletedAt)))
+      .get();
     if (!d) throw notFound('Property not found');
     return d;
   }
@@ -83,9 +102,78 @@ export class PropertyService {
     return toDto(this.def(campaignId, id));
   }
 
+  /**
+   * Soft delete: sets `deletedAt`; the definition and its page values stay (hidden from every view) and restore
+   * brings them back. The permanent delete goes through `purge`, where the value cascade fires.
+   */
   remove(campaignId: string, id: string) {
     this.def(campaignId, id);
+    this.db.update(propertyDefs).set({ deletedAt: Date.now() }).where(eq(propertyDefs.id, id)).run();
+    this.linksChanged?.(campaignId, [id]);
+  }
+
+  /** Deleted definitions of a campaign, newest first (GM trash). */
+  trash(campaignId: string): PropertyTrashDto[] {
+    return this.db
+      .select({ id: propertyDefs.id, key: propertyDefs.key, label: propertyDefs.label, type: propertyDefs.type, dmOnly: propertyDefs.dmOnly, deletedAt: propertyDefs.deletedAt })
+      .from(propertyDefs)
+      .where(and(eq(propertyDefs.campaignId, campaignId), isNotNull(propertyDefs.deletedAt)))
+      .all()
+      .map((r) => ({ id: r.id, key: r.key, label: r.label, type: r.type as PropertyType, dmOnly: r.dmOnly, deletedAt: r.deletedAt as number }))
+      .sort((a, b) => b.deletedAt - a.deletedAt || a.id.localeCompare(b.id));
+  }
+
+  /**
+   * Brings back a deleted definition and its values on every page. Refused while a live definition has the same
+   * key (the check runs inside the transaction that clears `deletedAt`, so a same-key create cannot slip in; the
+   * partial unique index is the last line of defence).
+   */
+  restore(campaignId: string, id: string): PropertyDefDto {
+    const row = this.db.select().from(propertyDefs).where(and(eq(propertyDefs.id, id), eq(propertyDefs.campaignId, campaignId))).get();
+    if (!row) throw notFound('Property not found');
+    if (row.deletedAt === null) throw badRequest('This property is not deleted');
+    this.db.transaction((tx) => {
+      const clash = tx
+        .select({ id: propertyDefs.id, label: propertyDefs.label })
+        .from(propertyDefs)
+        .where(and(eq(propertyDefs.campaignId, campaignId), eq(propertyDefs.key, row.key), isNull(propertyDefs.deletedAt)))
+        .get();
+      if (clash) throw badRequest(`Cannot restore "${row.label}": a live property with the key "${row.key}" (${clash.label}) already exists; permanently delete the trashed one, or delete the new one first`);
+      tx.update(propertyDefs).set({ deletedAt: null }).where(eq(propertyDefs.id, id)).run();
+    });
+    this.linksChanged?.(campaignId, [id]);
+    return toDto(this.def(campaignId, id));
+  }
+
+  /** Permanently deletes a definition that is in the trash; its values go with it (the cascade). Returns the id. */
+  purge(campaignId: string, id: string): string {
+    const row = this.db.select({ deletedAt: propertyDefs.deletedAt }).from(propertyDefs).where(and(eq(propertyDefs.id, id), eq(propertyDefs.campaignId, campaignId))).get();
+    if (!row) throw notFound('Property not found');
+    if (row.deletedAt === null) throw badRequest('Only a deleted property can be purged');
     this.db.delete(propertyDefs).where(eq(propertyDefs.id, id)).run();
+    this.linksChanged?.(campaignId, [id]);
+    return id;
+  }
+
+  /** The newest `deletedAt` or `createdAt` of any definition (ms; 0 when none): the purger's clock sanity check. */
+  newestActivity(): number {
+    const r = this.db.select({ d: sql<number>`max(${propertyDefs.deletedAt})`, c: sql<number>`max(${propertyDefs.createdAt})` }).from(propertyDefs).get();
+    return Math.max(r?.d ?? 0, r?.c ?? 0);
+  }
+
+  /** Permanently deletes every definition deleted before `cutoff` (ms), in all campaigns. Returns how many. */
+  purgeExpired(cutoff: number): number {
+    const rows = this.db
+      .select({ id: propertyDefs.id, campaignId: propertyDefs.campaignId })
+      .from(propertyDefs)
+      .where(and(isNotNull(propertyDefs.deletedAt), lt(propertyDefs.deletedAt, cutoff)))
+      .all();
+    if (!rows.length) return 0;
+    const byCampaign = new Map<string, string[]>();
+    for (const r of rows) byCampaign.set(r.campaignId, [...(byCampaign.get(r.campaignId) ?? []), r.id]);
+    this.db.delete(propertyDefs).where(inArray(propertyDefs.id, rows.map((r) => r.id))).run();
+    for (const [campaignId, ids] of byCampaign) this.linksChanged?.(campaignId, ids);
+    return rows.length;
   }
 
   /** Values for pages, keyed by page id then property key. */

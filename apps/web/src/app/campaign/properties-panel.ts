@@ -193,6 +193,6 @@ export class PropertiesPanel {
 
   protected async removeDef(def: PropertyDefDto) {
     if (!(await this.confirm.ask({ title: 'Delete property?', message: `Delete the property "${def.label}" from every page in this campaign?`, confirmLabel: 'Delete property' }))) return;
-    await this.store.deleteProperty(def.id);
+    await this.store.deleteProperty(def);
   }
 }

@@ -34,6 +34,16 @@ export interface PropertyDefDto {
   refKind: string | null;
 }
 
+/** A deleted property definition in the GM trash; restore brings it and its page values back (purged after 30 days). */
+export interface PropertyTrashDto {
+  id: string;
+  key: string;
+  label: string;
+  type: PropertyType;
+  dmOnly: boolean;
+  deletedAt: number;
+}
+
 /** Validates a property value for a definition. Returns the normalized value or throws a message. */
 export function normalizePropertyValue(def: Pick<PropertyDefDto, 'type' | 'options'>, value: unknown): unknown {
   if (value === null || value === undefined || value === '') return null;

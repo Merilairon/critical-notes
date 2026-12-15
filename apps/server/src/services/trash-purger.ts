@@ -19,6 +19,8 @@ export interface TrashPurgerOptions {
   pages: { purgeExpired(cutoff: number): number; newestActivity?(): number };
   /** Templates deleted more than 30 days ago go too (task M4.7). */
   templates?: { purgeExpired(cutoff: number): number; newestActivity?(): number };
+  /** Property definitions deleted more than 30 days ago go too (task S2.2). */
+  properties?: { purgeExpired(cutoff: number): number; newestActivity?(): number };
   backups: { isRunning(): boolean };
   config: { dataDir: string };
   now?: () => number;
@@ -72,7 +74,11 @@ export class TrashPurger {
     // A wall clock far in the past would still be safe (nothing expires), one far in the future would purge too much; a clock
     // that went BACKWARDS is the sign of a reset clock, so skip the pass. Compared with the newest page change and our last run.
     const now = this.now();
-    const newest = Math.max(this.opts.pages.newestActivity?.() ?? 0, this.opts.templates?.newestActivity?.() ?? 0);
+    const newest = Math.max(
+      this.opts.pages.newestActivity?.() ?? 0,
+      this.opts.templates?.newestActivity?.() ?? 0,
+      this.opts.properties?.newestActivity?.() ?? 0,
+    );
     if (now < newest - CLOCK_MARGIN_MS || now < this.lastRunAt - CLOCK_MARGIN_MS) {
       this.log('Trash purge skipped: the system clock looks wrong (earlier than recent changes)');
       return null;
@@ -84,20 +90,22 @@ export class TrashPurger {
       // Pages and templates are isolated: one kind failing is logged and must not stop the other; the failure is reported
       // through `lastRunFailed` and the log, and both kinds are tried again at the next scheduled run.
       this.lastRunFailed = false;
-      const attempt = (kind: 'page' | 'template', purge: (cutoff: number) => number): number => {
+      const attempt = (kind: 'page' | 'template' | 'property', purge: (cutoff: number) => number): number => {
+        const plural = { page: 'pages', template: 'templates', property: 'properties' }[kind];
         try {
           const n = purge(cutoff);
-          if (n) this.log(`Trash: ${n} ${kind}${n === 1 ? '' : 's'} deleted more than 30 days ago removed for good`);
+          if (n) this.log(`Trash: ${n} ${n === 1 ? kind : plural} deleted more than 30 days ago removed for good`);
           return n;
         } catch (e) {
           this.lastRunFailed = true;
-          this.log(`Trash purge of ${kind}s failed: ${e instanceof Error ? e.message : 'unknown error'}; trying again tomorrow`);
+          this.log(`Trash purge of ${plural} failed: ${e instanceof Error ? e.message : 'unknown error'}; trying again tomorrow`);
           return 0;
         }
       };
       const n = attempt('page', (c) => this.opts.pages.purgeExpired(c));
       const t = this.opts.templates ? attempt('template', (c) => this.opts.templates!.purgeExpired(c)) : 0;
-      return n + t;
+      const p = this.opts.properties ? attempt('property', (c) => this.opts.properties!.purgeExpired(c)) : 0;
+      return n + t + p;
     } finally {
       this.running = false;
     }

@@ -399,6 +399,30 @@ export function campaignRoutes(deps: {
     return c.json({ ok: true });
   });
 
+  /** Deleted property definitions (GM only; restore brings the definition and its page values back). */
+  app.get('/:campaignId/properties/trash', (c) => {
+    const campaignId = c.req.param('campaignId');
+    campaigns.requireDm(campaignId, uid(c));
+    return c.json({ items: properties.trash(campaignId) });
+  });
+
+  app.post('/:campaignId/properties/:propertyId/restore', (c) => {
+    const campaignId = c.req.param('campaignId');
+    campaigns.requireDm(campaignId, uid(c));
+    const restored = properties.restore(campaignId, c.req.param('propertyId'));
+    audit('property.restored', { campaignId, propertyId: restored.id, key: restored.key, actor: uid(c) });
+    return c.json({ restored });
+  });
+
+  /** Permanent delete of a trashed property definition; its values go with it. Irreversible. */
+  app.delete('/:campaignId/properties/:propertyId/purge', (c) => {
+    const campaignId = c.req.param('campaignId');
+    campaigns.requireDm(campaignId, uid(c));
+    const purged = properties.purge(campaignId, c.req.param('propertyId'));
+    audit('property.purged', { campaignId, propertyId: purged, actor: uid(c) });
+    return c.json({ purged });
+  });
+
   // endregion
 
   // region Uploads

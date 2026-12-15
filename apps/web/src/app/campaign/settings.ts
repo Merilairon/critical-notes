@@ -2,7 +2,7 @@ import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { isSourceEnabled, isSourceEnabledByDefault } from '@cn/fivetools';
-import { PAGE_TYPE_ICONS, PAGE_TYPE_LABELS, PAGE_TYPES, type BlockDoc, type HomebrewSourceDto, type PageType, type SourceDto, type TemplateSummaryDto } from '@cn/shared';
+import { PAGE_TYPE_ICONS, PAGE_TYPE_LABELS, PAGE_TYPES, TRASH_RETENTION_DAYS, type BlockDoc, type HomebrewSourceDto, type PageType, type SourceDto, type TemplateSummaryDto } from '@cn/shared';
 import { api } from '../core/api';
 import { ContextService, withListedHomebrew } from '../core/context.service';
 import { HomebrewApi } from '../homebrew/homebrew-api';
@@ -11,12 +11,13 @@ import { errorMessage } from '../core/http.interceptor';
 import { BlockView } from '../blocks/block-view';
 import { BlockEditor } from '../editor/block-editor';
 import { CampaignStore } from './campaign.store';
+import { DeletedProperties } from './deleted-properties';
 import { EditionMigrationPanel } from './edition-migration';
 import { MembersPanel } from './members-panel';
 
 @Component({
   selector: 'cn-campaign-settings',
-  imports: [BlockEditor, BlockView, EditionMigrationPanel, MembersPanel, RouterLink],
+  imports: [BlockEditor, BlockView, DeletedProperties, EditionMigrationPanel, MembersPanel, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `@if (store.campaign(); as c) {
     <div class="mx-auto w-full max-w-4xl p-4 sm:p-6">
@@ -76,6 +77,12 @@ import { MembersPanel } from './members-panel';
         </div>
       </section>
 
+      <section class="mt-4 rounded-xl border border-line bg-panel p-4" aria-label="Deleted properties">
+        <h2 class="mb-1 font-semibold">Deleted properties</h2>
+        <p class="text-sm text-muted">Property definitions deleted from a page's property panel stay here for {{ retention }} days (restoring one brings back its value on every page), then they are removed for good.</p>
+        <cn-deleted-properties />
+      </section>
+
       <section class="mt-4 rounded-xl border border-line bg-panel p-4" aria-label="Homebrew">
         <h2 class="mb-1 font-semibold">Homebrew</h2>
         <p class="mb-2 text-sm text-muted">Choose which of your homebrew sources this campaign uses. Players see that content in the campaign's reference.</p>
@@ -132,6 +139,7 @@ import { MembersPanel } from './members-panel';
 export class CampaignSettings {
   protected readonly store = inject(CampaignStore);
   protected readonly context = inject(ContextService);
+  protected readonly retention = TRASH_RETENTION_DAYS;
   protected readonly message = signal('');
   protected readonly isError = signal(false);
   private readonly sourceList = httpResource<{ sources: SourceDto[] }>(() => (this.store.isGm() ? { url: api.sources, params: this.context.params() } : undefined));

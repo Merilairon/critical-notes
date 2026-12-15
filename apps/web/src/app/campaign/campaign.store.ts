@@ -5,6 +5,7 @@ import { isGameMaster, type MemberDto, type CampaignDto, type CreatePageInput, t
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../core/auth.service';
 import { ContextService } from '../core/context.service';
+import { errorMessage } from '../core/http.interceptor';
 
 /** State for one campaign workspace: campaign settings and the page tree. Provided by the campaign shell. */
 @Injectable()
@@ -19,6 +20,9 @@ export class CampaignStore {
   /** The latest page delete, offered as "Deleted · Undo" by the campaign shell. */
   readonly undo = signal<{ pageId: string; title: string; subpages: number } | null>(null);
   readonly undoFailed = signal(false);
+  /** The latest property-definition delete, offered the same way. `error` holds why an undo failed (a key clash). */
+  readonly undoProperty = signal<{ id: string; label: string } | null>(null);
+  readonly undoPropertyFailed = signal<string | null>(null);
   /** Short confirmation text (no button), e.g. after an undo. */
   readonly toast = signal<string | null>(null);
   readonly loading = signal(true);
@@ -105,9 +109,10 @@ export class CampaignStore {
     const page = this.byId().get(pageId);
     const subpages = this.countDescendants(pageId);
     await firstValueFrom(this.http.delete(this.base(`/pages/${pageId}`)));
-    // Offer Undo before the reload: the page is gone even if the reload fails
+    // Offer Undo before the reload: the page is gone even if the reload fails; one undo offer at a time
     this.toast.set(null);
     this.undoFailed.set(false);
+    this.dismissUndoProperty();
     if (page) this.undo.set({ pageId, title: page.title, subpages });
     await this.reloadPages();
   }
@@ -152,9 +157,19 @@ export class CampaignStore {
     if (this.undo()?.pageId === pageId) this.dismissUndo();
   }
 
+  /** Settings restored or purged this property definition: a toast still offering it must go. */
+  clearUndoPropertyFor(id: string) {
+    if (this.undoProperty()?.id === id) this.dismissUndoProperty();
+  }
+
   dismissUndo() {
     this.undo.set(null);
     this.undoFailed.set(false);
+  }
+
+  dismissUndoProperty() {
+    this.undoProperty.set(null);
+    this.undoPropertyFailed.set(null);
   }
 
   /** Updates a page's summary fields locally after an edit (title, icon, type) without refetching the tree. */
@@ -186,9 +201,34 @@ export class CampaignStore {
     return def;
   }
 
-  async deleteProperty(id: string) {
-    await firstValueFrom(this.http.delete(this.base(`/properties/${id}`)));
-    this.propertyDefs.update((list) => list.filter((d) => d.id !== id));
+  /** Deletes a property definition (recoverable for 30 days) and offers "Undo" for UNDO_SECONDS. */
+  async deleteProperty(def: Pick<PropertyDefDto, 'id' | 'label'>) {
+    await firstValueFrom(this.http.delete(this.base(`/properties/${def.id}`)));
+    this.propertyDefs.update((list) => list.filter((d) => d.id !== def.id));
+    // Offer Undo after the call: only a delete that really happened is offered; one undo offer at a time
+    this.dismissUndo();
+    this.dismissUndoProperty();
+    this.undoProperty.set({ id: def.id, label: def.label });
+  }
+
+  /** Undoes the most recent property delete. Returns whether it worked (otherwise `undoPropertyFailed` says why). */
+  async undoDeleteProperty(): Promise<boolean> {
+    const u = this.undoProperty();
+    const campaignId = this.id();
+    if (!u) return false;
+    const stale = () => this.undoProperty() !== u || this.id() !== campaignId;
+    try {
+      await firstValueFrom(this.http.post(this.base(`/properties/${u.id}/restore`), {}));
+      if (this.id() !== campaignId) return true;
+      await this.reloadProperties().catch(() => undefined);
+      if (stale()) return true;
+      this.dismissUndoProperty();
+      this.toast.set(`Restored the property "${u.label}"`);
+      return true;
+    } catch (err) {
+      if (!stale()) this.undoPropertyFailed.set(errorMessage(err));
+      return false;
+    }
   }
 
   /** Set by the shell so tree actions can open pages. */

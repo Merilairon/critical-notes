@@ -7,8 +7,9 @@ import type { Hono } from 'hono';
 import { internalAuth, type AppEnv, type InternalAuth } from '../auth/session';
 
 const ID = '[^/?#]+';
-// Only the read of the trash (`GET /campaigns/:cid/trash`) is allowed. `DELETE /campaigns/:cid/pages/:pid/purge` is deliberately
-// absent: purge is irreversible, so it never becomes available to assistants.
+// Only the reads of the trash (`GET /campaigns/:cid/trash`, `GET /campaigns/:cid/properties/trash`) are allowed. The page and
+// property purges (`DELETE .../pages/:pid/purge`, `DELETE .../properties/:id/purge`) are deliberately absent: a purge is
+// irreversible, so it never becomes available to assistants.
 const ROUTES: [string, RegExp][] = [
   ['GET', new RegExp(`^/api/campaigns(/${ID}(/(pages|properties|search|members|encounters|inventory)(/${ID})?)?)?$`)],
   ['GET', new RegExp(`^/api/campaigns/${ID}/trash$`)],
@@ -21,7 +22,7 @@ const ROUTES: [string, RegExp][] = [
   // `trash` (the trash list) and `export` (a file download) are fixed routes, not template ids. The id here may hold no
   // whitespace or control character, so `trash\n` cannot slip past the lookahead; `/:id/purge` never matches (ids have no slash).
   ['GET', new RegExp(`^/api/templates(/(?!(?:trash|export)$)[^/?#\\s\\x00-\\x1f]+)?$`)],
-  ['POST', new RegExp(`^/api/campaigns/${ID}/(pages(/from-template|/${ID}/(move|restore))?|properties|encounters|inventory/(items|coins))$`)],
+  ['POST', new RegExp(`^/api/campaigns/${ID}/(pages(/from-template|/${ID}/(move|restore))?|properties(/${ID}/restore)?|encounters|inventory/(items|coins))$`)],
   ['POST', new RegExp(`^/api/homebrew/(sources(/${ID}/entities)?|entities/${ID}/restore)$`)],
   ['POST', new RegExp(`^/api/campaigns/${ID}/pages/${ID}/history/-?\\d{1,15}/restore$`)],
   ['POST', /^\/api\/templates$/],

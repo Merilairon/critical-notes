@@ -31,6 +31,7 @@ import {
   npcFacets,
   pageLinks,
   pages,
+  pagePropertyValues,
   pageTags,
   pageViewers,
   questFacets,
@@ -207,6 +208,21 @@ export class PageService {
 
   private sanitizeBody(body: unknown) {
     return sanitizeDoc(body, { newId: newBlockId }).doc as BlockDoc;
+  }
+
+  /**
+   * Reindexes the pages that hold a value for a property definition whose lifecycle changed (soft delete, restore,
+   * purge): the page index keeps pageLink property links, which must follow the definition in and out of the trash.
+   */
+  reindexWithDef(campaignId: string, defIds: string[]) {
+    if (!defIds.length) return;
+    const rows = this.db
+      .select({ pageId: pagePropertyValues.pageId })
+      .from(pagePropertyValues)
+      .innerJoin(pages, eq(pages.id, pagePropertyValues.pageId))
+      .where(and(eq(pages.campaignId, campaignId), inArray(pagePropertyValues.defId, defIds)))
+      .all();
+    for (const r of rows) this.reindex(campaignId, r.pageId);
   }
 
   /** Recomputes backlinks, entity references and search text for a page. */

@@ -150,6 +150,12 @@ async function main() {
   const found0 = await admin1.req('GET', `/api/campaigns/${cid}/search?q=Wyvernkeep`);
   expect(found0.json.pages.length === 1, 'the page is found by search before the backup');
 
+  step = 'a deleted property definition (task S2.2)';
+  const prop = await admin1.req('POST', `/api/campaigns/${cid}/properties`, { label: 'Drill ledger', type: 'text' });
+  expect(prop.status === 201, 'property definition created');
+  expect((await admin1.req('PATCH', `/api/campaigns/${cid}/pages/${page.json.id}`, { revision: page.json.revision, props: { drill_ledger: 'Backup-time value' } })).status === 200, 'the property value is set on the page');
+  expect((await admin1.req('DELETE', `/api/campaigns/${cid}/properties/${prop.json.id}`)).status === 200, 'the definition is deleted (it goes to the trash, the value stays hidden)');
+
   step = 'backup (server running)';
   const backup = admin(['backup'], port);
   expect(backup.code === 0, `backup exits 0 (${backup.err.split('\n').pop()})`);
@@ -191,6 +197,18 @@ async function main() {
   expect(found.json.pages.length === 1, 'the search index was rebuilt on the first start (page found)');
   const none = await after.req('GET', `/api/campaigns/${cid}/search?q=Written`);
   expect(none.json.pages.length === 0, 'the search index has no hit for work that was rolled back');
+
+  step = 'the deleted definition survived the backup and restore';
+  const liveProps = await after.req('GET', `/api/campaigns/${cid}/properties`);
+  expect(JSON.stringify(liveProps.json).includes('drill_ledger') === false, 'the deleted definition is not live after the restore');
+  const propTrash = await after.req('GET', `/api/campaigns/${cid}/properties/trash`);
+  expect(propTrash.json.items?.length === 1 && propTrash.json.items[0].key === 'drill_ledger', 'the deleted definition is in the trash');
+  const hiddenPage = await after.req('GET', `/api/campaigns/${cid}/pages/${page.json.id}`);
+  expect(JSON.stringify(hiddenPage.json).includes('Backup-time value') === false, 'its value is hidden while the definition is deleted');
+  const propBack = await after.req('POST', `/api/campaigns/${cid}/properties/${propTrash.json.items[0].id}/restore`, {});
+  expect(propBack.status === 200, 'the definition restores over HTTP');
+  const valueBack = await after.req('GET', `/api/campaigns/${cid}/pages/${page.json.id}`);
+  expect(JSON.stringify(valueBack.json).includes('Backup-time value'), 'the value came back with the definition');
   await server.stop();
   log('PASSED');
 }

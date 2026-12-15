@@ -423,7 +423,9 @@ describe('restore building blocks: carry-over of live restrictions (design 8.1)'
   it('an unreadable, absent or too-old live database yields liveCompared false and applies nothing', async () => {
     const a = pair('');
     expect((await prepareRestoredDatabase(a.staged, { live: null, now: NOW })).carry.liveCompared).toBe(false);
-    const old = dbAtLevel(LEVELS - 2, 'oldlive.sqlite'); // lacks users.disabled_at (added by 0006)
+    // A level from before 0006_accounts, so it lacks users.disabled_at however many migrations are added later
+    const beforeAccounts = loadJournal().findIndex((e) => e.tag === '0006_accounts');
+    const old = dbAtLevel(beforeAccounts, 'oldlive.sqlite');
     const oldDb = new Database(old, { readonly: true });
     const b = pair('');
     const report = await prepareRestoredDatabase(b.staged, { live: oldDb, now: NOW });

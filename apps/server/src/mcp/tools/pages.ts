@@ -1,7 +1,7 @@
 /** Pages: read as Markdown, create, edit, move, delete and restore; custom properties. */
 import type { BlockDocument } from '@cn/blocks';
 import { docToMarkdown, markdownToDoc } from '@cn/blocks/markdown';
-import { isGameMaster, PAGE_TYPES, PROPERTY_TYPES, type CampaignDto, type PageDto, type PageType, type PropertyDefDto, type TrashEntryDto } from '@cn/shared';
+import { isGameMaster, PAGE_TYPES, PROPERTY_TYPES, type CampaignDto, type PageDto, type PageType, type PropertyDefDto, type PropertyTrashDto, type TrashEntryDto } from '@cn/shared';
 import { z } from 'zod';
 import { ApiError, path } from '../api';
 import type { RestoreResult, RevisionDetail, RevisionListItem } from '../../services/page-history';
@@ -198,13 +198,46 @@ export function pageTools(t: Tools) {
 
   t.read(
     'list_trash',
-    'List deleted pages',
-    'Lists the deleted pages of a campaign that can still be restored, newest first (game masters only; players get an error). Each item is a deleted page with id, title, type, icon, subpageCount (subpages deleted together with it, restored with it) and deletedAt (epoch milliseconds). Titles only, no page text. Deleted pages are removed for good 30 days after deletion. Use the id with restore_page.',
+    'List the trash',
+    'Lists what a game master deleted and can still bring back (game masters only; players get an error). "pages": deleted pages, newest first, each with id, title, type, icon, subpageCount (subpages deleted together with it, restored with it) and deletedAt (epoch milliseconds); titles only, no page text. "properties": deleted custom property definitions, each with id, key, label, type and deletedAt. Everything is removed for good 30 days after deletion. Use a page id with restore_page, and a property key or id with restore_property.',
     z.object({ campaignId }),
     async ({ campaignId: cid }) => {
-      const { items } = await t.api.get<{ items: TrashEntryDto[] }>(path`/api/campaigns/${cid}/trash`);
-      return { data: items.map(({ id, title, type, icon, subpageCount, deletedAt }) => ({ id, title, type, icon, subpageCount, deletedAt })) };
+      const [pages, properties] = await Promise.all([
+        t.api.get<{ items: TrashEntryDto[] }>(path`/api/campaigns/${cid}/trash`),
+        t.api.get<{ items: PropertyTrashDto[] }>(path`/api/campaigns/${cid}/properties/trash`),
+      ]);
+      return {
+        data: {
+          pages: pages.items.map(({ id, title, type, icon, subpageCount, deletedAt }) => ({ id, title, type, icon, subpageCount, deletedAt })),
+          properties: properties.items.map(({ id, key, label, type, deletedAt }) => ({ id, key, label, type, deletedAt })),
+        },
+      };
     },
+  );
+
+  t.write(
+    'restore_property',
+    'Restore a deleted property',
+    'Brings back a deleted custom property definition and its value on every page (within 30 days of the deletion). Refused while a live property with the same key exists: then permanently delete the trashed one in the app, or the new one first. Give the key (from list_trash), or the id when several deleted ones share the key.',
+    z.object({
+      campaignId,
+      key: z.string().min(1).max(60).optional().describe('The key of the deleted property (from list_trash)'),
+      propertyId: z.string().min(1).max(64).optional().describe('The id of the deleted property (from list_trash), when several deleted ones share the key'),
+    }),
+    async ({ campaignId: cid, key, propertyId }) => {
+      const { items } = await t.api.get<{ items: PropertyTrashDto[] }>(path`/api/campaigns/${cid}/properties/trash`);
+      let id = propertyId ?? null;
+      if (!id) {
+        if (!key) throw new ToolError('Give key or propertyId (from list_trash)');
+        const matches = items.filter((p) => p.key === key);
+        if (!matches.length) throw new ToolError(`No deleted property "${key}"`);
+        if (matches.length > 1) throw new ToolError(`Several deleted properties have the key "${key}": give the id (${matches.map((m) => m.id).join(', ')})`);
+        id = matches[0]!.id;
+      }
+      const { restored } = await t.api.post<{ restored: PropertyDefDto }>(path`/api/campaigns/${cid}/properties/${id}/restore`);
+      return { data: restored };
+    },
+    { idempotent: true },
   );
 
   t.write(
@@ -309,14 +342,14 @@ export function pageTools(t: Tools) {
   t.write(
     'delete_property',
     'Delete a custom property',
-    'Permanently deletes a custom property: its definition and its value on every page of the campaign. There is no undo. Ask the user first, name the property, and only call again with confirm: true after they agree; without confirm: true nothing is deleted.',
+    'Deletes a custom property: the definition goes to the trash and its value on every page is hidden until it is restored (restore_property, within 30 days; after that it is removed for good). Ask the user first, name the property, and only call again with confirm: true after they agree; without confirm: true nothing is deleted.',
     z.object({
       campaignId,
       key: z.string().min(1).max(60),
       confirm: z
         .boolean()
         .optional()
-        .describe('Must be true or nothing is deleted. Ask the user first: the definition and its values on every page are lost, with no undo.'),
+        .describe('Must be true or nothing is deleted. Ask the user first: the definition and its values on every page are hidden (restorable for 30 days, then gone for good).'),
     }),
     async ({ campaignId: cid, key, confirm }) => {
       // Players and outsiders fall through to the old path, so they get the same refusal whatever `confirm` says.
@@ -326,11 +359,11 @@ export function pageTools(t: Tools) {
       if (!def) throw new ToolError(`No property "${key}"`);
       if (isGameMaster(campaign.role) && confirm !== true) {
         throw new ToolError(
-          `Not deleted: this would permanently delete the property "${def.label}" (${key}), its definition and its value on every page of the campaign. There is no undo. Ask the user whether to go ahead; if they agree, call delete_property again with confirm: true.`,
+          `Not deleted: this would delete the property "${def.label}" (${key}), its definition and its value on every page of the campaign. It can be brought back with restore_property for 30 days; after that it is gone for good. Ask the user whether to go ahead; if they agree, call delete_property again with confirm: true.`,
         );
       }
       await t.api.delete(path`/api/campaigns/${cid}/properties/${def.id}`);
-      return { data: { deleted: key } };
+      return { data: { deleted: key, restoreWith: `restore_property with key "${key}"` } };
     },
     { destructive: true },
   );

@@ -88,9 +88,12 @@ beforeAll(async () => {
   await dm.post(`${base()}/properties`, { label: 'Mood', type: 'text' });
   await dm.post(`${base()}/properties`, { label: 'Sentinel stash', type: 'text', dmOnly: true });
   await dm.post(`${base()}/properties`, { label: 'Contact', type: 'pageLink' });
+  // A deleted property definition (S2.2): its value stays in the database but must be gone from every view, for players and GMs alike
+  const goneLedger = await dm.post(`${base()}/properties`, { label: 'Gone ledger', type: 'text' });
+  ids['goneLedger'] = goneLedger.body.id;
   await create('town', { title: 'Town', visibility: 'all' });
   await patch('town', {
-    props: { secret_motive: 'SENTINEL motive', mood: 'calm', sentinel_stash: 'SENTINEL stash value', contact: ids['hidden'] },
+    props: { secret_motive: 'SENTINEL motive', mood: 'calm', sentinel_stash: 'SENTINEL stash value', contact: ids['hidden'], gone_ledger: 'SENTINEL deleted property value' },
     body: doc(
       para('Welcome to town.'),
       para('SENTINEL dm paragraph', { visibility: 'dm' }),
@@ -102,6 +105,8 @@ beforeAll(async () => {
       { type: 'callout', content: [para('Visible tip'), para('SENTINEL nested dm', { visibility: 'dm' })] },
     ),
   });
+  // Only now is the definition deleted: the value must vanish from every view while it stays in the database
+  expect((await dm.delete(`${base()}/properties/${goneLedger.body.id}`)).status).toBe(200);
 
   // An NPC whose statblock is the DM's own homebrew
   await create('npc', { type: 'npc', title: 'Grik', visibility: 'all' });
@@ -223,6 +228,10 @@ describe('sentinel crawl: nothing DM-only reaches a player', () => {
     expect((await get(`${base()}/trash`)).status).toBe(403);
     expect((await player.delete(`${base()}/pages/${ids['trashed']}/purge`)).status).toBe(403);
     expect((await get(`${base()}/pages/${ids['trashed']}`)).status).toBe(404);
+    // The property trash and its actions are GM-only too (S2.2)
+    expect((await get(`${base()}/properties/trash`)).status).toBe(403);
+    expect((await player.post(`${base()}/properties/${ids['goneLedger']}/restore`, {})).status).toBe(403);
+    expect((await player.delete(`${base()}/properties/${ids['goneLedger']}/purge`)).status).toBe(403);
     // History holds what the live page no longer shows (task N1.3): the GM check comes first, so a player gets the same refusal
     // for a visible page, a hidden one, their own character and a page that does not exist, and never a body
     for (const key of ['histo', 'town', 'hidden', 'selectedOther', 'pc', 'trashed']) {
@@ -245,6 +254,8 @@ describe('sentinel crawl: nothing DM-only reaches a player', () => {
     await post(`${base()}/query`, { filter: { where: [{ field: 'facet.statblockUid', op: 'exists' }] } });
     await post(`${base()}/query`, { filter: { where: [{ field: 'props.secret_motive', op: 'exists' }] } });
     await post(`${base()}/query`, { filter: { sort: { field: 'prop.sentinel_stash', dir: 'desc' } } });
+    // A deleted definition's values are gone from the query engine too
+    await post(`${base()}/query`, { filter: { where: [{ field: 'props.gone_ledger', op: 'exists' }] } });
     for (const q of ['sentinel', 'door', 'town', 'secret', 'motive']) await get(`${base()}/search?q=${q}`);
     await get(`${base()}/properties`);
     await get(`${base()}/members`);
@@ -313,6 +324,7 @@ describe('sentinel crawl: nothing DM-only reaches a player', () => {
     expect((await dm.get(`${base()}/pages/${ids['histo']}`)).body.revision).toBe(histoRevision); // the refused restore wrote nothing
     const trash = await read('list_trash', { campaignId });
     expect(trash.isError).toBe(true);
+    expect((await read('restore_property', { campaignId, key: 'gone_ledger' })).isError).toBe(true);
     const tools = (await mcp.listTools()).tools;
     outputs.push(JSON.stringify(tools));
 
@@ -436,6 +448,7 @@ describe('sentinel crawl: nothing DM-only reaches a player', () => {
     const town = (await dm.get(`${base()}/pages/${ids['town']}`)).body;
     expect(JSON.stringify(town)).toContain('SENTINEL dm paragraph');
     expect(town.props.secret_motive).toBe('SENTINEL motive');
+    expect(town.props).not.toHaveProperty('gone_ledger'); // a deleted definition is gone for the DM too
   });
 });
 

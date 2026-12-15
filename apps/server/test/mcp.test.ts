@@ -81,8 +81,8 @@ describe('API tokens', () => {
     expect(writer.find((t) => t.name === 'get_page')?.annotations).toMatchObject({ readOnlyHint: true });
     expect(writer.find((t) => t.name === 'get_page_history')?.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
     expect(writer.find((t) => t.name === 'restore_page_version')?.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
-    // 34 tools: 13 read, 21 write; a read token gets the 13
-    expect([writer.length, writer.filter((t) => t.annotations?.readOnlyHint).length, names.length]).toEqual([34, 13, 13]);
+    // 35 tools: 13 read, 22 write; a read token gets the 13
+    expect([writer.length, writer.filter((t) => t.annotations?.readOnlyHint).length, names.length]).toEqual([35, 13, 13]);
   });
 });
 
@@ -157,13 +157,13 @@ describe('pages through MCP', () => {
     const deleted = await callTool(mcp, 'delete_page', { campaignId, pageId: tavernId });
     expect(deleted.data.deleted).toEqual([tavernId, child.data.id]);
     const trash = await callTool(mcp, 'list_trash', { campaignId });
-    expect(trash.data).toEqual([expect.objectContaining({ id: tavernId, title: 'Stonehill Inn', subpageCount: 1 })]);
+    expect(trash.data.pages).toEqual([expect.objectContaining({ id: tavernId, title: 'Stonehill Inn', subpageCount: 1 })]);
     expect(JSON.stringify(trash.data)).not.toContain('body');
     expect((await dm.get(`${base()}/pages/${child.data.id}`)).status).toBe(404);
     const restored = await callTool(mcp, 'restore_page', { campaignId, pageId: tavernId });
     expect(restored.data.restored).toEqual([tavernId, child.data.id]);
     expect(((await dm.get(`${base()}/pages/${child.data.id}`)).body as { parentId: string }).parentId).toBe(tavernId);
-    expect((await callTool(mcp, 'list_trash', { campaignId })).data).toEqual([]);
+    expect((await callTool(mcp, 'list_trash', { campaignId })).data).toEqual({ pages: [], properties: [] });
   });
 
   it('creates a page from a template', async () => {
@@ -284,7 +284,7 @@ describe('delete_property asks for a confirmation', () => {
   const refused = (text: string, label: string) => {
     expect(text).toContain(`"${label}"`);
     expect(text).toContain('every page');
-    expect(text).toContain('no undo');
+    expect(text).toContain('restore_property');
     expect(text).toContain('confirm: true');
   };
 
@@ -319,7 +319,7 @@ describe('delete_property asks for a confirmation', () => {
     const key = await make('Doomed');
     const res = await callTool(mcp, 'delete_property', { campaignId, key, confirm: true });
     expect(res.isError).toBe(false);
-    expect(res.data).toEqual({ deleted: key });
+    expect(res.data).toEqual({ deleted: key, restoreWith: `restore_property with key "${key}"` });
     expect(await keys()).not.toContain(key);
   });
 

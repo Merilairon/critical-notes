@@ -70,6 +70,8 @@ export function createServices({ indexDb, db, config }: AppDeps) {
   const properties = new PropertyService(db);
   const pageSearch = new PageSearchIndex(indexDb);
   const pages = new PageService(db, properties, new PageIndexer(db, pageSearch), config.history);
+  // The page index keeps pageLink property links; a definition's lifecycle changes must reindex the pages holding its values
+  properties.onLinksChanged((campaignId, defIds) => pages.reindexWithDef(campaignId, defIds));
   const homebrew = new HomebrewService(db, homebrewIndex, indexDb, reload);
   const uploads = new UploadService(db, config.uploadsDir);
   const homebrewTransfer = new HomebrewTransfer(db, homebrew);
@@ -100,7 +102,7 @@ export function createServices({ indexDb, db, config }: AppDeps) {
   const backups = new BackupService({ db, config, hooks });
   // Built here, started by main.ts (off unless BACKUP_EVERY_HOURS is set)
   const backupScheduler = new BackupScheduler({ service: backups, config });
-  const trashPurger = new TrashPurger({ pages, templates, backups, config });
+  const trashPurger = new TrashPurger({ pages, templates, properties, backups, config });
   const historyPruner = new HistoryPruner({ db, backups, config });
   const pageHistory = new PageHistoryService(db, pages, properties);
   return { eventBus, eventStreams, pageHistory, backups, backupScheduler, trashPurger, historyPruner, userAdmin, apiTokens, visibility, transfer, migration, reference, homebrewIndex, campaigns, pages, homebrew, homebrewTransfer, properties, pageSearch, uploads, templates, encounters, trackers, inventory };
