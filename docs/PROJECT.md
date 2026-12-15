@@ -1124,6 +1124,8 @@ These come from the 1.3.1 certification (G3.1). They are small, independent of t
 
 Added 2026-11-01 by the Senior Project Manager at the owner's request, from the 1.3.1 certification. **Theme:** what an AI assistant or a stray click deletes can be undone or must be confirmed. It follows the emergency release 1.3.2 (§6e; it was 1.3.2 until that release was added the same day) and comes before 1.4. It changes the database (task S2.2), so its changelog needs an Upgrade note. Start it only after 1.3.2 has shipped.
 
+**Execution plan:** [docs/plans/1.3.3.md](plans/1.3.3.md) (written 2026-12-15, after 1.3.2 shipped): the code map verified at `v1.3.2`, the waves, per-task steps with evidence, the restore-collision decision for the owner, and the risks.
+
 ### [ ] Task S2.1: Confirmation for the other destructive AI-assistant tools
 **Owner**: MCP Builder · **QA**: API Tester, Code Reviewer
 **Description**: S1.5 made `delete_property` require `confirm: true`. Give the three tools it found without recovery the same gate, in the same way (strict boolean `confirm`; without it nothing is deleted and the answer names what would be deleted, that it cannot be undone and how to confirm; only game masters reach the gate, players and outsiders keep their old answers; `destructive: true` kept): `remove_inventory_item` (a hard delete), `delete_template` and `delete_encounter` (soft-deleted in the database but with no restore tool or UI). Re-read the S1.5 Done note for the choices made there (the schema stays strictly typed, so other types are refused by the input check). Templates and encounters have no restore option today; the refusal text must say that deleting them cannot be undone. Update the tool descriptions, the README MCP section and `docs/STATUS.md`.
