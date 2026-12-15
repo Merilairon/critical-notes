@@ -1252,7 +1252,7 @@ Every open alert on `main`, read through the GitHub API. V1.1 starts from this l
 | 3 | V1.6 |
 | 4 | G3.2 |
 
-### [ ] Task G3.2: Release 1.3.2 certification
+### [x] Task G3.2: Release 1.3.2 certification
 **Owner**: Reality Checker · **QA**: **Owner (human)**
 **Description**: Evidence that the release closes the alerts without changing the product: full gate, `pnpm audit` and `pnpm audit --prod` output before and after, `pnpm e2e`, phone project, `pnpm gate:drill`, Docker image built and the full e2e against it, an update from a 1.3.1 volume (no migration expected, so the check is that the campaigns are intact and `/api/health` shows 1.3.2). **After the owner's go-ahead to push** (§4: no push without it): the Dependabot and CodeQL alert lists on `main` are re-read and every alert is closed or dismissed with V1.1's reason; the tag is not pushed until that is true. Penetration Tester not needed: no behaviour changes; the Application Security Engineer's sign-off on V1.1, V1.4 and V1.5 stands in for it, and a Reality Checker NEEDS WORK on any alert still open is a blocker.
 **Depends on**: V1.1 to V1.6
