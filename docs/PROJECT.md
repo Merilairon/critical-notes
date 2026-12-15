@@ -1152,6 +1152,8 @@ Added 2026-11-01 by the Senior Project Manager at the owner's request, from the 
 
 Added 2026-11-01 by the Senior Project Manager at the owner's request, from the GitHub Security tab of `Merilairon/critical-notes` on `main` at v1.3.1. **Scope verified 2026-12-15 against the live lists** (`gh api repos/Merilairon/critical-notes/dependabot/alerts` and `.../code-scanning/alerts`; the full inventory is section 6e.0): **21 open Dependabot alerts** (2 critical, 7 high, 9 moderate, 3 low; all in `pnpm-lock.yaml`, all transitive) and **6 open CodeQL alerts** (4 high `js/polynomial-redos`, 2 medium `js/prototype-polluting-assignment`), **27 open in total**. Two packages of the 2026-11-01 screenshot no longer have an open alert (`deepmerge`, `minimatch`; they are out of V1.2 and V1.3), and Dependabot auto-dismissed four alerts (#13 `zod` high, #18, #19, #21 `undici` medium; V1.1 re-checks that they stay closed). `pnpm audit` may list findings that are not GitHub alerts, so the tasks work from the audit and the alert lists together, never from a screenshot alone.
 
+**Execution plan:** [docs/plans/1.3.2.md](plans/1.3.2.md) (written 2026-12-15): the wave order, per-task steps with the exact commands and evidence, the dependency paths (`pnpm why`), and the risks.
+
 ### 6e.0 Alert inventory, verified 2026-12-15
 
 Every open alert on `main`, read through the GitHub API. V1.1 starts from this list and re-reads the live lists (they move).
