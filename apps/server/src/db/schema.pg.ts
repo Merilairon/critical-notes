@@ -354,8 +354,10 @@ export const propertyDefs = pgTable(
     refKind: text('ref_kind'),
     sortKey: text('sort_key').notNull().default('a0'),
     createdAt: createdAt(),
+    /** Set while the definition is in the trash; its page values stay (restore brings them back). */
+    deletedAt: bigint('deleted_at', { mode: 'number' }),
   },
-  (t) => [uniqueIndex('property_defs_key').on(t.campaignId, t.key)],
+  (t) => [uniqueIndex('property_defs_key_live').on(t.campaignId, t.key).where(sql`${t.deletedAt} is null`)],
 );
 
 export const pagePropertyValues = pgTable(
