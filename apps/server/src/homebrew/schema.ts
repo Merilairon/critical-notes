@@ -60,7 +60,13 @@ export function homebrewValidator(): ValidateFunction {
   const ajv = createAjv();
   for (const file of listJson(dir)) {
     const id = relative(dir, file).replace(/\\/g, '/');
-    ajv.addSchema(JSON.parse(readFileSync(file, 'utf8')) as object, id);
+    const json = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+    // fast-uri >= 3.1.9 (a 2026-12 security fix) resolves relative $refs per WHATWG, so the id
+    // must keep the file's directory: only then does `../util.json` from `bestiary/bestiary.json`
+    // resolve to `util.json`. The files' own bare `$id`s (`bestiary.json`) worked only by
+    // accident on fast-uri's old normalization.
+    json.$id = id;
+    ajv.addSchema(json as object, id);
   }
   for (const url of REMOTE_STUBS) ajv.addSchema({ $defs: { lightArray: {}, wallArray: {} } }, url);
   compiled = ajv.getSchema('homebrew.json') ?? null;

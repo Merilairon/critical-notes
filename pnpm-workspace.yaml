@@ -9,3 +9,20 @@ allowBuilds:
   "@parcel/watcher": true
   lmdb: true
   msgpackr-extract: true
+
+# Release 1.3.2 (V1.2): 5etools-utils pins simple-git ^3.36.0 and the 3.x
+# line has no patched release; the four simple-git advisories need 4.x.
+# The app never imports 5etools-utils code (only its schema JSON), so
+# this only touches dead-in-this-app CLI code. Remove when 5etools-utils
+# is upgraded to a version that depends on simple-git >= 4.0.1.
+#
+# Release 1.3.2 (V1.2/V1.3): the patched versions below all satisfy the
+# parent packages' declared ranges; the overrides exist only to re-resolve
+# stale lockfile entries that `pnpm update` cannot reach transitively.
+# Drop each entry when the parent moves on its own. Evidence and routes:
+# docs/security/advisories-1.3.2.md.
+overrides:
+  '5etools-utils>simple-git': ^4.0.1
+  sanitize-html: ^2.18.1
+  fast-uri: ^3.1.9
+  zod: ^4.6.7
