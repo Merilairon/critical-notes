@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Release 1.0 shipped (v1.0.0, 2026-10-22); 1.1.0 to 1.2.0 shipped as post-1.0 follow-ups (not in this file); release 1.3 shipped (v1.3.0, 2026-10-26); release 1.3.1 (hardening and follow-ups, §6b) shipped (v1.3.1, 2026-11-01; GitHub security advisory GHSA-qm2w-fv23-vh3g published); release 1.3.2 (safer deletes, §6d) is planned next, nothing built; release 1.5 (Characters: sheet, builder, level-up, PDF; §6c) is planned, nothing built; 1.4 and later are assigned but not yet broken down |
+| Status | Release 1.0 shipped (v1.0.0, 2026-10-22); 1.1.0 to 1.2.0 shipped as post-1.0 follow-ups (not in this file); release 1.3 shipped (v1.3.0, 2026-10-26); release 1.3.1 (hardening and follow-ups, §6b) shipped (v1.3.1, 2026-11-01; GitHub security advisory GHSA-qm2w-fv23-vh3g published); release 1.3.2 (emergency security release: dependency advisories and code-scanning alerts, §6e) is planned first, added 2026-11-01, nothing built; release 1.3.3 (safer deletes, §6d, renumbered from 1.3.2) follows; release 1.5 (Characters: sheet, builder, level-up, PDF; §6c) is planned, nothing built; 1.4 and later are assigned but not yet broken down |
 | Date | 2026-10-13, updated 2026-10-26 |
 | Specification | [PRD.md](PRD.md) (what and why). This file is the task list (who and how). |
 | Engineering state | [STATUS.md](STATUS.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [PLAN.md](PLAN.md) |
@@ -18,7 +18,8 @@
 | **1.1.0 to 1.2.0** | Post-1.0 follow-ups (shipped 2026-10-22) | Sign out other sessions, player-visible page count, accessibility backlog, keyboard block menu, page titles | Not planned here; see [CHANGELOG.md](../CHANGELOG.md) |
 | **1.3** | Prep and play loop | N1 Page history, N3 Reveal to players, I1 Keep hidden links, I3 Tracker additions, I2 Query views | 22 tasks, 5 waves (§6) |
 | **1.3.1** | Hardening and follow-ups | Rest of the player-merge hardening (I1.6, S1.1, S1.2), stream and history-panel follow-ups (S1.3, S1.4), cheaper queries (I2.4 to I2.7), offline-gap toast (N3.6), test health (H1.1 to H1.3, H1.5) | 15 tasks (14 plus the gate), 4 waves (§6b) |
-| **1.3.2** | Safer deletes | Confirmation for the remaining destructive AI-assistant tools, and restore for deleted property definitions | 2 tasks, 2 waves (§6d); planned 2026-11-01 |
+| **1.3.2** | Emergency security release | 29 open GitHub alerts (23 Dependabot, 6 CodeQL) on `main` at 1.3.1: 2 critical, 11 high; no product change | 6 tasks, 3 waves (§6e); planned 2026-11-01 |
+| **1.3.3** | Safer deletes | Confirmation for the remaining destructive AI-assistant tools, and restore for deleted property definitions | 2 tasks, 2 waves (§6d); planned 2026-11-01, renumbered from 1.3.2 the same day |
 | **1.4** | Stay in sync | N2, N4, I4, I5, I10 | Assigned, broken down when scheduled (§7) |
 | **1.5** | Characters | N13 sheet, N18 builder, N19 level-up, N20 PDF export (2014 and 2024) | 35 tasks (33 plus 2 stretch), 10 waves (§6c); planned 2026-10-26, four carry-over tasks (F1.1 to F1.4) added 2026-11-01 |
 | **Later** | Grow | N5–N12, N14–N17, I6–I18 | Assigned, broken down when scheduled (§7) |
@@ -1119,9 +1120,9 @@ These come from the 1.3.1 certification (G3.1). They are small, independent of t
 
 **Effort and risk.** 31 tasks (29 plus two stretch), the largest release so far. The riskiest tasks, scheduled so a failure shows early: C0.3 (rules correctness, the Game Designer's spec is the ground truth for everything after), C1.2 (the real data may not describe every choice), C5.1 (the engine choice). If wave 2 shows the rules spec cannot be finished for tier A in both rulesets, the Senior Project Manager re-plans to one ruleset first, with the other as the next release, and the owner decides.
 
-## 6d. Release 1.3.2: Safer deletes
+## 6d. Release 1.3.3: Safer deletes
 
-Added 2026-11-01 by the Senior Project Manager at the owner's request, from the 1.3.1 certification. **Theme:** what an AI assistant or a stray click deletes can be undone or must be confirmed. It follows 1.3.1 and comes before 1.4. It changes the database (task S2.2), so its changelog needs an Upgrade note.
+Added 2026-11-01 by the Senior Project Manager at the owner's request, from the 1.3.1 certification. **Theme:** what an AI assistant or a stray click deletes can be undone or must be confirmed. It follows the emergency release 1.3.2 (§6e; it was 1.3.2 until that release was added the same day) and comes before 1.4. It changes the database (task S2.2), so its changelog needs an Upgrade note. Start it only after 1.3.2 has shipped.
 
 ### [ ] Task S2.1: Confirmation for the other destructive AI-assistant tools
 **Owner**: MCP Builder · **QA**: API Tester, Code Reviewer
@@ -1140,12 +1141,89 @@ Added 2026-11-01 by the Senior Project Manager at the owner's request, from the 
 | Wave | Tasks |
 |---|---|
 | 1 | S2.1, S2.2 (independent of each other; S2.2's schema is merged alone) |
-| 2 | G3.2 |
+| 2 | G3.3 |
+
+### [ ] Task G3.3: Release 1.3.3 certification
+**Owner**: Reality Checker · **QA**: **Owner (human)**
+**Description**: Evidence for every 1.3.3 item that was built; full gate, `pnpm e2e`, phone project, `pnpm gate:drill`, Docker image, and an upgrade from a populated 1.3.2 volume (S2.2 changes the database).
+**Depends on**: S2.1, S2.2
+
+## 6e. Release 1.3.2: Emergency security release
+
+Added 2026-11-01 by the Senior Project Manager at the owner's request, from the GitHub Security tab of `Merilairon/critical-notes` on `main` at v1.3.1: **23 open Dependabot alerts** (2 critical, 7 high, 10 moderate, 4 low; all in `pnpm-lock.yaml`, all transitive) and **6 open CodeQL alerts** (4 high "polynomial regular expression", 2 medium "prototype-polluting assignment"). `pnpm audit` run the same day lists further findings that are not alerts yet (`zod` GHSA-mrhx-c7xc-m3w5, high, via the dev-only `@modelcontextprotocol/client`; `esbuild` through `drizzle-kit`), so the tasks work from the audit and the alert lists together, not from the screenshot alone.
+
+**Theme:** clear every open alert on `main` that can be fixed, and give a written reason for any that is not. **No product change, no migration, no new feature**: a diff that does more is sent back (§4 scope rule). **Why it ships before 1.3.3:** security first; 1.3.3 changes the database and needs its own certification. **Number:** an emergency release is a patch release in semantic versioning, so it is 1.3.2, not a new minor number (1.4 is already assigned to N2, N4, I4, I5, I10; 1.5 to Characters). The owner may overrule (decision D13).
+
+**Where the exposure is.** Only the first group can reach a running instance; the others are build and test tools that are not in the Docker image, and the changelog must say so plainly and must not call a dev-only alert "critical for users". This is the claim V1.1 has to prove, not assume.
+
+| Group | Alerts | Package, reached through | Ships in the image? |
+|---|---|---|---|
+| Runtime candidates | #2 to #5 simple-git (2 critical, 2 high), #12 sanitize-html, #14 to #17 fast-uri, #26 deepmerge | `5etools-utils` 0.17.21, a **runtime** dependency of `apps/server` and `packages/fivetools` (homebrew schema validation, source lists) | To be proved by V1.1: is `simple-git` in the esbuild bundle, and is any of these called with untrusted input? |
+| Build and test tools | #1 esbuild, #6 to #8 launch-editor, #9 to #11 vite, #20 to #25 undici, #27 minimatch | `drizzle-kit`, `@angular/build` (vite), `vitest`/`jsdom`, `eslint` | No (development only) |
+| Code (CodeQL) | #11 `render/dice.ts:73`, #12 to #14 `render/combat.ts:64,66,89`, #3 and #4 `util/object.ts:30,33` | `packages/fivetools`, which parses 5etools data and uploaded homebrew | Yes: homebrew is user-supplied text |
+
+### 6e.1 Epic V1: Close the alerts
+
+### [ ] Task V1.1: Advisory triage and reachability brief
+**Owner**: Application Security Engineer · **QA**: Security Architect
+**Description**: One document, `docs/security/advisories-1.3.2.md`, with one row per open alert and per extra `pnpm audit` finding (`pnpm audit --json`, `pnpm audit --prod`, and `gh api repos/Merilairon/critical-notes/dependabot/alerts` and `.../code-scanning/alerts` for the current list, which may differ from the screenshot): advisory ID, severity, package, the dependency path (`pnpm why`), whether it is in the production image (check `apps/server/dist` after `pnpm --filter @cn/server build`, and the `docker` image's `node_modules`), whether the vulnerable function is called and with what input (read `5etools-utils` for how `simple-git`, `sanitize-html`, `fast-uri` and `deepmerge` are used; `simple-git` is expected to be for a CLI the app never calls), the patched version, and the chosen route: **bump**, **override** (`overrides:` in `pnpm-workspace.yaml`), **upgrade the parent** (check whether a newer `5etools-utils` exists and whether the project may take it: `DATA_NOTES.md` and `docs/design` say where it matters), or **dismiss with a reason** (only for "not reachable" and only when the fix is a breaking major with no safe route). Ends with the list of what V1.2 to V1.5 must do and a section "what the changelog may claim".
+**Acceptance Criteria**: every alert and audit finding has a row and a route; each "not in the image" or "not reachable" claim names the evidence (a `grep` of the bundle, a `pnpm why`, the call site); the two critical `simple-git` alerts and `@simple-git/argv-parser` are decided explicitly; Security Architect agrees with each dismissal; no code changes in this task
+**Depends on**: none
+
+### [ ] Task V1.2: Fix the runtime-candidate dependencies
+**Owner**: DevOps Automator · **QA**: Application Security Engineer, Code Reviewer
+**Description**: Apply V1.1's route for the group "Runtime candidates" (simple-git and `@simple-git/argv-parser`, sanitize-html, fast-uri, deepmerge) and for `zod` if V1.1 puts it here: `overrides:` in `pnpm-workspace.yaml` to at least the patched versions (simple-git 4.0.1 or newer is a major bump over 3.x; `5etools-utils` is pinned at 0.17.21), or a newer `5etools-utils` if V1.1 finds one. Keep the lockfile change to what is needed (`pnpm install --lockfile-only` then read `git diff pnpm-lock.yaml`). Re-run what uses these packages: homebrew import and validation tests, source-list loading, `pnpm data:update` (it uses git).
+**Acceptance Criteria**: `pnpm audit --prod` reports no high or critical finding (and moderate or low only with a V1.1 reason); the homebrew and source-list tests, the full gate, `pnpm build` and `pnpm gate:drill` stay green; the server bundle and `THIRD_PARTY_NOTICES` generation still work, and the notices file lists the new versions; `pnpm data:clone` and `pnpm data:update` still work against the real data; no other package moved without a reason in the commit message
+**Depends on**: V1.1
+
+### [ ] Task V1.3: Fix the build and test tool dependencies
+**Owner**: DevOps Automator · **QA**: Test Automation Engineer, Code Reviewer
+**Description**: Apply V1.1's route for the group "Build and test tools": `vite` to 8.3.3 or newer (it also carries the `launch-editor` fixes #6 to #8; check which version of `launch-editor` the new vite resolves), `undici` to 8.12.2 or newer (through `jsdom`), `minimatch` to 11.0.1 or newer (through `eslint`; check eslint 10 accepts it), `esbuild` for the `drizzle-kit` loader (#1), and the dev-only `zod` path if it was not done in V1.2. Prefer a bump of the direct dependency (`@angular/build`, `vitest`, `jsdom`, `eslint`) to an override, and only when that moves a major version fall back to an `overrides:` entry with a comment saying why and when to remove it. These tools are not in the image, so a failure here must not be fixed by loosening a test.
+**Acceptance Criteria**: `pnpm audit` (all, not only `--prod`) reports no high or critical finding; `pnpm build` produces the same web app (the built `apps/web` bundle and the Docker image still pass the same e2e); `pnpm e2e` and `pnpm e2e:phone` pass; `pnpm lint` and `pnpm typecheck` clean; no test was skipped, deleted or loosened to get there
+**Depends on**: V1.1 · **Merge order**: after V1.2 (both change `pnpm-lock.yaml`; the Git Workflow Master merges them one at a time, §3 rule 4)
+
+### [ ] Task V1.4: Fix the polynomial regular expressions (CodeQL #11 to #14)
+**Owner**: Minimal Change Engineer · **QA**: Application Security Engineer, Code Reviewer
+**Description**: The four alerts are in `packages/fivetools/src/render/dice.ts` (the dice-expression parser, line 73 at the time of the alert) and `render/combat.ts` (lines 64, 66 and 89: the Legendary Resistance and recharge parsers; the alert list in GitHub has the exact lines for `main`). Rewrite each pattern so it cannot backtrack more than linearly (remove adjacent overlapping quantifiers such as `\s*(?:x)?\s*`, anchor, or replace the regex with a small scan), and cap the input length where the text can come from homebrew. Keep every result identical for valid input: add a table test of today's inputs and outputs **before** changing the code (run it green on the old code), then change. Add one test per alert with a hostile input (long runs of spaces, digits or `d`) that finishes under a fixed time budget. Do not touch other parsers (§4 scope).
+**Acceptance Criteria**: the table test passes on the old and the new code; each hostile input finishes in under 50 ms where the old code was measurably slow (record the before and after times in the task note); `pnpm lint` and the full gate green; after the push the four CodeQL alerts close (checked in V1.6/G3.2)
+**Depends on**: none
+
+### [ ] Task V1.5: Fix the prototype-polluting assignments (CodeQL #3, #4)
+**Owner**: Minimal Change Engineer · **QA**: Application Security Engineer, Code Reviewer
+**Description**: `packages/fivetools/src/util/object.ts` `setPath` already refuses the keys `__proto__`, `constructor` and `prototype` (line 24), but CodeQL still reports the two assignments (lines 30 and 33) because it cannot see that guard. First prove with a test that the guard works for every entry point (`setPath`, `getOrSetPath`, and any caller that builds a path from data: `grep` the callers), then change the code so the assignment itself is safe in a way CodeQL accepts and a reader can check: create missing objects with `Object.create(null)` or write through `Object.defineProperty` on own keys, and read only own properties (`Object.hasOwn`). The public behaviour (return values, error text for the refused keys) stays the same.
+**Acceptance Criteria**: tests for `__proto__`, `constructor`, `prototype` as first, middle and last path element, and for a path through a value that is not an object; `Object.prototype` has no new key after each; existing callers' tests unchanged and green; the two alerts close after the push (checked in the gate)
+**Depends on**: none
+
+### [ ] Task V1.6: Version, changelog and status
+**Owner**: Technical Writer · **QA**: Code Reviewer
+**Description**: After V1.2 to V1.5: bump the version in the seven `package.json` files to 1.3.2 the way 1.3.1 did (`chore: release 1.3.1`; list them with `grep -rn '"version"'`), rename `## [Unreleased]` in `CHANGELOG.md` to `## [1.3.2] - <date>` and add a new empty `[Unreleased]` (steps in `docs/RELEASE.md`), with a **Security** section that follows V1.1's "what the changelog may claim": which alerts are fixed, which package versions changed, which alerts were dismissed and why, and, if V1.1 finds a runtime-reachable issue, a clear "affected versions and what to do" paragraph like 1.3.1's. State that there are **no database migrations**, so the upgrade note is the usual one (back up, then `docker compose pull`). Update `docs/STATUS.md` and the status line of this file. If V1.1 finds an issue that a person could exploit against a running instance, tell the owner so a GitHub security advisory can be drafted (as for GHSA-qm2w-fv23-vh3g); the Technical Writer does not publish it.
+**Acceptance Criteria**: every changelog claim is traceable to V1.1; versions agree in all seven files and `/api/health` shows 1.3.2 on a built server; `node scripts/changelog-section.mjs 1.3.2` prints the notes; no claim that a dev-only alert affected users
+**Depends on**: V1.2, V1.3, V1.4, V1.5
+
+### 6e.2 Release gate and waves
+
+| Wave | Tasks |
+|---|---|
+| 1 | V1.1, V1.4, V1.5 (independent; V1.4 and V1.5 touch different files in `packages/fivetools` and run in parallel, each in its own worktree) |
+| 2 | V1.2, then V1.3 (they share `pnpm-lock.yaml`; merged one at a time; both need V1.1) |
+| 3 | V1.6 |
+| 4 | G3.2 |
 
 ### [ ] Task G3.2: Release 1.3.2 certification
 **Owner**: Reality Checker · **QA**: **Owner (human)**
-**Description**: Evidence for every 1.3.2 item that was built; full gate, `pnpm e2e`, phone project, `pnpm gate:drill`, Docker image, and an upgrade from a populated 1.3.1 volume (S2.2 changes the database).
-**Depends on**: S2.1, S2.2
+**Description**: Evidence that the release closes the alerts without changing the product: full gate, `pnpm audit` and `pnpm audit --prod` output before and after, `pnpm e2e`, phone project, `pnpm gate:drill`, Docker image built and the full e2e against it, an update from a 1.3.1 volume (no migration expected, so the check is that the campaigns are intact and `/api/health` shows 1.3.2). **After the owner's go-ahead to push** (§4: no push without it): the Dependabot and CodeQL alert lists on `main` are re-read and every alert is closed or dismissed with V1.1's reason; the tag is not pushed until that is true. Penetration Tester not needed: no behaviour changes; the Application Security Engineer's sign-off on V1.1, V1.4 and V1.5 stands in for it, and a Reality Checker NEEDS WORK on any alert still open is a blocker.
+**Depends on**: V1.1 to V1.6
+
+**Starting the pipeline.** "Activate Agents Orchestrator. Spec: `docs/PROJECT.md` §6e (an emergency patch; the PRD is unchanged). Run Release 1.3.2, wave by wave. Rules for every agent are §4; the §3 flow applies (owner, Code Reviewer, QA, three tries, escalate). Do not push, tag or dismiss an alert on GitHub without the owner's go-ahead."
+
+**Risks specific to this release.**
+| Risk | Impact | Mitigation |
+|---|---|---|
+| The `simple-git` fix is a major bump (3.x to 4.x) under a package that pins 3.x | `5etools-utils` calls break at run time or in `data:update` | V1.1 proves whether the app calls it at all; V1.2 tests `data:update`; fallback is a dismissal with a reason if it is not in the image and not called |
+| A vite or undici bump changes the web build or breaks jsdom tests | Red gate, tempted loosening of tests | V1.3 acceptance says no test is loosened; fall back to an `overrides:` entry and a note |
+| Regex rewrite changes parsed 5etools data (legendary resistance, recharge, dice) | Wrong combat numbers at the table | V1.4 writes the table test on the old code first |
+| Overclaiming in the changelog | Users panic or distrust the notes | V1.6 acceptance: only what V1.1 proved |
+| The alert lists on GitHub differ from the screenshot | A missed alert | V1.1 reads the live lists and `pnpm audit` |
 
 ## 7. Backlog: assigned, broken down when scheduled
 
@@ -1204,6 +1282,7 @@ The Senior Project Manager breaks these into tasks at the start of their release
 | D10 | PDF engine, after the C5.1 measurements. Options: (a) pure JavaScript library on the server; (b) the browser's print dialog; (c) headless browser on the server. Recommended (a), unless C5.1 shows a licence or size problem: small image, testable, the server controls the bytes and the projection | C5.2, C0.6 | Backend Architect, DevOps Automator | Open (needs C5.1) |
 | D11 | How strict the rules are. Options: (a) block illegal builds for everyone; (b) block for players, GM can override with a visible note and a history entry; (c) warn only. Recommended (b), the same "DM is the referee" principle as the tracker | C1.3, C2.2 | Game Designer | Open |
 | D12 | Content sources and the PDF's legal position. (1) Builder offers the campaign ruleset's core sources plus the campaign's enabled sources; the other edition only behind the existing cross-edition switch, labelled; (2) the PDF is an original layout, no WotC art, logo or fonts, carries an attribution footer, and prints rules text only from the user's own data. Recommended: as stated, after the C0.2 brief | C0.6, C5.2 | Legal Compliance Checker | Open (needs C0.2) |
+| D13 | Number of the emergency security release. Options: (a) 1.3.2 as a patch release, with "Safer deletes" renumbered to 1.3.3; (b) a new minor number (1.4 and 1.5 are already assigned, so it would shift them); (c) fold the fixes into "Safer deletes" (not recommended: that release changes the database and would delay the fixes). Recommended (a): security fixes with no product change are patch releases | V1.6, G3.2, G3.3 | Senior Project Manager | Decided 2026-11-01 by the Senior Project Manager as (a); the owner may overrule before the tag |
 
 ### Risks
 | Risk | Impact | Mitigation | Owner |
