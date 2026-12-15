@@ -18,7 +18,7 @@
 | **1.1.0 to 1.2.0** | Post-1.0 follow-ups (shipped 2026-10-22) | Sign out other sessions, player-visible page count, accessibility backlog, keyboard block menu, page titles | Not planned here; see [CHANGELOG.md](../CHANGELOG.md) |
 | **1.3** | Prep and play loop | N1 Page history, N3 Reveal to players, I1 Keep hidden links, I3 Tracker additions, I2 Query views | 22 tasks, 5 waves (§6) |
 | **1.3.1** | Hardening and follow-ups | Rest of the player-merge hardening (I1.6, S1.1, S1.2), stream and history-panel follow-ups (S1.3, S1.4), cheaper queries (I2.4 to I2.7), offline-gap toast (N3.6), test health (H1.1 to H1.3, H1.5) | 15 tasks (14 plus the gate), 4 waves (§6b) |
-| **1.3.2** | Emergency security release | 29 open GitHub alerts (23 Dependabot, 6 CodeQL) on `main` at 1.3.1: 2 critical, 11 high; no product change | 6 tasks, 3 waves (§6e); planned 2026-11-01 |
+| **1.3.2** | Emergency security release | 27 open GitHub alerts (21 Dependabot, 6 CodeQL) on `main`: 2 critical, 11 high (verified against the live lists 2026-12-15, §6e.0); no product change | 6 tasks, 3 waves (§6e); planned 2026-11-01 |
 | **1.3.3** | Safer deletes | Confirmation for the remaining destructive AI-assistant tools, and restore for deleted property definitions | 2 tasks, 2 waves (§6d); planned 2026-11-01, renumbered from 1.3.2 the same day |
 | **1.4** | Stay in sync | N2, N4, I4, I5, I10 | Assigned, broken down when scheduled (§7) |
 | **1.5** | Characters | N13 sheet, N18 builder, N19 level-up, N20 PDF export (2014 and 2024) | 35 tasks (33 plus 2 stretch), 10 waves (§6c); planned 2026-10-26, four carry-over tasks (F1.1 to F1.4) added 2026-11-01 |
@@ -1150,7 +1150,48 @@ Added 2026-11-01 by the Senior Project Manager at the owner's request, from the 
 
 ## 6e. Release 1.3.2: Emergency security release
 
-Added 2026-11-01 by the Senior Project Manager at the owner's request, from the GitHub Security tab of `Merilairon/critical-notes` on `main` at v1.3.1: **23 open Dependabot alerts** (2 critical, 7 high, 10 moderate, 4 low; all in `pnpm-lock.yaml`, all transitive) and **6 open CodeQL alerts** (4 high "polynomial regular expression", 2 medium "prototype-polluting assignment"). `pnpm audit` run the same day lists further findings that are not alerts yet (`zod` GHSA-mrhx-c7xc-m3w5, high, via the dev-only `@modelcontextprotocol/client`; `esbuild` through `drizzle-kit`), so the tasks work from the audit and the alert lists together, not from the screenshot alone.
+Added 2026-11-01 by the Senior Project Manager at the owner's request, from the GitHub Security tab of `Merilairon/critical-notes` on `main` at v1.3.1. **Scope verified 2026-12-15 against the live lists** (`gh api repos/Merilairon/critical-notes/dependabot/alerts` and `.../code-scanning/alerts`; the full inventory is section 6e.0): **21 open Dependabot alerts** (2 critical, 7 high, 9 moderate, 3 low; all in `pnpm-lock.yaml`, all transitive) and **6 open CodeQL alerts** (4 high `js/polynomial-redos`, 2 medium `js/prototype-polluting-assignment`), **27 open in total**. Two packages of the 2026-11-01 screenshot no longer have an open alert (`deepmerge`, `minimatch`; they are out of V1.2 and V1.3), and Dependabot auto-dismissed four alerts (#13 `zod` high, #18, #19, #21 `undici` medium; V1.1 re-checks that they stay closed). `pnpm audit` may list findings that are not GitHub alerts, so the tasks work from the audit and the alert lists together, never from a screenshot alone.
+
+### 6e.0 Alert inventory, verified 2026-12-15
+
+Every open alert on `main`, read through the GitHub API. V1.1 starts from this list and re-reads the live lists (they move).
+
+**Dependabot (21 open; auto-dismissed: #13 `zod` high, #18, #19, #21 `undici` medium)**
+
+| # | Package | Severity | Advisory | Patched | Finding |
+|---|---|---|---|---|---|
+| 25 | undici | high | GHSA-4w7w-5xrc-9h26 (CVE-2026-109829) | 8.12.2 | Cache poisoning and cross-user disclosure via cross-origin redirects |
+| 24 | undici | high | GHSA-2m5v-pch6-74hx (CVE-2026-109383) | 8.12.2 | TLS certificate validation bypass via dropped tls options in Agent |
+| 23 | undici | high | GHSA-qrxm-fqhp-jwvm (CVE-2026-87018) | 8.12.2 | DoS via TLS 1.2 certificate-changing renegotiation |
+| 22 | undici | medium | GHSA-9fm3-97px-rjf6 (CVE-2026-109932) | 8.12.2 | WebSocket client DoS via unbounded automatic PONG buffering |
+| 20 | undici | high | GHSA-xjj6-f33q-929c (CVE-2026-109869) | 8.12.2 | DoS via unhandled error on excessive content-encodings |
+| 17 | fast-uri | medium | GHSA-w74x-v6f9-j3xg (CVE-2026-110306) | 3.1.9 | URI scheme spoofing via percent-encoded scheme decoding |
+| 16 | fast-uri | low | GHSA-xhq7-xmqj-769h (CVE-2026-110095) | 3.1.9 | Improper path equivalence in relative-reference normalization |
+| 15 | fast-uri | medium | GHSA-wjr9-j795-jxcr (CVE-2026-110180) | 3.1.9 | Host confusion via unchecked WHATWG host canonicalization |
+| 14 | fast-uri | low | GHSA-333x-w4r6-6crp (CVE-2026-110725) | 3.1.9 | Scheme injection via an unescaped first-segment colon in suffix references |
+| 12 | sanitize-html | medium | GHSA-c9rx-x947-fp3h (CVE-2026-113650) | 2.18.1 | Unbounded recursion re-sanitizing the fallback of a discarded iframe (stack overflow, nestingLimit not enforced) |
+| 11 | vite | low | GHSA-9jrq-w75r-8gcw (CVE-2026-112945) | 8.3.3 | Cross-origin script execution through Vite custom middleware |
+| 10 | vite | medium | GHSA-rq7h-c2jc-7f22 (CVE-2026-112946) | 8.3.3 | Files outside `server.fs.allow` served when project paths match system paths on non-Windows |
+| 9 | vite | medium | GHSA-vfpm-58rq-9qcg (CVE-2026-112947) | 8.3.3 | First 4 bytes of files outside the `server.fs` setting exposed by `?vite-wasm-instance` |
+| 8 | vite | medium | GHSA-r825-w8mm-5pxw (CVE-2026-112944) | 8.3.3 | launch-editor: editor CLI flag misinterpretation causing arbitrary command execution |
+| 7 | vite | high | GHSA-587h-7wmj-h5pm (CVE-2026-112942) | 8.3.3 | launch-editor: `fs.existsSync()` existence check bypass on Windows |
+| 6 | vite | medium | GHSA-698v-4r3x-3vcv (CVE-2026-112943) | 8.3.3 | launch-editor: `escapeCmdArgs()` omits `%` escaping on Windows |
+| 5 | @simple-git/argv-parser | critical | GHSA-v5rq-49vh-5v5c (CVE-2026-102829) | 2.0.1 | `VISUAL` editor environment variable omitted from unsafe editor detection |
+| 4 | simple-git | critical | GHSA-x6jw-m9v5-85vh (CVE-2026-102828) | 4.0.1 | Unsafe-operation guard does not block trailer command configuration |
+| 3 | simple-git | high | GHSA-g4wm-2vf7-vfgr (CVE-2026-102826) | 4.0.0 | Command execution through unblocked Git configuration includes |
+| 2 | simple-git | high | GHSA-858h-whjf-mvg5 (CVE-2026-102827) | 4.0.0 | Unsafe-operations plugin bypass via git long-option abbreviation (`--receive-p`/`--exe`) |
+| 1 | esbuild | medium | GHSA-67mh-4wv8-2f99 | 0.25.0 | Development server accepts cross-website requests and returns the response |
+
+**CodeQL (6 open)**
+
+| # | Rule | Severity | Location | What it parses |
+|---|---|---|---|---|
+| 14 | `js/polynomial-redos` | high | `packages/fivetools/src/render/combat.ts:89` | Recharge-tag cleanup of an action/trait name after `{@recharge}` |
+| 13 | `js/polynomial-redos` | high | `packages/fivetools/src/render/combat.ts:66` | Legendary Resistance "/day in lair or domain" follow-up match |
+| 12 | `js/polynomial-redos` | high | `packages/fivetools/src/render/combat.ts:64` | Legendary Resistance "/day" match |
+| 11 | `js/polynomial-redos` | high | `packages/fivetools/src/render/dice.ts:73` | The dice-expression parser |
+| 4 | `js/prototype-polluting-assignment` | medium | `packages/fivetools/src/util/object.ts:33` | `setPath` |
+| 3 | `js/prototype-polluting-assignment` | medium | `packages/fivetools/src/util/object.ts:30` | `setPath` |
 
 **Theme:** clear every open alert on `main` that can be fixed, and give a written reason for any that is not. **No product change, no migration, no new feature**: a diff that does more is sent back (§4 scope rule). **Why it ships before 1.3.3:** security first; 1.3.3 changes the database and needs its own certification. **Number:** an emergency release is a patch release in semantic versioning, so it is 1.3.2, not a new minor number (1.4 is already assigned to N2, N4, I4, I5, I10; 1.5 to Characters). The owner may overrule (decision D13).
 
@@ -1158,27 +1199,27 @@ Added 2026-11-01 by the Senior Project Manager at the owner's request, from the 
 
 | Group | Alerts | Package, reached through | Ships in the image? |
 |---|---|---|---|
-| Runtime candidates | #2 to #5 simple-git (2 critical, 2 high), #12 sanitize-html, #14 to #17 fast-uri, #26 deepmerge | `5etools-utils` 0.17.21, a **runtime** dependency of `apps/server` and `packages/fivetools` (homebrew schema validation, source lists) | To be proved by V1.1: is `simple-git` in the esbuild bundle, and is any of these called with untrusted input? |
-| Build and test tools | #1 esbuild, #6 to #8 launch-editor, #9 to #11 vite, #20 to #25 undici, #27 minimatch | `drizzle-kit`, `@angular/build` (vite), `vitest`/`jsdom`, `eslint` | No (development only) |
+| Runtime candidates | #2 to #5 simple-git (2 critical, 2 high), #12 sanitize-html, #14 to #17 fast-uri | `5etools-utils` 0.17.21, a **runtime** dependency of `apps/server` and `packages/fivetools` (homebrew schema validation, source lists) | To be proved by V1.1: is `simple-git` in the esbuild bundle, and is any of these called with untrusted input? |
+| Build and test tools | #1 esbuild, #6 to #8 launch-editor, #9 to #11 vite, #20 and #22 to #25 undici | `drizzle-kit`, `@angular/build` (vite), `vitest`/`jsdom` | No (development only) |
 | Code (CodeQL) | #11 `render/dice.ts:73`, #12 to #14 `render/combat.ts:64,66,89`, #3 and #4 `util/object.ts:30,33` | `packages/fivetools`, which parses 5etools data and uploaded homebrew | Yes: homebrew is user-supplied text |
 
 ### 6e.1 Epic V1: Close the alerts
 
 ### [ ] Task V1.1: Advisory triage and reachability brief
 **Owner**: Application Security Engineer · **QA**: Security Architect
-**Description**: One document, `docs/security/advisories-1.3.2.md`, with one row per open alert and per extra `pnpm audit` finding (`pnpm audit --json`, `pnpm audit --prod`, and `gh api repos/Merilairon/critical-notes/dependabot/alerts` and `.../code-scanning/alerts` for the current list, which may differ from the screenshot): advisory ID, severity, package, the dependency path (`pnpm why`), whether it is in the production image (check `apps/server/dist` after `pnpm --filter @cn/server build`, and the `docker` image's `node_modules`), whether the vulnerable function is called and with what input (read `5etools-utils` for how `simple-git`, `sanitize-html`, `fast-uri` and `deepmerge` are used; `simple-git` is expected to be for a CLI the app never calls), the patched version, and the chosen route: **bump**, **override** (`overrides:` in `pnpm-workspace.yaml`), **upgrade the parent** (check whether a newer `5etools-utils` exists and whether the project may take it: `DATA_NOTES.md` and `docs/design` say where it matters), or **dismiss with a reason** (only for "not reachable" and only when the fix is a breaking major with no safe route). Ends with the list of what V1.2 to V1.5 must do and a section "what the changelog may claim".
-**Acceptance Criteria**: every alert and audit finding has a row and a route; each "not in the image" or "not reachable" claim names the evidence (a `grep` of the bundle, a `pnpm why`, the call site); the two critical `simple-git` alerts and `@simple-git/argv-parser` are decided explicitly; Security Architect agrees with each dismissal; no code changes in this task
+**Description**: One document, `docs/security/advisories-1.3.2.md`, with one row per open alert and per extra `pnpm audit` finding (`pnpm audit --json`, `pnpm audit --prod`, and `gh api repos/Merilairon/critical-notes/dependabot/alerts` and `.../code-scanning/alerts` for the current list, which may differ from the screenshot): advisory ID, severity, package, the dependency path (`pnpm why`), whether it is in the production image (check `apps/server/dist` after `pnpm --filter @cn/server build`, and the `docker` image's `node_modules`), whether the vulnerable function is called and with what input (read `5etools-utils` for how `simple-git`, `sanitize-html` and `fast-uri` are used; `simple-git` is expected to be for a CLI the app never calls), the patched version, and the chosen route: **bump**, **override** (`overrides:` in `pnpm-workspace.yaml`), **upgrade the parent** (check whether a newer `5etools-utils` exists and whether the project may take it: `DATA_NOTES.md` and `docs/design` say where it matters), or **dismiss with a reason** (only for "not reachable" and only when the fix is a breaking major with no safe route). Ends with the list of what V1.2 to V1.5 must do and a section "what the changelog may claim".
+**Acceptance Criteria**: every alert and audit finding has a row and a route; each "not in the image" or "not reachable" claim names the evidence (a `grep` of the bundle, a `pnpm why`, the call site); the two critical `simple-git` alerts and `@simple-git/argv-parser` are decided explicitly; the four auto-dismissed alerts (#13 zod, #18, #19, #21 undici) are re-checked and still closed; Security Architect agrees with each dismissal; no code changes in this task
 **Depends on**: none
 
 ### [ ] Task V1.2: Fix the runtime-candidate dependencies
 **Owner**: DevOps Automator · **QA**: Application Security Engineer, Code Reviewer
-**Description**: Apply V1.1's route for the group "Runtime candidates" (simple-git and `@simple-git/argv-parser`, sanitize-html, fast-uri, deepmerge) and for `zod` if V1.1 puts it here: `overrides:` in `pnpm-workspace.yaml` to at least the patched versions (simple-git 4.0.1 or newer is a major bump over 3.x; `5etools-utils` is pinned at 0.17.21), or a newer `5etools-utils` if V1.1 finds one. Keep the lockfile change to what is needed (`pnpm install --lockfile-only` then read `git diff pnpm-lock.yaml`). Re-run what uses these packages: homebrew import and validation tests, source-list loading, `pnpm data:update` (it uses git).
+**Description**: Apply V1.1's route for the group "Runtime candidates" (simple-git and `@simple-git/argv-parser`, sanitize-html, fast-uri) and for `zod` if V1.1 puts it here: `overrides:` in `pnpm-workspace.yaml` to at least the patched versions (simple-git 4.0.1 or newer is a major bump over 3.x; `5etools-utils` is pinned at 0.17.21), or a newer `5etools-utils` if V1.1 finds one. Keep the lockfile change to what is needed (`pnpm install --lockfile-only` then read `git diff pnpm-lock.yaml`). Re-run what uses these packages: homebrew import and validation tests, source-list loading, `pnpm data:update` (it uses git).
 **Acceptance Criteria**: `pnpm audit --prod` reports no high or critical finding (and moderate or low only with a V1.1 reason); the homebrew and source-list tests, the full gate, `pnpm build` and `pnpm gate:drill` stay green; the server bundle and `THIRD_PARTY_NOTICES` generation still work, and the notices file lists the new versions; `pnpm data:clone` and `pnpm data:update` still work against the real data; no other package moved without a reason in the commit message
 **Depends on**: V1.1
 
 ### [ ] Task V1.3: Fix the build and test tool dependencies
 **Owner**: DevOps Automator · **QA**: Test Automation Engineer, Code Reviewer
-**Description**: Apply V1.1's route for the group "Build and test tools": `vite` to 8.3.3 or newer (it also carries the `launch-editor` fixes #6 to #8; check which version of `launch-editor` the new vite resolves), `undici` to 8.12.2 or newer (through `jsdom`), `minimatch` to 11.0.1 or newer (through `eslint`; check eslint 10 accepts it), `esbuild` for the `drizzle-kit` loader (#1), and the dev-only `zod` path if it was not done in V1.2. Prefer a bump of the direct dependency (`@angular/build`, `vitest`, `jsdom`, `eslint`) to an override, and only when that moves a major version fall back to an `overrides:` entry with a comment saying why and when to remove it. These tools are not in the image, so a failure here must not be fixed by loosening a test.
+**Description**: Apply V1.1's route for the group "Build and test tools": `vite` to 8.3.3 or newer (it also carries the `launch-editor` fixes #6 to #8; check which version of `launch-editor` the new vite resolves), `undici` to 8.12.2 or newer (through `jsdom`), `esbuild` for the `drizzle-kit` loader (#1), and the dev-only `zod` path if it was not done in V1.2. Prefer a bump of the direct dependency (`@angular/build`, `vitest`, `jsdom`, `eslint`) to an override, and only when that moves a major version fall back to an `overrides:` entry with a comment saying why and when to remove it. These tools are not in the image, so a failure here must not be fixed by loosening a test.
 **Acceptance Criteria**: `pnpm audit` (all, not only `--prod`) reports no high or critical finding; `pnpm build` produces the same web app (the built `apps/web` bundle and the Docker image still pass the same e2e); `pnpm e2e` and `pnpm e2e:phone` pass; `pnpm lint` and `pnpm typecheck` clean; no test was skipped, deleted or loosened to get there
 **Depends on**: V1.1 · **Merge order**: after V1.2 (both change `pnpm-lock.yaml`; the Git Workflow Master merges them one at a time, §3 rule 4)
 
