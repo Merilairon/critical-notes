@@ -932,12 +932,13 @@ Edits through Markdown change only what changed: everything else, including bloc
 blocks a player can't see, stays exactly as it was. Revoke a token on the Account page at any time.
 
 **Deleting things over MCP.** Some deletions cannot be undone, so those tools refuse unless the call has `confirm: true`:
-`delete_property` (the property and its value on every page), `remove_inventory_item` (the item is deleted for good),
-`delete_template` and `delete_encounter` (there is no trash or restore for them; encounter blocks on pages then show them
-as missing). The refusal names what would be deleted, says there is no undo, and tells the assistant to ask you first.
-Deleted pages and homebrew entries can still be restored, so their tools keep working as before.
+`delete_property`, `remove_inventory_item` (the item is deleted for good), `delete_template` and `delete_encounter`
+(there is no trash or restore for them; encounter blocks on pages then show them as missing). The refusal names what
+would be deleted, says whether it can be undone, and tells the assistant to ask you first. Deleted pages, homebrew
+entries and property definitions can be restored (the trash and restore tools), so `delete_property` offers
+`restore_property` in its answer.
 
-**Page history for assistants.** The server offers 34 tools (13 that only read, 21 that also change things; a read
+**Page history for assistants.** The server offers 35 tools (13 that only read, 22 that also change things; a read
 only token gets the 13). Two of them work with [page history](#using-it), for a game master's token only:
 `get_page_history` lists the saved versions of a page without their text, or reads one version in full, and marks the
 edits an assistant made; `restore_page_version` brings an earlier version back as a new version (it needs a read and

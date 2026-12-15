@@ -9,6 +9,41 @@ Before you update, read the entries between your version and the new one, and
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-15
+
+Safer deletes: what an AI assistant or a stray click deletes can now be undone, or must be confirmed first.
+
+### Upgrade notes
+
+1. **Back up first**, as for any update ([Updating](README.md#updating)): a database migration runs when the
+   server starts (SQLite `0008`, PostgreSQL `0004`) and database changes cannot be undone. It only adds a
+   column and an index, so an update from 1.3.2 loses nothing; a database with a deleted property
+   definition was tested explicitly.
+2. Update as usual: Docker `docker compose pull && docker compose up -d`; without Docker, check out the
+   tag, run `pnpm install && pnpm build`, and restart the server.
+
+### Added
+
+- **Deleted property definitions can be restored.** Deleting a property from a page's property panel no
+  longer removes it for good: the definition and its value on every page go to a 30-day trash, and an
+  "Undo" toast appears right after the delete. A "Deleted properties" list in the campaign's Settings
+  shows what is in the trash and when it is purged, with Restore and Delete permanently. While a
+  definition is deleted, its values are hidden from every view, query, search and the campaign export;
+  restore brings them back. A new definition may reuse the key of a deleted one; restoring is then
+  refused with a message naming both, until the trashed one is permanently deleted or the new one is
+  deleted first. After 30 days the trash is purged, like pages and templates. The MCP tools follow:
+  `list_trash` lists deleted definitions too and the new `restore_property` brings one back (there are
+  35 tools now).
+
+### Changed
+
+- **The AI-assistant tools without recovery now require a confirmation.** `remove_inventory_item` (a hard
+  delete), `delete_template` and `delete_encounter` refuse unless the call has `confirm: true`, like
+  `delete_property`. The refusal names what would be deleted and how to confirm. Templates and encounters
+  still have **no restore**: deleting them cannot be undone, and the refusal says so. Players, outsiders
+  and read-only tokens get exactly the answers they got before; `delete_property` now says that its
+  delete is restorable.
+
 ## [1.3.2] - 2026-12-15
 
 An emergency security release: it closes every open dependency advisory and code-scanning alert that
