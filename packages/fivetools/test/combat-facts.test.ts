@@ -49,4 +49,50 @@ describe('statblock combat facts', () => {
   it('copes with empty and odd data', () => {
     expect(parseStatblockCombatFacts({ action: 'x', trait: [1, null, { name: 5 }] })).toEqual({ legendary: null, resistance: null, recharge: [] });
   });
+
+  it('matches the resistance and recharge table exactly', () => {
+    const resistance: [string, { max: number; maxLair?: number } | null][] = [
+      ['Legendary Resistance (3/Day)', { max: 3 }],
+      ['Legendary Resistance (4/Day in Lair)', { max: 4 }],
+      ['Legendary Resistance (2/Day in Domain)', { max: 2 }],
+      ['Legendary Resistance (3/Day, or 4/Day in Lair)', { max: 3, maxLair: 4 }],
+      ['Legendary Resistance (2/Day, or 3/Day in domain)', { max: 2, maxLair: 3 }],
+      ['Legendary Resistance (3/Day in This Form)', { max: 3 }],
+      ['Legendary Resistance (0/Day)', null],
+      ['Legendary Resistance (21/Day)', null],
+      ['Legendary Resistance', null],
+      ['Magic Resistance (3/Day)', null],
+    ];
+    for (const [name, expected] of resistance)
+      expect(parseStatblockCombatFacts({ trait: [{ name }] }).resistance, name).toEqual(expected);
+
+    const recharge: [string, { name: string; min: number }[]][] = [
+      ['Fire Breath {@recharge 5}', [{ name: 'Fire Breath', min: 5 }]],
+      ['Frost Breath {@recharge}', [{ name: 'Frost Breath', min: 6 }]],
+      ['Lash (Recharge {@recharge 6})', [{ name: 'Lash', min: 6 }]],
+      ['Beam ({@recharge 5} )', [{ name: 'Beam', min: 5 }]],
+      ['Spit ( {@recharge} )', [{ name: 'Spit', min: 6 }]],
+      ['Bite', []],
+    ];
+    for (const [name, expected] of recharge)
+      expect(parseStatblockCombatFacts({ action: [{ name }] }).recharge, name).toEqual(expected);
+  });
+
+  it('stays fast on a 30k digit run after 3/Day', () => {
+    const t0 = performance.now();
+    expect(parseStatblockCombatFacts({ trait: [{ name: 'Legendary Resistance (' + '1'.repeat(30_000) }] }).resistance).toBeNull();
+    expect(performance.now() - t0).toBeLessThan(50);
+  });
+
+  it('stays fast on a 30k digit run after 4/', () => {
+    const t0 = performance.now();
+    expect(parseStatblockCombatFacts({ trait: [{ name: 'Legendary Resistance (3/Day or 4/' + '1'.repeat(30_000) }] }).resistance).toEqual({ max: 3 });
+    expect(performance.now() - t0).toBeLessThan(50);
+  });
+
+  it('stays fast on 30k spaces after an open paren in a recharge name', () => {
+    const t0 = performance.now();
+    expect(parseStatblockCombatFacts({ action: [{ name: '(' + ' '.repeat(30_000) + ' {@recharge 5}' }] }).recharge).toEqual([{ name: '(', min: 5 }]);
+    expect(performance.now() - t0).toBeLessThan(50);
+  });
 });

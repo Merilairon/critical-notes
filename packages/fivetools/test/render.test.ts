@@ -100,6 +100,43 @@ describe('dice', () => {
     for (const bad of ['', 'abc', '2d', 'd', '1d6 2', '999d6', '1d6+alert(1)']) expect(parseDice(bad), bad).toBeNull();
   });
 
+  it('matches the dice expression table exactly', () => {
+    const table: [string, ReturnType<typeof parseDice>][] = [
+      ['2d6+3', { terms: [{ sign: 1, count: 2, faces: 6 }], constant: 3, multiplier: 1, source: '2d6+3' }],
+      ['d20', { terms: [{ sign: 1, count: 1, faces: 20 }], constant: 0, multiplier: 1, source: 'd20' }],
+      ['1d20 + 5', { terms: [{ sign: 1, count: 1, faces: 20 }], constant: 5, multiplier: 1, source: '1d20 + 5' }],
+      ['4d6kh3', { terms: [{ sign: 1, count: 4, faces: 6, keep: { type: 'kh', n: 3 } }], constant: 0, multiplier: 1, source: '4d6kh3' }],
+      ['2d6dl1', { terms: [{ sign: 1, count: 2, faces: 6, keep: { type: 'dl', n: 1 } }], constant: 0, multiplier: 1, source: '2d6dl1' }],
+      ['2d10 + 1d6 - 1', { terms: [{ sign: 1, count: 2, faces: 10 }, { sign: 1, count: 1, faces: 6 }], constant: -1, multiplier: 1, source: '2d10 + 1d6 - 1' }],
+      ['1d4×10', { terms: [{ sign: 1, count: 1, faces: 4 }], constant: 0, multiplier: 10, source: '1d4×10' }],
+      ['1d6x2', { terms: [{ sign: 1, count: 1, faces: 6 }], constant: 0, multiplier: 2, source: '1d6x2' }],
+      ['1d20-1', { terms: [{ sign: 1, count: 1, faces: 20 }], constant: -1, multiplier: 1, source: '1d20-1' }],
+      ['2D6+1', { terms: [{ sign: 1, count: 2, faces: 6 }], constant: 1, multiplier: 1, source: '2D6+1' }],
+      ['-1d6', { terms: [{ sign: -1, count: 1, faces: 6 }], constant: 0, multiplier: 1, source: '-1d6' }],
+      ['0123d6', { terms: [{ sign: 1, count: 123, faces: 6 }], constant: 0, multiplier: 1, source: '0123d6' }],
+      ['3', { terms: [], constant: 3, multiplier: 1, source: '3' }],
+      ['', null],
+      ['abc', null],
+      ['2d', null],
+      ['d', null],
+      ['d6d6', null],
+      ['1d0', null],
+      ['1d6 2', null],
+      ['1d6kh', null],
+      ['2d6+', null],
+      ['999d6', null],
+      ['1d10001', null],
+      ['1d6+alert(1)', null],
+    ];
+    for (const [input, expected] of table) expect(parseDice(input), input).toEqual(expected);
+  });
+
+  it('stays fast on a 30k digit run with no d', () => {
+    const t0 = performance.now();
+    expect(parseDice('1'.repeat(30_000))).not.toBeNull();
+    expect(performance.now() - t0).toBeLessThan(50);
+  });
+
   it('rolls deterministically with an injected random source', () => {
     expect(rollDice(parseDice('2d6+3')!, seq(4, 5)).total).toBe(12);
     const kh = rollDice(parseDice('4d6kh3')!, seq(1, 6, 3, 5));

@@ -65,28 +65,39 @@ export function parseDice(input: string): DiceExpression | null {
   }
   const terms: DiceTerm[] = [];
   let constant = 0;
-  const re = /([+-]?)(?:(\d*)d(\d+)(?:(kh|kl|dh|dl)(\d+))?|(\d+))/gy;
   let pos = 0;
   let total = 0;
   while (pos < src.length) {
-    re.lastIndex = pos;
-    const m = re.exec(src);
-    if (!m || m.index !== pos) return null;
-    if (pos > 0 && !m[1]) return null; // terms after the first need an operator
-    const sign: 1 | -1 = m[1] === '-' ? -1 : 1;
-    if (m[3]) {
-      const count = m[2] ? Number(m[2]) : 1;
-      const faces = Number(m[3]);
+    const signChar = src[pos] === '+' || src[pos] === '-' ? src[pos]! : '';
+    if (pos > 0 && !signChar) return null; // terms after the first need an operator
+    const sign: 1 | -1 = signChar === '-' ? -1 : 1;
+    const start = pos + signChar.length;
+    let i = start;
+    while (i < src.length && /\d/.test(src[i]!)) i++;
+    if (src[i] === 'd' && /\d/.test(src[i + 1] ?? '')) {
+      const count = i > start ? Number(src.slice(start, i)) : 1;
+      let j = i + 1;
+      while (j < src.length && /\d/.test(src[j]!)) j++;
+      const faces = Number(src.slice(i + 1, j));
       if (!count || !faces || count > MAX_DICE || faces > MAX_FACES) return null;
       total += count;
       if (total > MAX_DICE) return null;
       const term: DiceTerm = { sign, count, faces };
-      if (m[4]) term.keep = { type: m[4] as 'kh' | 'kl' | 'dh' | 'dl', n: Number(m[5]) };
+      const keep = src.slice(j, j + 2);
+      if (keep === 'kh' || keep === 'kl' || keep === 'dh' || keep === 'dl') {
+        let k = j + 2;
+        while (k < src.length && /\d/.test(src[k]!)) k++;
+        if (k > j + 2) {
+          term.keep = { type: keep as 'kh' | 'kl' | 'dh' | 'dl', n: Number(src.slice(j + 2, k)) };
+          j = k;
+        }
+      }
       terms.push(term);
-    } else {
-      constant += sign * Number(m[6]);
-    }
-    pos = re.lastIndex;
+      pos = j;
+    } else if (i > start) {
+      constant += sign * Number(src.slice(start, i));
+      pos = i;
+    } else return null;
   }
   if (!terms.length && constant === 0 && !/\d/.test(src)) return null;
   return { terms, constant, multiplier, source: input.trim() };

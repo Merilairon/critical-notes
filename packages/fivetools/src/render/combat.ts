@@ -47,7 +47,7 @@ export interface CombatFacts {
 }
 
 const RECHARGE_TAG = /\{@recharge(?:\s+(\d))?\}/;
-const PER_DAY = /(\d+)\s*\/\s*day/i;
+const PER_DAY = /(\d{1,3})\s*\/\s*day/i;
 
 /** A usable count (whole number 1-20), else undefined: odd data must not make a tracker refuse to start. */
 function count(n: unknown): number | undefined {
@@ -63,7 +63,7 @@ function parseResistance(traits: string[]): CombatFacts['resistance'] {
   const trait = traits.find((n) => /^legendary resistance/i.test(n.trim()));
   const first = trait ? PER_DAY.exec(trait) : null;
   if (!trait || !first) return null;
-  const lair = /(\d+)\s*\/\s*day\s+in\s+(?:lair|domain)/i.exec(trait.slice(first.index + first[0].length));
+  const lair = /(\d{1,3})\s*\/\s*day\s+in\s+(?:lair|domain)/i.exec(trait.slice(first.index + first[0].length));
   const max = count(Number(first[1]));
   const maxLair = lair ? count(Number(lair[1])) : undefined;
   return max === undefined ? null : { max, ...(maxLair !== undefined ? { maxLair } : {}) };
@@ -88,7 +88,7 @@ export function parseStatblockCombatFacts(data: JsonObject): CombatFacts {
     if (!m) continue;
     const name = raw
       .replace(RECHARGE_TAG, '')
-      .replace(/\(\s*(?:recharge)?\s*\)/gi, '')
+      .replace(/\(\s*(?:recharge\s*)?\)/gi, '')
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 120);
