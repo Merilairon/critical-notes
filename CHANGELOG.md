@@ -9,6 +9,54 @@ Before you update, read the entries between your version and the new one, and
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-15
+
+An emergency security release: it closes every open dependency advisory and code-scanning alert that
+GitHub reported on `main`, with no product change and no database migrations. The full triage, with
+the reachability evidence for every advisory, is in
+[docs/security/advisories-1.3.2.md](docs/security/advisories-1.3.2.md).
+
+### Security
+
+- **Fixed issues that could affect a running instance.** None of these allowed remote code execution;
+  at worst they enabled memory exhaustion, request-validation bypasses and parser slowdowns.
+  - `zod` (high): validating an oversized constrained collection could exhaust memory. The app validates
+    every request body and homebrew document with zod, so this was reachable from the network. Fixed by
+    the update to 4.6.7.
+  - `hono` and `@hono/node-server` (moderate): several HTTP-layer issues (a `csrf()` gap for hyperlink
+    auditing, middleware scoping in `mount()`, a RegExpRouter wildcard skip, `multipart/form-data` form
+    validation, backslashes in request paths, an unhandled socket reset during a WebSocket upgrade).
+    The app does not use the `css` helper named in a fifth advisory. Fixed by the updates to 4.13.27
+    and 2.1.13.
+  - `fast-uri` (moderate), reached through the bundled ajv that validates user-supplied homebrew: URI
+    scheme and host handling could be confused by crafted references. Fixed by the update to 3.1.9.
+  - Four regular expressions in the 5etools parsers (the dice-expression parser and the Legendary
+    Resistance / recharge text parsers) could backtrack quadratically, letting a crafted homebrew
+    statblock stall parsing (CodeQL findings). They are rewritten to run in linear time with identical
+    results; pathological inputs that took about half a second now finish in under 3 ms.
+  - `setPath`, which merges `_copy` modifiers from homebrew and 5etools data, now writes through
+    `Object.defineProperty` and reads only own properties (CodeQL findings). It already refused the
+    dangerous keys; the assignments are now provably pollution-safe.
+- **Two critical advisories in `simple-git` did not affect users.** The library is a dependency of
+  `5etools-utils`, whose *code* this app never imports (it reads only the package's schema JSON); the
+  vulnerable functions sit in its command-line tooling and are not in the server bundle. The same
+  applies to a `sanitize-html` advisory in that package. Both are updated anyway, so no vulnerable
+  code ships in the image's `node_modules`.
+- **The remaining advisories are development-only** and never reached a running instance: vite and
+  launch-editor (dev server), undici (jsdom in tests), esbuild (the drizzle-kit loader), minimatch and
+  cross-spawn (eslint tooling), css-what (the beasties CSS inliner). All are updated regardless;
+  `pnpm audit` and `pnpm audit --prod` now report no findings.
+- **Affected versions:** the reachable findings above are present in every release through 1.3.1.
+  There is no evidence any of them was exploited. A GitHub security advisory was not warranted: no
+  single issue had the impact profile of the 1.3.1 leak (GHSA-qm2w-fv23-vh3g).
+
+### Upgrade notes
+
+There are **no database migrations** in this release. Make a backup as usual, then update: the image
+tag moves with `docker compose pull` (see [Updating](README.md#updating)). The web app is built with
+a newer Angular toolchain (22.3, still within the declared range); the built app is unchanged apart
+from the security fixes.
+
 ## [1.3.1] - 2026-11-01
 
 A security and follow-up release. It closes a leak that is present in 1.3.0 and makes queries faster. **Read

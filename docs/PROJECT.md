@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Release 1.0 shipped (v1.0.0, 2026-10-22); 1.1.0 to 1.2.0 shipped as post-1.0 follow-ups (not in this file); release 1.3 shipped (v1.3.0, 2026-10-26); release 1.3.1 (hardening and follow-ups, §6b) shipped (v1.3.1, 2026-11-01; GitHub security advisory GHSA-qm2w-fv23-vh3g published); release 1.3.2 (emergency security release: dependency advisories and code-scanning alerts, §6e) is planned first, added 2026-11-01, nothing built; release 1.3.3 (safer deletes, §6d, renumbered from 1.3.2) follows; release 1.5 (Characters: sheet, builder, level-up, PDF; §6c) is planned, nothing built; 1.4 and later are assigned but not yet broken down |
+| Status | Release 1.0 shipped (v1.0.0, 2026-10-22); 1.1.0 to 1.2.0 shipped as post-1.0 follow-ups (not in this file); release 1.3 shipped (v1.3.0, 2026-10-26); release 1.3.1 (hardening and follow-ups, §6b) shipped (v1.3.1, 2026-11-01; GitHub security advisory GHSA-qm2w-fv23-vh3g published); release 1.3.2 (emergency security release: dependency advisories and code-scanning alerts, §6e) shipped (v1.3.2, 2026-12-15); release 1.3.3 (safer deletes, §6d, renumbered from 1.3.2) follows; release 1.5 (Characters: sheet, builder, level-up, PDF; §6c) is planned, nothing built; 1.4 and later are assigned but not yet broken down |
 | Date | 2026-10-13, updated 2026-10-26 |
 | Specification | [PRD.md](PRD.md) (what and why). This file is the task list (who and how). |
 | Engineering state | [STATUS.md](STATUS.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [PLAN.md](PLAN.md) |
@@ -18,7 +18,7 @@
 | **1.1.0 to 1.2.0** | Post-1.0 follow-ups (shipped 2026-10-22) | Sign out other sessions, player-visible page count, accessibility backlog, keyboard block menu, page titles | Not planned here; see [CHANGELOG.md](../CHANGELOG.md) |
 | **1.3** | Prep and play loop | N1 Page history, N3 Reveal to players, I1 Keep hidden links, I3 Tracker additions, I2 Query views | 22 tasks, 5 waves (§6) |
 | **1.3.1** | Hardening and follow-ups | Rest of the player-merge hardening (I1.6, S1.1, S1.2), stream and history-panel follow-ups (S1.3, S1.4), cheaper queries (I2.4 to I2.7), offline-gap toast (N3.6), test health (H1.1 to H1.3, H1.5) | 15 tasks (14 plus the gate), 4 waves (§6b) |
-| **1.3.2** | Emergency security release | 27 open GitHub alerts (21 Dependabot, 6 CodeQL) on `main`: 2 critical, 11 high (verified against the live lists 2026-12-15, §6e.0); no product change | 6 tasks, 3 waves (§6e); planned 2026-11-01 |
+| **1.3.2** | Emergency security release | 27 open GitHub alerts (21 Dependabot, 6 CodeQL) on `main`: 2 critical, 11 high (verified against the live lists 2026-12-15, §6e.0); no product change | 6 tasks, 3 waves (§6e); shipped 2026-12-15 |
 | **1.3.3** | Safer deletes | Confirmation for the remaining destructive AI-assistant tools, and restore for deleted property definitions | 2 tasks, 2 waves (§6d); planned 2026-11-01, renumbered from 1.3.2 the same day |
 | **1.4** | Stay in sync | N2, N4, I4, I5, I10 | Assigned, broken down when scheduled (§7) |
 | **1.5** | Characters | N13 sheet, N18 builder, N19 level-up, N20 PDF export (2014 and 2024) | 35 tasks (33 plus 2 stretch), 10 waves (§6c); planned 2026-10-26, four carry-over tasks (F1.1 to F1.4) added 2026-11-01 |
@@ -1207,37 +1207,37 @@ Every open alert on `main`, read through the GitHub API. V1.1 starts from this l
 
 ### 6e.1 Epic V1: Close the alerts
 
-### [ ] Task V1.1: Advisory triage and reachability brief
+### [x] Task V1.1: Advisory triage and reachability brief
 **Owner**: Application Security Engineer · **QA**: Security Architect
 **Description**: One document, `docs/security/advisories-1.3.2.md`, with one row per open alert and per extra `pnpm audit` finding (`pnpm audit --json`, `pnpm audit --prod`, and `gh api repos/Merilairon/critical-notes/dependabot/alerts` and `.../code-scanning/alerts` for the current list, which may differ from the screenshot): advisory ID, severity, package, the dependency path (`pnpm why`), whether it is in the production image (check `apps/server/dist` after `pnpm --filter @cn/server build`, and the `docker` image's `node_modules`), whether the vulnerable function is called and with what input (read `5etools-utils` for how `simple-git`, `sanitize-html` and `fast-uri` are used; `simple-git` is expected to be for a CLI the app never calls), the patched version, and the chosen route: **bump**, **override** (`overrides:` in `pnpm-workspace.yaml`), **upgrade the parent** (check whether a newer `5etools-utils` exists and whether the project may take it: `DATA_NOTES.md` and `docs/design` say where it matters), or **dismiss with a reason** (only for "not reachable" and only when the fix is a breaking major with no safe route). Ends with the list of what V1.2 to V1.5 must do and a section "what the changelog may claim".
 **Acceptance Criteria**: every alert and audit finding has a row and a route; each "not in the image" or "not reachable" claim names the evidence (a `grep` of the bundle, a `pnpm why`, the call site); the two critical `simple-git` alerts and `@simple-git/argv-parser` are decided explicitly; the four auto-dismissed alerts (#13 zod, #18, #19, #21 undici) are re-checked and still closed; Security Architect agrees with each dismissal; no code changes in this task
 **Depends on**: none
 
-### [ ] Task V1.2: Fix the runtime-candidate dependencies
+### [x] Task V1.2: Fix the runtime-candidate dependencies
 **Owner**: DevOps Automator · **QA**: Application Security Engineer, Code Reviewer
 **Description**: Apply V1.1's route for the group "Runtime candidates" (simple-git and `@simple-git/argv-parser`, sanitize-html, fast-uri) and for `zod` if V1.1 puts it here: `overrides:` in `pnpm-workspace.yaml` to at least the patched versions (simple-git 4.0.1 or newer is a major bump over 3.x; `5etools-utils` is pinned at 0.17.21), or a newer `5etools-utils` if V1.1 finds one. Keep the lockfile change to what is needed (`pnpm install --lockfile-only` then read `git diff pnpm-lock.yaml`). Re-run what uses these packages: homebrew import and validation tests, source-list loading, `pnpm data:update` (it uses git).
 **Acceptance Criteria**: `pnpm audit --prod` reports no high or critical finding (and moderate or low only with a V1.1 reason); the homebrew and source-list tests, the full gate, `pnpm build` and `pnpm gate:drill` stay green; the server bundle and `THIRD_PARTY_NOTICES` generation still work, and the notices file lists the new versions; `pnpm data:clone` and `pnpm data:update` still work against the real data; no other package moved without a reason in the commit message
 **Depends on**: V1.1
 
-### [ ] Task V1.3: Fix the build and test tool dependencies
+### [x] Task V1.3: Fix the build and test tool dependencies
 **Owner**: DevOps Automator · **QA**: Test Automation Engineer, Code Reviewer
 **Description**: Apply V1.1's route for the group "Build and test tools": `vite` to 8.3.3 or newer (it also carries the `launch-editor` fixes #6 to #8; check which version of `launch-editor` the new vite resolves), `undici` to 8.12.2 or newer (through `jsdom`), `esbuild` for the `drizzle-kit` loader (#1), and the dev-only `zod` path if it was not done in V1.2. Prefer a bump of the direct dependency (`@angular/build`, `vitest`, `jsdom`, `eslint`) to an override, and only when that moves a major version fall back to an `overrides:` entry with a comment saying why and when to remove it. These tools are not in the image, so a failure here must not be fixed by loosening a test.
 **Acceptance Criteria**: `pnpm audit` (all, not only `--prod`) reports no high or critical finding; `pnpm build` produces the same web app (the built `apps/web` bundle and the Docker image still pass the same e2e); `pnpm e2e` and `pnpm e2e:phone` pass; `pnpm lint` and `pnpm typecheck` clean; no test was skipped, deleted or loosened to get there
 **Depends on**: V1.1 · **Merge order**: after V1.2 (both change `pnpm-lock.yaml`; the Git Workflow Master merges them one at a time, §3 rule 4)
 
-### [ ] Task V1.4: Fix the polynomial regular expressions (CodeQL #11 to #14)
+### [x] Task V1.4: Fix the polynomial regular expressions (CodeQL #11 to #14)
 **Owner**: Minimal Change Engineer · **QA**: Application Security Engineer, Code Reviewer
 **Description**: The four alerts are in `packages/fivetools/src/render/dice.ts` (the dice-expression parser, line 73 at the time of the alert) and `render/combat.ts` (lines 64, 66 and 89: the Legendary Resistance and recharge parsers; the alert list in GitHub has the exact lines for `main`). Rewrite each pattern so it cannot backtrack more than linearly (remove adjacent overlapping quantifiers such as `\s*(?:x)?\s*`, anchor, or replace the regex with a small scan), and cap the input length where the text can come from homebrew. Keep every result identical for valid input: add a table test of today's inputs and outputs **before** changing the code (run it green on the old code), then change. Add one test per alert with a hostile input (long runs of spaces, digits or `d`) that finishes under a fixed time budget. Do not touch other parsers (§4 scope).
 **Acceptance Criteria**: the table test passes on the old and the new code; each hostile input finishes in under 50 ms where the old code was measurably slow (record the before and after times in the task note); `pnpm lint` and the full gate green; after the push the four CodeQL alerts close (checked in V1.6/G3.2)
 **Depends on**: none
 
-### [ ] Task V1.5: Fix the prototype-polluting assignments (CodeQL #3, #4)
+### [x] Task V1.5: Fix the prototype-polluting assignments (CodeQL #3, #4)
 **Owner**: Minimal Change Engineer · **QA**: Application Security Engineer, Code Reviewer
 **Description**: `packages/fivetools/src/util/object.ts` `setPath` already refuses the keys `__proto__`, `constructor` and `prototype` (line 24), but CodeQL still reports the two assignments (lines 30 and 33) because it cannot see that guard. First prove with a test that the guard works for every entry point (`setPath`, `getOrSetPath`, and any caller that builds a path from data: `grep` the callers), then change the code so the assignment itself is safe in a way CodeQL accepts and a reader can check: create missing objects with `Object.create(null)` or write through `Object.defineProperty` on own keys, and read only own properties (`Object.hasOwn`). The public behaviour (return values, error text for the refused keys) stays the same.
 **Acceptance Criteria**: tests for `__proto__`, `constructor`, `prototype` as first, middle and last path element, and for a path through a value that is not an object; `Object.prototype` has no new key after each; existing callers' tests unchanged and green; the two alerts close after the push (checked in the gate)
 **Depends on**: none
 
-### [ ] Task V1.6: Version, changelog and status
+### [x] Task V1.6: Version, changelog and status
 **Owner**: Technical Writer · **QA**: Code Reviewer
 **Description**: After V1.2 to V1.5: bump the version in the seven `package.json` files to 1.3.2 the way 1.3.1 did (`chore: release 1.3.1`; list them with `grep -rn '"version"'`), rename `## [Unreleased]` in `CHANGELOG.md` to `## [1.3.2] - <date>` and add a new empty `[Unreleased]` (steps in `docs/RELEASE.md`), with a **Security** section that follows V1.1's "what the changelog may claim": which alerts are fixed, which package versions changed, which alerts were dismissed and why, and, if V1.1 finds a runtime-reachable issue, a clear "affected versions and what to do" paragraph like 1.3.1's. State that there are **no database migrations**, so the upgrade note is the usual one (back up, then `docker compose pull`). Update `docs/STATUS.md` and the status line of this file. If V1.1 finds an issue that a person could exploit against a running instance, tell the owner so a GitHub security advisory can be drafted (as for GHSA-qm2w-fv23-vh3g); the Technical Writer does not publish it.
 **Acceptance Criteria**: every changelog claim is traceable to V1.1; versions agree in all seven files and `/api/health` shows 1.3.2 on a built server; `node scripts/changelog-section.mjs 1.3.2` prints the notes; no claim that a dev-only alert affected users
