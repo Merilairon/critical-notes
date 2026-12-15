@@ -931,8 +931,11 @@ them to the model when it connects):
 Edits through Markdown change only what changed: everything else, including blocks Markdown can't show and
 blocks a player can't see, stays exactly as it was. Revoke a token on the Account page at any time.
 
-**Deleting a custom property.** `delete_property` removes the property and its value on every page, and there is no undo, so it
-refuses unless the call has `confirm: true`. The refusal names the property and tells the assistant to ask you first.
+**Deleting things over MCP.** Some deletions cannot be undone, so those tools refuse unless the call has `confirm: true`:
+`delete_property` (the property and its value on every page), `remove_inventory_item` (the item is deleted for good),
+`delete_template` and `delete_encounter` (there is no trash or restore for them; encounter blocks on pages then show them
+as missing). The refusal names what would be deleted, says there is no undo, and tells the assistant to ask you first.
+Deleted pages and homebrew entries can still be restored, so their tools keep working as before.
 
 **Page history for assistants.** The server offers 34 tools (13 that only read, 21 that also change things; a read
 only token gets the 13). Two of them work with [page history](#using-it), for a game master's token only:

@@ -264,9 +264,30 @@ export function libraryTools(t: Tools) {
   t.write(
     'delete_template',
     'Delete a template',
-    'Deletes one of your templates (pages made from it keep their content).',
-    z.object({ templateId }),
-    async ({ templateId: id }) => {
+    'Deletes one of your templates (pages made from it keep their content). Deleting a template cannot be undone: there is no trash or restore. Ask the user first, name the template, and only call again with confirm: true after they agree; without confirm: true nothing is deleted.',
+    z.object({
+      templateId,
+      confirm: z
+        .boolean()
+        .optional()
+        .describe('Must be true or nothing is deleted. Ask the user first: deleted templates cannot be restored.'),
+    }),
+    async ({ templateId: id, confirm }) => {
+      // A template the caller cannot edit answers as before; the gate only guards a delete that would really happen.
+      let name: string | null = null;
+      let canEdit = false;
+      try {
+        const tpl = await t.api.get<TemplateDto>(path`/api/templates/${id}`);
+        name = tpl.name;
+        canEdit = tpl.canEdit;
+      } catch {
+        // Not readable: the delete below gives the same refusal as before.
+      }
+      if (name !== null && canEdit && confirm !== true) {
+        throw new ToolError(
+          `Not deleted: this would delete the template "${name}". Deleting a template cannot be undone: it has no trash or restore (pages made from it keep their content). Ask the user whether to go ahead; if they agree, call delete_template again with confirm: true.`,
+        );
+      }
       await t.api.delete(path`/api/templates/${id}`);
       return { data: { deleted: id } };
     },

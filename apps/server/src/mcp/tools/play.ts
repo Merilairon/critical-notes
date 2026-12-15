@@ -1,11 +1,11 @@
 /** Encounters (game masters) and the inventory (game masters, and players for their own characters). */
 import { randomBytes } from 'node:crypto';
 import { getRuleset, type RulesetId } from '@cn/fivetools';
-import type { CampaignDto, EncounterCreature, EncounterDto, EncounterSummaryDto, InventoryDto, InventoryItemDto } from '@cn/shared';
+import { isGameMaster, type CampaignDto, type EncounterCreature, type EncounterDto, type EncounterSummaryDto, type InventoryDto, type InventoryItemDto } from '@cn/shared';
 import { z } from 'zod';
 import { path } from '../api';
 import { PageDirectory } from '../pages';
-import type { Tools } from '../tools';
+import { ToolError, type Tools } from '../tools';
 import { campaignId } from './campaign';
 
 const encounterId = z.string().min(1).max(64).describe('Encounter id (from list_encounters)');
@@ -138,9 +138,26 @@ export function playTools(t: Tools) {
   t.write(
     'delete_encounter',
     'Delete an encounter',
-    'Deletes an encounter (encounter blocks on pages then show it as missing).',
-    z.object({ campaignId, encounterId }),
-    async ({ campaignId: cid, encounterId: id }) => {
+    'Deletes an encounter (encounter blocks on pages then show it as missing). Deleting an encounter cannot be undone: there is no trash or restore. Ask the user first, name the encounter, and only call again with confirm: true after they agree; without confirm: true nothing is deleted.',
+    z.object({
+      campaignId,
+      encounterId,
+      confirm: z
+        .boolean()
+        .optional()
+        .describe('Must be true or nothing is deleted. Ask the user first: deleted encounters cannot be restored.'),
+    }),
+    async ({ campaignId: cid, encounterId: id, confirm }) => {
+      // Players and outsiders fall through to the old path, so they get the same refusal whatever `confirm` says.
+      const [campaign, encounter] = await Promise.all([
+        t.api.get<CampaignDto>(path`/api/campaigns/${cid}`),
+        t.api.get<EncounterDto>(path`/api/campaigns/${cid}/encounters/${id}`),
+      ]);
+      if (isGameMaster(campaign.role) && confirm !== true) {
+        throw new ToolError(
+          `Not deleted: this would delete the encounter "${encounter.name}" (${id}). Deleting an encounter cannot be undone: it has no trash or restore (encounter blocks on pages then show it as missing). Ask the user whether to go ahead; if they agree, call delete_encounter again with confirm: true.`,
+        );
+      }
       await t.api.delete(path`/api/campaigns/${cid}/encounters/${id}`);
       return { data: { deleted: id } };
     },
@@ -216,9 +233,28 @@ export function playTools(t: Tools) {
   t.write(
     'remove_inventory_item',
     'Remove an item',
-    'Removes an item from the inventory.',
-    z.object({ campaignId, itemId: z.string().min(1).max(64) }),
-    async ({ campaignId: cid, itemId }) => {
+    "Removes an item from the inventory for good. There is no undo. Ask the user first, name the item, and only call again with confirm: true after they agree; without confirm: true nothing is removed.",
+    z.object({
+      campaignId,
+      itemId: z.string().min(1).max(64),
+      confirm: z
+        .boolean()
+        .optional()
+        .describe('Must be true or nothing is removed. Ask the user first: the item is deleted for good, with no undo.'),
+    }),
+    async ({ campaignId: cid, itemId, confirm }) => {
+      // Players keep the old behaviour for their own items; everyone else falls through to the old refusal.
+      const [campaign, inv] = await Promise.all([
+        t.api.get<CampaignDto>(path`/api/campaigns/${cid}`),
+        t.api.get<InventoryDto>(path`/api/campaigns/${cid}/inventory`),
+      ]);
+      const item = inv.items.find((i) => i.id === itemId);
+      if (item && isGameMaster(campaign.role) && confirm !== true) {
+        const owner = item.ownerPageId ? (inv.owners.find((o) => o.pageId === item.ownerPageId)?.name ?? 'their character') : "the party's stash";
+        throw new ToolError(
+          `Not removed: this would permanently delete ${item.name} (x${item.quantity}, ${owner}) from the inventory. There is no undo. Ask the user whether to go ahead; if they agree, call remove_inventory_item again with confirm: true.`,
+        );
+      }
       await t.api.delete(path`/api/campaigns/${cid}/inventory/items/${itemId}`);
       return { data: { removed: itemId } };
     },

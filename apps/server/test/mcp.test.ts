@@ -194,7 +194,7 @@ describe('encounters, inventory, homebrew and templates through MCP', () => {
     const list = await callTool(mcp, 'list_encounters', { campaignId });
     // 3 gloomlings and the shadow
     expect(list.data).toEqual([expect.objectContaining({ name: 'Night ambush', creatures: 4 })]);
-    expect((await callTool(mcp, 'delete_encounter', { campaignId, encounterId: created.data.id })).isError).toBe(false);
+    expect((await callTool(mcp, 'delete_encounter', { campaignId, encounterId: created.data.id, confirm: true })).isError).toBe(false);
   });
 
   it('manages the inventory', async () => {
@@ -206,7 +206,7 @@ describe('encounters, inventory, homebrew and templates through MCP', () => {
     const inv = await callTool(mcp, 'get_inventory', { campaignId });
     const aria = inv.data.find((o: { owner: { name?: string } }) => o.owner.name === 'Aria');
     expect(aria).toMatchObject({ coins: { gp: 12 }, items: [expect.objectContaining({ name: 'Rope', quantity: 5 })] });
-    expect((await callTool(mcp, 'remove_inventory_item', { campaignId, itemId: item.data.id })).isError).toBe(false);
+    expect((await callTool(mcp, 'remove_inventory_item', { campaignId, itemId: item.data.id, confirm: true })).isError).toBe(false);
   });
 
   it('writes homebrew, with validation', async () => {
@@ -238,7 +238,7 @@ describe('encounters, inventory, homebrew and templates through MCP', () => {
     expect(updated.data.version).toBe(read.data.version + 1);
     const builtin = (await callTool(mcp, 'list_templates', { kind: 'block' })).data.find((t: { scope: string }) => t.scope === 'global');
     expect((await callTool(mcp, 'save_template', { templateId: builtin.id, version: builtin.version, name: 'Mine' })).text).toContain('read-only');
-    expect((await callTool(mcp, 'delete_template', { templateId: created.data.id })).isError).toBe(false);
+    expect((await callTool(mcp, 'delete_template', { templateId: created.data.id, confirm: true })).isError).toBe(false);
   });
 });
 
@@ -352,5 +352,129 @@ describe('delete_property asks for a confirmation', () => {
     // A player does not learn a DM-only property exists
     expect((await callTool(member, 'delete_property', { campaignId, key: hidden })).text).toBe(`No property "${hidden}"`);
     expect(await keys()).toEqual(expect.arrayContaining([key, hidden]));
+  });
+});
+
+describe('the other destructive tools ask for a confirmation', () => {
+  const makeEncounter = async (name: string) => ((await dm.post(`${base()}/encounters`, { name })).body as { id: string }).id;
+  const makeTemplate = async (name: string) => ((await callTool(mcp, 'save_template', { kind: 'block', scope: 'user', name })).data as { id: string }).id;
+  const makeItem = async (name: string) => ((await dm.post(`${base()}/inventory/items`, { ownerPageId: null, itemUid: null, name, quantity: 2, notes: '' })).body as { id: string }).id;
+  const encounterIds = async () => ((await dm.get(`${base()}/encounters`)).body as { encounters: { id: string }[] }).encounters.map((e) => e.id);
+  const templateIds = async () => ((await callTool(mcp, 'list_templates')).data as { id: string }[]).map((t) => t.id);
+  const itemIds = async () => ((await dm.get(`${base()}/inventory`)).body as { items: { id: string }[] }).items.map((i) => i.id);
+
+  it('lists confirm in the schema and keeps the destructive hint', async () => {
+    for (const name of ['remove_inventory_item', 'delete_encounter', 'delete_template']) {
+      const tool = (await mcp.listTools()).tools.find((t) => t.name === name)!;
+      const confirm = (tool.inputSchema.properties as Record<string, { type?: string; description?: string }>).confirm!;
+      expect(confirm, name).toMatchObject({ type: 'boolean' });
+      expect(confirm.description, name).toContain('Ask the user first');
+      expect(tool.inputSchema.required ?? [], name).not.toContain('confirm');
+      expect(tool.annotations, name).toMatchObject({ destructiveHint: true, readOnlyHint: false });
+      expect(tool.description, name).toContain('confirm: true');
+    }
+  });
+
+  it('deletes nothing when confirm is missing, false or a string', async () => {
+    const encounterId = await makeEncounter('Ambush at the well');
+    const templateId = await makeTemplate('Coin purse');
+    const itemId = await makeItem('Hempen rope');
+    const cases: [string, Record<string, string>, string][] = [
+      ['delete_encounter', { campaignId, encounterId }, 'Ambush at the well'],
+      ['delete_template', { templateId }, 'Coin purse'],
+      ['remove_inventory_item', { campaignId, itemId }, 'Hempen rope'],
+    ];
+    for (const [name, ids, label] of cases) {
+      for (const args of [{}, { confirm: false }]) {
+        const res = await callTool(mcp, name, { ...ids, ...args });
+        expect(res.isError, name).toBe(true);
+        expect(res.text, name).toContain(label);
+        expect(res.text, name).toContain('confirm: true');
+        expect(res.text, name).toMatch(/no undo|cannot be undone/);
+      }
+      // The schema rejects the string 'true' (isError result or protocol error); either way nothing is deleted
+      const str = await mcp.callTool({ name, arguments: { ...ids, confirm: 'true' } }).then(
+        (r) => r.isError,
+        () => true,
+      );
+      expect(str, name).toBe(true);
+    }
+    expect(await encounterIds()).toContain(encounterId);
+    expect(await templateIds()).toContain(templateId);
+    expect(await itemIds()).toContain(itemId);
+  });
+
+  it('deletes with confirm true', async () => {
+    const encounterId = await makeEncounter('The ruined tower');
+    const templateId = await makeTemplate('Rumour table');
+    const itemId = await makeItem('Crowbar');
+    expect((await callTool(mcp, 'delete_encounter', { campaignId, encounterId, confirm: true })).data).toEqual({ deleted: encounterId });
+    expect((await callTool(mcp, 'delete_template', { templateId, confirm: true })).data).toEqual({ deleted: templateId });
+    expect((await callTool(mcp, 'remove_inventory_item', { campaignId, itemId, confirm: true })).data).toEqual({ removed: itemId });
+    expect(await encounterIds()).not.toContain(encounterId);
+    expect(await templateIds()).not.toContain(templateId);
+    expect(await itemIds()).not.toContain(itemId);
+  });
+
+  it('still answers as before when the target does not exist', async () => {
+    for (const [name, args] of [
+      ['delete_encounter', { campaignId, encounterId: 'nope' }],
+      ['delete_template', { templateId: 'nope' }],
+      ['remove_inventory_item', { campaignId, itemId: 'nope' }],
+    ] as const) {
+      const res = await callTool(mcp, name, { ...args });
+      expect(res.isError, name).toBe(true);
+      expect(res.text, name).not.toContain('confirm: true');
+    }
+  });
+
+  it('gives players and outsiders the old answers whatever confirm says', async () => {
+    const join = async (campaign: string, username: string) => {
+      const invite = (await dm.post(`/api/campaigns/${campaign}/invites`, { role: 'player' })).body as { token: string };
+      const client = new TestClient(app);
+      await client.post('/api/auth/register', { token: invite.token, username, displayName: username, password: 'a long enough password' });
+      return { client: await mcpClient(app, await makeToken(client)), userId: ((await client.get('/api/auth/me')).body as { user: { id: string } }).user.id };
+    };
+    const other = ((await dm.post('/api/campaigns', { name: 'Elsewhere 2', ruleset: '2014' })).body as { id: string }).id;
+    const member = await join(campaignId, 'quinn');
+    const outsider = await join(other, 'ora');
+    const encounterId = await makeEncounter('Cragmaw ambush');
+    const templateId = await makeTemplate('Goblin stats');
+    const itemId = await makeItem('Party treasure');
+    for (const [who, client] of [['player', member.client], ['outsider', outsider.client]] as const) {
+      for (const confirm of [undefined, false, true]) {
+        const extra = confirm === undefined ? {} : { confirm };
+        const enc = await callTool(client, 'delete_encounter', { campaignId, encounterId, ...extra });
+        expect(enc.isError, who).toBe(true);
+        expect(enc.text, who).not.toContain('confirm: true');
+        expect(enc.text, who).not.toContain('Cragmaw ambush');
+        const item = await callTool(client, 'remove_inventory_item', { campaignId, itemId, ...extra });
+        expect(item.isError, who).toBe(true);
+        expect(item.text, who).not.toContain('confirm: true');
+        const tpl = await callTool(client, 'delete_template', { templateId, ...extra });
+        expect(tpl.isError, who).toBe(true);
+        expect(tpl.text, who).not.toContain('confirm: true');
+        expect(tpl.text, who).not.toContain('Goblin stats');
+      }
+    }
+    // A player removing their own character's item keeps the old behaviour: no confirm needed
+    const pc = (await dm.post(`${base()}/pages`, {
+      type: 'pc',
+      title: 'Rook',
+      facet: { playerUserId: member.userId },
+      body: { type: 'doc', content: [] },
+    })).body as { id: string };
+    const own = (await dm.post(`${base()}/inventory/items`, { ownerPageId: pc.id, itemUid: null, name: 'Lute', quantity: 1, notes: '' })).body as { id: string };
+    expect((await callTool(member.client, 'remove_inventory_item', { campaignId, itemId: own.id })).data).toEqual({ removed: own.id });
+    // Nothing above was deleted by the refusals
+    expect(await encounterIds()).toContain(encounterId);
+    expect(await templateIds()).toContain(templateId);
+    expect(await itemIds()).toContain(itemId);
+  });
+
+  it('keeps the tools away from read-only tokens', async () => {
+    const reader = await mcpClient(app, await makeToken(dm, 'read'));
+    const names = (await reader.listTools()).tools.map((t) => t.name);
+    for (const name of ['remove_inventory_item', 'delete_encounter', 'delete_template']) expect(names).not.toContain(name);
   });
 });
