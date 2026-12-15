@@ -26,11 +26,12 @@ export function setPath(obj: JsonObject, path: readonly string[], value: unknown
   let cur: JsonObject = obj;
   for (let i = 0; i < path.length - 1; ++i) {
     const key = path[i]!;
-    const next = cur[key];
-    if (next == null || typeof next !== 'object') cur[key] = {};
+    const next = Object.hasOwn(cur, key) ? cur[key] : undefined;
+    if (next == null || typeof next !== 'object')
+      Object.defineProperty(cur, key, { value: {}, writable: true, enumerable: true, configurable: true });
     cur = cur[key] as JsonObject;
   }
-  cur[path[path.length - 1]!] = value;
+  Object.defineProperty(cur, path[path.length - 1]!, { value, writable: true, enumerable: true, configurable: true });
 }
 
 export function getOrSetPath<T>(obj: JsonObject, path: readonly string[], fallback: T): T {
