@@ -5,6 +5,7 @@
 import { crToXp } from '../constants';
 import { rulesetEdition, type RulesetId } from '../edition/policy';
 import type { Edition } from '../edition/sources';
+import { classicCharacterRules, modernCharacterRules, type CharacterRules } from './character';
 import { classicEncounterRules, modernEncounterRules, type EncounterRules } from './encounter';
 
 export interface Terminology {
@@ -31,6 +32,14 @@ export interface RulesetFeatures {
   exhaustionModel: 'levels6' | 'd20Penalty';
   /** Monster statblocks list initiative and gear (2024 layout). */
   modernStatblock: boolean;
+  /** Multiclass spell slots: half-caster levels count down (2014) or up (2024). */
+  multiclassSlotRounding: 'down' | 'up';
+  /** Ability Score Improvement is taken as a feat (2024). */
+  asiIsFeat: boolean;
+  /** Class level that grants an epic boon feat instead of an ASI (2024: 19; 2014: none). */
+  epicBoonLevel: number | null;
+  /** Feats are a DM-approved optional variant (2014). */
+  featsOptionalVariant: boolean;
 }
 
 export interface Ruleset {
@@ -41,6 +50,7 @@ export interface Ruleset {
   terminology: Terminology;
   features: RulesetFeatures;
   encounter: EncounterRules;
+  character: CharacterRules;
   /** Core sources for this ruleset, in display order. */
   coreSources: readonly string[];
   /** Maps an edition-neutral rules reference (e.g. `condition:poisoned`) to this ruleset's entity uid. */
@@ -97,8 +107,13 @@ export const RULESET_2014: Ruleset = {
     speciesAbilityScores: true,
     exhaustionModel: 'levels6',
     modernStatblock: false,
+    multiclassSlotRounding: 'down',
+    asiIsFeat: false,
+    epicBoonLevel: null,
+    featsOptionalVariant: true,
   },
   encounter: classicEncounterRules,
+  character: classicCharacterRules,
   coreSources: ['PHB', 'DMG', 'MM'],
   canonicalRef: makeCanonicalRef('classic'),
   xpForCr,
@@ -124,8 +139,13 @@ export const RULESET_2024: Ruleset = {
     speciesAbilityScores: false,
     exhaustionModel: 'd20Penalty',
     modernStatblock: true,
+    multiclassSlotRounding: 'up',
+    asiIsFeat: true,
+    epicBoonLevel: 19,
+    featsOptionalVariant: false,
   },
   encounter: modernEncounterRules,
+  character: modernCharacterRules,
   coreSources: ['XPHB', 'XDMG', 'XMM'],
   canonicalRef: makeCanonicalRef('one'),
   xpForCr,
@@ -144,3 +164,15 @@ export function rulesetForEdition(edition: Edition): Ruleset {
 
 export { classicEncounterRules, modernEncounterRules, classicMultiplier, CLASSIC_DAILY_XP } from './encounter';
 export type { EncounterRules, EncounterResult, EncounterCreature, EncounterTierInfo } from './encounter';
+export { classicCharacterRules, modernCharacterRules, EXHAUSTION_CAPS } from './character';
+export type {
+  CharacterRules,
+  CreationStepId,
+  SkillProficiency,
+  HpMethod,
+  HpLevelEntry,
+  CasterProgression,
+  MulticlassCasterEntry,
+  PactTableRow,
+  PreparedFormula,
+} from './character';
