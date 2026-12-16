@@ -1,0 +1,60 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { describe, expect, it } from 'vitest';
+import { contentDispositionName, SheetService, StaleSheetError } from './sheet.service';
+import type { SheetDto } from './sheet-view';
+
+const fresh: SheetDto = {
+  pageId: 'p1',
+  revision: 9,
+  ruleset: '2014',
+  sheetVersion: 1,
+  build: {},
+  derived: {},
+  levelUpLog: [],
+  deathSaves: { successes: 3, failures: 0 },
+  conditions: [],
+  exhaustion: 0,
+  concentration: '',
+};
+
+function setup() {
+  TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+  return { api: TestBed.inject(SheetService), http: TestBed.inject(HttpTestingController) };
+}
+
+describe('SheetService', () => {
+  it('reads the sheet and the drift flag', async () => {
+    const { api, http } = setup();
+    const done = api.read('c1', 'p1');
+    http.expectOne('/api/campaigns/c1/pages/p1/sheet').flush({ sheet: fresh, drift: true });
+    expect(await done).toEqual({ sheet: fresh, drift: true });
+  });
+
+  it('sends the tracking section with the current revision', async () => {
+    const { api, http } = setup();
+    const done = api.updateTracking('c1', 'p1', 3, { deathSaves: { successes: 1, failures: 3 } });
+    const req = http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1/sheet' });
+    expect(req.request.body).toEqual({ revision: 3, tracking: { deathSaves: { successes: 1, failures: 3 } } });
+    req.flush({ sheet: { ...fresh, revision: 4 } });
+    expect((await done).revision).toBe(4);
+  });
+
+  it('throws the 409 as a StaleSheetError carrying the current sheet (never auto-replayed by the service)', async () => {
+    const { api, http } = setup();
+    const done = api.updateTracking('c1', 'p1', 3, { exhaustion: 1 });
+    http
+      .expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1/sheet' })
+      .flush({ error: 'This character was changed by someone else', details: { current: fresh } }, { status: 409, statusText: 'Conflict' });
+    await expect(done).rejects.toSatisfy((err: unknown) => err instanceof StaleSheetError && err.current === fresh && /changed by someone else/.test(err.message));
+  });
+});
+
+describe('contentDispositionName', () => {
+  it('reads the file name and decodes it', () => {
+    expect(contentDispositionName('attachment; filename="wren the bold.pdf"')).toBe('wren the bold.pdf');
+    expect(contentDispositionName("attachment; filename*=UTF-8''wren%20the%20bold.pdf")).toBe('wren the bold.pdf');
+    expect(contentDispositionName(null)).toBeNull();
+  });
+});

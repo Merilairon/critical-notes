@@ -1,0 +1,297 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import type { PageDto } from '@cn/shared';
+import { LayoutService } from '../../core/layout.service';
+import { CampaignStore } from '../campaign.store';
+import { LiveService } from '../live/live.service';
+import { CharacterSheet } from './sheet';
+import type { SheetDto } from './sheet-view';
+
+const SHEET: SheetDto = {
+  pageId: 'p1',
+  revision: 3,
+  ruleset: '2014',
+  sheetVersion: 1,
+  build: {
+    classes: [{ classUid: 'class:wizard|phb', level: 1 }],
+    speciesUid: 'race:human|phb',
+    backgroundUid: 'background:acolyte|phb',
+    spells: { cantrips: ['spell:fire bolt|phb'], known: [], prepared: ['spell:magic missile|phb'] },
+    // The equipment CHOICES: the sheet must never render these (C0.4 §4 — the inventory is the one source)
+    equipment: [{ uid: 'item:never-rendered|phb', name: 'A Choice, Not An Item' }],
+  },
+  derived: {
+    level: 1,
+    proficiencyBonus: 2,
+    abilities: { str: 9, dex: 14, con: 15, int: 16, wis: 13, cha: 11 },
+    saves: { str: -1, dex: 2, con: 2, int: 5, wis: 3, cha: 0 },
+    skills: { arcana: 5, perception: 1 },
+    slots: [2, 0, 0, 0, 0, 0, 0, 0, 0],
+    spellcasting: [{ classUid: 'class:wizard|phb', ability: 'int', saveDC: 13, attackBonus: 5 }],
+    features: [{ name: 'A Test Feature', level: 1 }],
+    tools: ['a test kit'],
+    languages: ['common'],
+    warnings: [
+      { code: 'creation-step-missing', message: 'no species chosen', field: 'speciesUid' },
+      { code: 'special-equipment', message: 'a typed item is not checked', field: 'equipment' },
+    ],
+  },
+  levelUpLog: [],
+  deathSaves: { successes: 1, failures: 2 },
+  conditions: [],
+  exhaustion: 0,
+  concentration: '',
+  gmNotes: 'GM-ONLY-SENTINEL a note only the GM sees',
+};
+
+const OPTIONS = {
+  campaignId: 'c1',
+  ruleset: '2014',
+  classes: [{ uid: 'class:wizard|phb', name: 'Wizard', source: 'phb', edition: 'classic' }],
+  species: [{ uid: 'race:human|phb', name: 'Human', source: 'phb', edition: 'classic' }],
+  backgrounds: [{ uid: 'background:acolyte|phb', name: 'Acolyte', source: 'phb', edition: 'classic' }],
+  feats: [],
+  spells: [
+    { uid: 'spell:fire bolt|phb', name: 'A Test Cantrip', source: 'phb', edition: 'classic' },
+    { uid: 'spell:magic missile|phb', name: 'A Test Missile', source: 'phb', edition: 'classic' },
+  ],
+  optionalFeatures: [],
+  conditions: [{ uid: 'condition:blinded|phb', name: 'Blinded', source: 'phb', edition: 'classic' }],
+};
+
+const INVENTORY = {
+  owners: [{ pageId: 'p1', name: 'Wren' }],
+  items: [{ id: 'i1', ownerPageId: 'p1', itemUid: 'item:rope|phb', name: 'A Held Item', quantity: 2, attuned: false, identified: true, notes: '', sessionPageId: null }],
+  coins: { p1: { cp: 0, sp: 0, ep: 0, gp: 15, pp: 0 } },
+};
+
+const page = (): PageDto =>
+  ({
+    id: 'p1',
+    type: 'pc',
+    title: 'Wren',
+    icon: null,
+    visibility: 'all',
+    revision: 5,
+    tags: [],
+    viewers: [],
+    props: {},
+    facet: { hpCurrent: 24, hpMax: 31, ac: 16, classes: [{ classUid: 'class:wizard|phb', subclassUid: null, level: 1 }] },
+    body: { type: 'doc', content: [] },
+  }) as unknown as PageDto;
+
+/** Mounts the section; `live` (when given) is the fake live service whose `pageUpdated` signal the sheet listens to. */
+function mount(gm = false, canEdit = true, live: { pageUpdated: ReturnType<typeof signal> } | null = null) {
+  const store = {
+    id: signal('c1'),
+    isGm: () => gm,
+    canEdit: () => canEdit,
+  };
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      { provide: CampaignStore, useValue: store },
+      { provide: LayoutService, useValue: { phone: signal(false) } },
+      ...(live ? [{ provide: LiveService, useValue: live }] : []),
+    ],
+  });
+  const fixture = TestBed.createComponent(CharacterSheet);
+  fixture.componentRef.setInput('page', page());
+  fixture.detectChanges();
+  return { fixture, el: fixture.nativeElement as HTMLElement, http: TestBed.inject(HttpTestingController) };
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+/** Everything the ready state needs: the sheet read, the options and the inventory (the options request leaves after the read resolves). */
+async function flushReady(http: HttpTestingController, drift = false) {
+  http.expectOne('/api/campaigns/c1/pages/p1/sheet').flush({ sheet: SHEET, drift });
+  await settle();
+  http.expectOne('/api/campaigns/c1/options').flush(OPTIONS);
+  http.expectOne('/api/campaigns/c1/inventory').flush(INVENTORY);
+}
+
+describe('CharacterSheet states', () => {
+  it('shows the loading skeleton while the sheet is on its way', () => {
+    const { el } = mount();
+    expect(el.querySelector('[aria-label="Character sheet"]')!.querySelector('.animate-pulse')).not.toBeNull();
+  });
+
+  it('shows the error with a retry that reloads', async () => {
+    const { fixture, el, http } = mount();
+    http.expectOne('/api/campaigns/c1/pages/p1/sheet').flush('', { status: 500, statusText: 'Broken' });
+    await settle();
+    fixture.detectChanges();
+    expect(el.querySelector('[role=alert]')!.textContent).toContain('500');
+    el.querySelector<HTMLButtonElement>('button')!.click(); // Try again
+    http.expectOne('/api/campaigns/c1/pages/p1/sheet').flush({ sheet: SHEET, drift: false });
+    await settle();
+    http.expectOne('/api/campaigns/c1/options').flush(OPTIONS);
+    http.expectOne('/api/campaigns/c1/inventory').flush(INVENTORY);
+    await settle();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Wizard 1 · Acolyte · Human');
+  });
+
+  it('renders the legacy block when there is no sheet: the honest prompt, a disabled Build button and a disabled PDF', async () => {
+    const { fixture, el, http } = mount(true, true);
+    http.expectOne('/api/campaigns/c1/pages/p1/sheet').flush({ sheet: null, drift: false });
+    await settle();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('This character has no structured sheet.');
+    const build = [...el.querySelectorAll('button')].find((b) => b.textContent!.includes('Build this character'))!;
+    expect(build.disabled).toBe(true);
+    expect(el.textContent).toContain('The character builder arrives later in this release.');
+    expect([...el.querySelectorAll('button')].find((b) => b.textContent!.includes('PDF'))!.disabled).toBe(true);
+    // A viewer sees the text but not the Build entry button (D18: entry buttons render absent, not disabled)
+    TestBed.resetTestingModule();
+    const viewer = mount(false, false);
+    viewer.http.expectOne('/api/campaigns/c1/pages/p1/sheet').flush({ sheet: null, drift: false });
+    await settle();
+    viewer.fixture.detectChanges();
+    expect(viewer.el.textContent).toContain('This character has no structured sheet.');
+    expect([...viewer.el.querySelectorAll('button')].find((b) => b.textContent!.includes('Build this character'))).toBeUndefined();
+  });
+});
+
+describe('CharacterSheet ready state', () => {
+  it('renders the tracking band, the derived rows and the warnings summary line', async () => {
+    const { fixture, el, http } = mount(true, true);
+    await flushReady(http);
+    await settle();
+    fixture.detectChanges();
+    // The band is outside the details and always visible
+    expect(el.querySelector('cn-tracking-band')).not.toBeNull();
+    expect(el.textContent).toContain('Play tracking');
+    expect(el.textContent).toContain('1 warning · 1 not checked');
+    // Abilities with their arithmetic as title text
+    expect(el.textContent).toContain('STR');
+    expect(el.querySelector('[title*="modifier"]')).not.toBeNull();
+    // Spells with the options' names
+    expect(el.textContent).toContain('A Test Cantrip');
+    expect(el.textContent).toContain('A Test Missile');
+    // The equipment section is the inventory, never the build's equipment choices
+    expect(el.textContent).toContain('A Held Item');
+    expect(el.textContent).not.toContain('A Choice, Not An Item');
+    // The persisted warning and the not-checked badge are static labels with title text
+    const warning = [...el.querySelectorAll('li')].find((li) => li.textContent!.includes('no species chosen'))!;
+    expect(warning.getAttribute('title')).toContain('could not vouch');
+    expect(el.textContent).toContain('a typed item is not checked');
+  });
+
+  it('shows the drift warning when the read reports it', async () => {
+    const { fixture, el, http } = mount(true, true);
+    await flushReady(http, true);
+    await settle();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('The numbers differ from the current data.');
+  });
+
+  it('renders the GM notes for the GM only, and no Level up button for a viewer', async () => {
+    const { fixture: f1, el: el1, http: h1 } = mount(true, true);
+    await flushReady(h1);
+    await settle();
+    f1.detectChanges();
+    expect(el1.textContent).toContain('GM notes');
+    expect(el1.querySelector('textarea')!.value).toContain('GM-ONLY-SENTINEL');
+    expect([...el1.querySelectorAll('button')].some((b) => b.textContent!.includes('Level up'))).toBe(true);
+    TestBed.resetTestingModule();
+    const { fixture: f2, el: el2, http: h2 } = mount(false, false);
+    await flushReady(h2);
+    await settle();
+    f2.detectChanges();
+    expect(el2.querySelector('textarea')).toBeNull(); // the GM-only control is absent for a player, not greyed
+    expect(el2.textContent).not.toContain('GM notes');
+    expect([...el2.querySelectorAll('button')].some((b) => b.textContent!.includes('Level up'))).toBe(false);
+    // A viewer's tracking controls are disabled with the reason
+    expect(el2.querySelector('cn-tracking-band')!.textContent).toContain('Only the owner or the GM may change this during play');
+  });
+
+  it('says the honest reason on the disabled Level up button', async () => {
+    const { fixture, el, http } = mount(true, true);
+    await flushReady(http);
+    await settle();
+    fixture.detectChanges();
+    const levelUp = [...el.querySelectorAll('button')].find((b) => b.textContent!.includes('Level up'))!;
+    expect(levelUp.disabled).toBe(true);
+    expect(el.textContent).toContain('The level-up wizard arrives later in this release.');
+  });
+});
+
+describe('CharacterSheet phone treatment (6.2)', () => {
+  it('collapses the build sections behind their own details with the digest line, the band outside', async () => {
+    const store = { id: signal('c1'), isGm: () => false, canEdit: () => false };
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: CampaignStore, useValue: store },
+        { provide: LayoutService, useValue: { phone: signal(true) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(CharacterSheet);
+    fixture.componentRef.setInput('page', page());
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/campaigns/c1/pages/p1/sheet').flush({ sheet: SHEET, drift: false });
+    await settle();
+    fixture.detectChanges();
+    const details = fixture.nativeElement.querySelector('details')!;
+    expect(details.open).toBe(false);
+    const summary = details.querySelector('summary')!;
+    expect(summary.textContent).toContain('Character sheet');
+    expect(summary.textContent).toContain('HP 24/31 · AC 16 · Level 1');
+    // The tracking band sits outside the details, visible without opening them
+    expect(details.querySelector('cn-tracking-band')).toBeNull();
+    expect(fixture.nativeElement.querySelector('cn-tracking-band')).not.toBeNull();
+  });
+});
+
+describe('CharacterSheet live updates (page-updated)', () => {
+  it('refetches the sheet on a pointer for this page and announces the diff only', async () => {
+    const live = { pageUpdated: signal<{ pageId: string; seq: number } | null>(null) };
+    const { fixture, el, http } = mount(true, true, live);
+    await flushReady(http);
+    await settle();
+    fixture.detectChanges();
+    // A peer's committed tracking write: the pointer names this page
+    live.pageUpdated.set({ pageId: 'p1', seq: 1 });
+    await settle();
+    fixture.detectChanges();
+    const req = http.expectOne('/api/campaigns/c1/pages/p1/sheet');
+    expect(req.request.method).toBe('GET');
+    req.flush({ sheet: { ...SHEET, deathSaves: { successes: 1, failures: 3 }, revision: 4 }, drift: false });
+    await settle();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('3 of 3');
+    expect(el.querySelector('[aria-live=polite]')!.textContent).toContain('Wren: 1 success, 3 failures.');
+    // A pointer for another page is not this sheet's business: no refetch
+    live.pageUpdated.set({ pageId: 'p9', seq: 2 });
+    await settle();
+    http.expectNone('/api/campaigns/c1/pages/p1/sheet');
+  });
+
+  it('announces a build change as one honest line, never the whole sheet', async () => {
+    const live = { pageUpdated: signal<{ pageId: string; seq: number } | null>(null) };
+    const { fixture, el, http } = mount(true, true, live);
+    await flushReady(http);
+    await settle();
+    fixture.detectChanges();
+    live.pageUpdated.set({ pageId: 'p1', seq: 1 });
+    await settle();
+    fixture.detectChanges();
+    http.expectOne('/api/campaigns/c1/pages/p1/sheet').flush({
+      sheet: { ...SHEET, revision: 4, derived: { ...(SHEET.derived as object), level: 2 } },
+      drift: false,
+    });
+    await settle();
+    fixture.detectChanges();
+    expect(el.querySelector('[aria-live=polite]')!.textContent).toContain("Wren's sheet was updated.");
+  });
+});

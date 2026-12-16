@@ -1,0 +1,123 @@
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { errorMessage } from '../../core/http.interceptor';
+import type { OptionsDto, SheetDto } from './sheet-view';
+
+/** The tracking section of a sheet update (D14): every field optional; the route writes a `character_tracking` revision when only tracking changed. */
+export interface TrackingInput {
+  deathSaves?: { successes: number; failures: number };
+  conditions?: { uid: string; note?: string }[];
+  exhaustion?: number;
+  concentration?: string;
+}
+
+/** The 409 the sheet routes answer: the current sheet travels with it (the player projection applied). */
+export class StaleSheetError extends Error {
+  constructor(readonly current: SheetDto | null, message: string) {
+    super(message);
+  }
+}
+
+/** The PDF export contract of task C5.3 (`GET .../pages/:pid/sheet.pdf?size=…&pages=…`). */
+export interface SheetPdfQuery {
+  size: 'a4' | 'letter';
+  pages: string;
+}
+
+/**
+ * The character API client of the sheet section (task C3.1): the sheet read (`{sheet, drift}`), the tracking
+ * writes (one route, one write path — the server owns the permission rule), the builder's options (spell and
+ * condition names; identifiers only) and the PDF download. The PDF route lands with C5.3; this method is the
+ * one seam the unit and browser tests mock.
+ */
+@Injectable({ providedIn: 'root' })
+export class SheetService {
+  private readonly http = inject(HttpClient);
+
+  private base(campaignId: string) {
+    return `/api/campaigns/${encodeURIComponent(campaignId)}`;
+  }
+
+  /** `GET .../pages/:pid/sheet` — `sheet` is null for a legacy character (no sheet row yet). */
+  async read(campaignId: string, pageId: string): Promise<{ sheet: SheetDto | null; drift: boolean }> {
+    return firstValueFrom(this.http.get<{ sheet: SheetDto | null; drift: boolean }>(`${this.base(campaignId)}/pages/${encodeURIComponent(pageId)}/sheet`));
+  }
+
+  /** The builder's option lists (C2.2): spell and condition names of the campaign's visible sources, never rule text. */
+  async options(campaignId: string): Promise<OptionsDto> {
+    return firstValueFrom(this.http.get<OptionsDto>(`${this.base(campaignId)}/options`));
+  }
+
+  /**
+   * A tracking edit: optimistic nothing (tracker D6) — the caller shows a busy state and re-renders from the
+   * answer. A stale revision is a 409 whose body carries the current sheet; it is thrown as `StaleSheetError`
+   * so the band can show the fresh values without a second request. The write is never auto-replayed.
+   */
+  async updateTracking(campaignId: string, pageId: string, revision: number, tracking: TrackingInput): Promise<SheetDto> {
+    try {
+      const res = await firstValueFrom(this.http.patch<{ sheet: SheetDto }>(`${this.base(campaignId)}/pages/${encodeURIComponent(pageId)}/sheet`, {
+        revision,
+        tracking,
+      }));
+      return res.sheet;
+    } catch (err) {
+      throw staleOrRethrow(err);
+    }
+  }
+
+  /** The GM notes (D18): a GM-only write on the same route; refused for players by the server. */
+  async updateGmNotes(campaignId: string, pageId: string, revision: number, gmNotes: string): Promise<SheetDto> {
+    try {
+      const res = await firstValueFrom(this.http.patch<{ sheet: SheetDto }>(`${this.base(campaignId)}/pages/${encodeURIComponent(pageId)}/sheet`, {
+        revision,
+        gmNotes,
+      }));
+      return res.sheet;
+    } catch (err) {
+      throw staleOrRethrow(err);
+    }
+  }
+
+  /**
+   * The PDF download (C5.3's route, built in parallel): one `fetch` so the response is a file, not Angular JSON.
+   * Throws with the server's readable message on any failure (permission, rate limit, a clamped-empty `pages` value).
+   */
+  async exportPdf(campaignId: string, pageId: string, query: SheetPdfQuery): Promise<void> {
+    const url = `${this.base(campaignId)}/pages/${encodeURIComponent(pageId)}/sheet.pdf?size=${query.size}&pages=${encodeURIComponent(query.pages)}`;
+    const res = await fetch(url, { credentials: 'same-origin' });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      throw new Error(body?.error ?? `${res.status} ${res.statusText}`);
+    }
+    const name = contentDispositionName(res.headers.get('Content-Disposition')) ?? 'character-sheet.pdf';
+    const blob = await res.blob();
+    const href = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(href));
+  }
+}
+
+/** `attachment; filename="..."` → the file name, decoded; null when absent. */
+export function contentDispositionName(header: string | null): string | null {
+  if (!header) return null;
+  const match = /filename\*?=(?:UTF-8''|")?([^";]+)"?/i.exec(header);
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]!);
+  } catch {
+    return match[1] ?? null;
+  }
+}
+
+function staleOrRethrow(err: unknown): unknown {
+  if (err instanceof HttpErrorResponse && err.status === 409) {
+    const details = (err.error as { details?: { current?: SheetDto | null } } | null)?.details;
+    throw new StaleSheetError(details?.current ?? null, errorMessage(err));
+  }
+  throw err;
+}
+

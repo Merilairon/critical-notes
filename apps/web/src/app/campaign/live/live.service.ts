@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { computed, inject, Injectable, InjectionToken, signal } from '@angular/core';
-import type { BlockRevealedEvent, PageDto, PageSharedEvent } from '@cn/shared';
+import type { BlockRevealedEvent, PageDto, PageSharedEvent, PageUpdatedEvent } from '@cn/shared';
 import { firstValueFrom } from 'rxjs';
 import { CampaignStore } from '../campaign.store';
 import { CampaignEventStream, type StreamState } from './event-stream';
@@ -128,6 +128,8 @@ export class LiveService {
   readonly newPages = signal<ReadonlySet<string>>(new Set());
   /** Block ids to highlight, per page. */
   readonly newBlocks = signal<Readonly<Record<string, readonly string[]>>>({});
+  /** The latest `page-updated` pointer (a committed sheet or tracking write); `seq` changes on every event. */
+  readonly pageUpdated = signal<{ pageId: string; seq: number } | null>(null);
 
   private stream: CampaignEventStream | null = null;
   private cid: string | null = null;
@@ -161,6 +163,7 @@ export class LiveService {
         onHello: () => void this.sync(gen),
         onShared: (e) => void this.onShared(e, gen),
         onRevealed: (e) => void this.onRevealed(e, gen),
+        onUpdated: (e) => this.onPageUpdated(e),
         onResync: () => void this.sync(gen),
         onState: (s) => this.state.set(s),
         onPoll: () => void this.sync(gen),
@@ -337,6 +340,11 @@ export class LiveService {
     this.newBlocks.update((m) => ({ ...m, [gap.page.id]: [...new Set([...(m[gap.page.id] ?? []), ...ids])] }));
     this.persist();
     this.add({ kind: 'details-here', pageId: gap.page.id, title: gap.page.title }, gap.dirty);
+  }
+
+  /** A sheet or tracking write committed elsewhere: a pointer only; whoever shows the page's sheet refetches it (no toast, no overwrite). */
+  private onPageUpdated(e: PageUpdatedEvent) {
+    this.pageUpdated.set({ pageId: e.pageId, seq: ++this.seq });
   }
 
   private async onShared(e: PageSharedEvent, gen: number) {

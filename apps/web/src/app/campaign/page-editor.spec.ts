@@ -51,7 +51,8 @@ async function mount(phone: boolean) {
   await settle();
   fixture.detectChanges();
   const el = fixture.nativeElement as HTMLElement;
-  return { fixture, el, layout, sheet: () => el.querySelector('details')! };
+  // The structured character sheet (release 1.5) renders its own <details> above the legacy facet form
+  return { fixture, el, layout, sheet: () => el.querySelector('details.cn-facet-details')! as HTMLDetailsElement };
 }
 
 describe('PageEditor save and reload (live toast)', () => {
@@ -117,7 +118,7 @@ describe('PageEditor character sheet', () => {
     const summary = sheet().querySelector('summary')!;
     expect(sheet().open).toBe(false);
     expect(summary.classList.contains('hidden')).toBe(false);
-    expect(summary.textContent).toContain('Character sheet');
+    expect(summary.textContent).toContain('Play details');
     expect(summary.textContent).toContain('HP 24/31 · AC 16 · Speed 30 ft');
     expect(el.querySelector('h1')!.textContent).toBe('Wren');
     sheet().open = true;

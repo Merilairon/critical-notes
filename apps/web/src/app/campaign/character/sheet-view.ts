@@ -1,0 +1,296 @@
+/**
+ * Pure view helpers of the character sheet section (task C3.1; docs/design/character-builder-ui.md §6–§9): the
+ * phone digest line, the warning/not-checked split of the persisted `derived.warnings`, the derived rows
+ * (abilities with the arithmetic behind every number, saves and skills with their proficiency marks), the PDF
+ * popover's dynamic page list (C0.6 D6) and the polite live-region sentences for tracking changes (§7, the
+ * tracker's pattern). Everything reads the payload tolerantly: fields the engine does not produce yet are
+ * absent, never guessed. No I/O, no edition strings — the ruleset's numbers come through the `@cn/fivetools`
+ * abstraction.
+ */
+import { abilityModifier, getRuleset, signedNumber, SKILL_TO_ABILITY, type RulesetId } from '@cn/fivetools';
+
+/** The sheet as the API returns it (the server's `CharacterSheetDto`; `build` and `derived` are read tolerantly). */
+export interface SheetDto {
+  pageId: string;
+  revision: number;
+  ruleset: string;
+  sheetVersion: number;
+  build: unknown;
+  derived: unknown;
+  levelUpLog: unknown;
+  deathSaves: { successes: number; failures: number };
+  conditions: { uid: string; note?: string }[];
+  exhaustion: number;
+  concentration: string;
+  /** GM-only; the player projection removes it. */
+  gmNotes?: string;
+}
+
+/** One option of `GET .../options` (uid, name, source, edition). */
+export interface OptionDto {
+  uid: string;
+  name: string;
+  source: string;
+  edition: string;
+}
+
+export interface OptionsDto {
+  ruleset: string;
+  classes: OptionDto[];
+  species: OptionDto[];
+  backgrounds: OptionDto[];
+  feats: OptionDto[];
+  spells: OptionDto[];
+  optionalFeatures: OptionDto[];
+  conditions: OptionDto[];
+}
+
+const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+export const ABILITY_LABELS: Record<string, string> = {
+  str: 'Strength',
+  dex: 'Dexterity',
+  con: 'Constitution',
+  int: 'Intelligence',
+  wis: 'Wisdom',
+  cha: 'Charisma',
+};
+export const ABILITY_KEYS = Object.keys(ABILITY_LABELS);
+
+/** `+3` / `−2` / `+0` — the shared formatter of the party view. */
+export const signed = signedNumber;
+
+/** The highest exhaustion level of the character's ruleset (6 or 10), through the ruleset abstraction. */
+export function exhaustionCapOf(ruleset: string): number {
+  return getRuleset(ruleset as RulesetId).character.exhaustionCap;
+}
+
+/** The phone digest line of the collapsed sheet details: `HP 24/31 · AC 16 · Level 5` (facet values; parts with no value are left out). */
+export function digestLine(facet: Record<string, unknown> | null | undefined): string {
+  const f = facet ?? {};
+  const parts: string[] = [];
+  const [current, max] = [num(f['hpCurrent']), num(f['hpMax'])];
+  if (current !== null || max !== null) parts.push(`HP ${current ?? '?'}/${max ?? '?'}`);
+  if (num(f['ac']) !== null) parts.push(`AC ${num(f['ac'])}`);
+  const level = list(f['classes']).reduce((n: number, c: unknown) => n + (num(rec(c)['level']) ?? 0), 0);
+  if (level > 0) parts.push(`Level ${level}`);
+  return parts.join(' · ');
+}
+
+// region warnings (D9: they persist; D11: warn only — a warning is never a refusal)
+
+/** Marker codes of typed tier C values: "not checked" (◇), everything else is a △ warning. */
+const NOT_CHECKED_CODES = new Set(['special-equipment']);
+
+export interface SheetWarningView {
+  message: string;
+  field: string | null;
+  notChecked: boolean;
+}
+
+/** The persisted warning list split into △ warnings and ◇ "not checked" entries (order preserved). */
+export function warningViews(derived: unknown): { warnings: SheetWarningView[]; notChecked: SheetWarningView[] } {
+  const out: SheetWarningView[] = list(rec(derived)['warnings']).map((w) => {
+    const r = rec(w);
+    return { message: str(r['message']), field: str(r['field']) || null, notChecked: NOT_CHECKED_CODES.has(str(r['code'])) };
+  });
+  return {
+    warnings: out.filter((w) => w.message && !w.notChecked),
+    notChecked: out.filter((w) => w.message && w.notChecked),
+  };
+}
+
+/** The warnings summary line beside the PDF button: `2 warnings · 1 not checked`, or ''. */
+export function warningsSummary(derived: unknown): string {
+  const { warnings, notChecked } = warningViews(derived);
+  const parts: string[] = [];
+  if (warnings.length) parts.push(`${warnings.length} ${warnings.length === 1 ? 'warning' : 'warnings'}`);
+  if (notChecked.length) parts.push(`${notChecked.length} not checked`);
+  return parts.join(' · ');
+}
+
+// endregion
+
+// region derived rows (every number shows the rule behind it as title text)
+
+export interface SaveRow {
+  key: string;
+  label: string;
+  total: number | null;
+  proficient: boolean;
+  why: string;
+}
+
+/** The six save rows. Proficiency comes from `derived.saveProficiency` when the engine carries it, else the only honest reading of the totals: a save that sits `proficiencyBonus` above its ability modifier is proficient. */
+export function saveRows(derived: unknown): SaveRow[] {
+  const d = rec(derived);
+  const pb = num(d['proficiencyBonus']) ?? 0;
+  const profRec = rec(d['saveProficiency']);
+  const saves = rec(d['saves']);
+  return ABILITY_KEYS.map((key) => {
+    const score = num(rec(d['abilities'])[key]);
+    const mod = score !== null ? (abilityModifier(score) ?? 0) : null;
+    const total = num(saves[key]);
+    const proficient = typeof profRec[key] === 'boolean' ? (profRec[key] as boolean) : total !== null && mod !== null && pb > 0 && total - mod === pb;
+    const why =
+      total === null || mod === null
+        ? ''
+        : `${ABILITY_LABELS[key]} save ${signed(total)}: ability ${signed(mod)}${proficient ? ` + proficiency ${signed(pb)}` : ''}`;
+    return { key, label: ABILITY_LABELS[key]!, total, proficient, why };
+  });
+}
+
+export interface AbilityRow {
+  key: string;
+  label: string;
+  score: number | null;
+  mod: number | null;
+  why: string;
+}
+
+export function abilityRows(derived: unknown): AbilityRow[] {
+  const abilities = rec(rec(derived)['abilities']);
+  return ABILITY_KEYS.map((key) => {
+    const score = num(abilities[key]);
+    const mod = score !== null ? abilityModifier(score) : null;
+    return { key, label: ABILITY_LABELS[key]!, score, mod, why: score === null ? '' : `${ABILITY_LABELS[key]} ${score}: modifier ${signed(abilityModifier(score) ?? 0)}` };
+  });
+}
+
+export type SkillMark = 'none' | 'proficient' | 'expertise';
+
+export interface SkillRow {
+  name: string;
+  total: number;
+  mark: SkillMark;
+  why: string;
+}
+
+/** The skill rows with their proficiency marks (● proficient, ◐ expertise, ○ not) — read from the totals plus the proficiency bonus, never guessed from names. */
+export function skillRows(derived: unknown): SkillRow[] {
+  const d = rec(derived);
+  const pb = num(d['proficiencyBonus']) ?? 0;
+  const abilities = rec(d['abilities']);
+  const skillOf = (name: string): number | null => {
+    const ability = SKILL_TO_ABILITY[name.toLowerCase()] ?? SKILL_TO_ABILITY[name];
+    const score = ability ? num(abilities[ability]) : null;
+    return score !== null ? abilityModifier(score) : null;
+  };
+  return Object.entries(rec(d['skills']))
+    .map(([name, total]) => {
+      const t = num(total);
+      if (t === null) return null;
+      const mod = skillOf(name);
+      const diff = mod !== null && pb > 0 ? t - mod : null;
+      const mark: SkillMark = diff === null ? 'none' : diff === 0 ? 'none' : diff >= 2 * pb ? 'expertise' : 'proficient';
+      const why = mod === null ? '' : `${name} ${signed(t)}: ability ${signed(mod)}${diff ? ` + proficiency share ${signed(diff)}` : ''}`;
+      return { name, total: t, mark, why };
+    })
+    .filter((r): r is SkillRow => r !== null && r.name !== '')
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Spell-slot cells for the levels that have slots: `1st 4 · 3rd 2`. */
+export function slotCells(slots: unknown): { label: string; n: number }[] {
+  const ordinal = (level: number): string =>
+    level === 1 ? '1st' : level === 2 ? '2nd' : level === 3 ? '3rd' : `${level}th`;
+  return list(slots)
+    .map((n, i) => ({ label: ordinal(i + 1), n: num(n) ?? 0 }))
+    .filter((c) => c.n > 0);
+}
+
+// endregion
+
+// region spells and the PDF page list
+
+/** C0.6 D6: the spells page exists only when the character has any spell or slot of any origin. */
+export function hasSpells(sheet: SheetDto): boolean {
+  const derived = rec(sheet.derived);
+  const build = rec(sheet.build);
+  const spells = rec(build['spells']);
+  const anyList = ['cantrips', 'known', 'prepared', 'invocations'].some((k) => list(spells[k]).length > 0);
+  const anySlots = list(derived['spellcasting']).some((s) => {
+    const r = rec(s);
+    return list(r['slots']).some((n) => (num(n) ?? 0) > 0) || (rec(r['pact'])['slots'] as number | undefined) !== undefined;
+  }) || list(derived['slots']).some((n) => (num(n) ?? 0) > 0) || rec(derived['pact'])['slots'] !== undefined;
+  return anyList || anySlots || list(derived['grantedSpells']).length > 0;
+}
+
+export interface PdfPageOption {
+  value: string;
+  label: string;
+}
+
+/** The popover's page list is data (D21): All, Page 1, Pages 1–2, plus the spells page only for a character with spells or slots. */
+export function pdfPageOptions(sheet: SheetDto): PdfPageOption[] {
+  const options: PdfPageOption[] = [
+    { value: 'all', label: 'All' },
+    { value: '1', label: 'Page 1 only' },
+    { value: '1-2', label: 'Pages 1–2' },
+  ];
+  if (hasSpells(sheet)) options.push({ value: '3', label: 'Spells page (3)' });
+  return options;
+}
+
+// endregion
+
+// region tracking (the D14 band) — names and polite sentences
+
+/** The display name of a condition uid from the options vocabulary; the raw uid otherwise (honest, never guessed). */
+export function conditionName(uid: string, options: OptionDto[]): string {
+  return options.find((o) => o.uid === uid)?.name ?? uid;
+}
+
+/** The display name of a spell uid from the options vocabulary; the raw uid otherwise. */
+export function spellName(uid: string, options: OptionDto[]): string {
+  return options.find((o) => o.uid === uid)?.name ?? uid;
+}
+
+/** `Wizard 1 · Acolyte · Human` — names from the options vocabulary, the uid as the honest fallback. */
+export function classLine(sheet: SheetDto, options: OptionsDto | null): string {
+  const build = rec(sheet.build);
+  const of = (list: OptionDto[] | undefined, uid: unknown): string =>
+    typeof uid === 'string' && uid ? ((list ?? []).find((o) => o.uid === uid)?.name ?? uid) : '';
+  const classes = list(build['classes'])
+    .map((c) => {
+      const r = rec(c);
+      const name = of(options?.classes, r['classUid']);
+      const level = num(r['level']);
+      return name ? `${name}${level ? ` ${level}` : ''}` : '';
+    })
+    .filter(Boolean)
+    .join(' · ');
+  const species = of(options?.species, build['speciesUid']);
+  const background = of(options?.backgrounds, build['backgroundUid']);
+  return [classes, background, species].filter(Boolean).join(' · ');
+}
+
+/** Sentences for the polite live region when the tracking state changed (the tracker's `describeChanges` pattern; diffs only, never the whole sheet). */
+export function describeTrackingChanges(name: string, prev: SheetDto | null, next: SheetDto): string {
+  if (!prev) return '';
+  const out: string[] = [];
+  const a = prev.deathSaves;
+  const b = next.deathSaves;
+  if (a.successes !== b.successes || a.failures !== b.failures) {
+    out.push(`${name}: ${b.successes} ${b.successes === 1 ? 'success' : 'successes'}, ${b.failures} ${b.failures === 1 ? 'failure' : 'failures'}.`);
+  }
+  if (prev.exhaustion !== next.exhaustion) {
+    out.push(prev.exhaustion < next.exhaustion ? `${name}: exhaustion ${next.exhaustion}.` : `${name}: exhaustion eased to ${next.exhaustion}.`);
+  }
+  if (prev.concentration !== next.concentration) {
+    out.push(next.concentration ? `${name} concentrates on ${next.concentration}.` : `${name}'s concentration cleared.`);
+  }
+  const before = new Set(prev.conditions.map((c) => c.uid));
+  const after = new Set(next.conditions.map((c) => c.uid));
+  for (const c of next.conditions) if (!before.has(c.uid)) out.push(`${name} is ${c.uid.replace(/^condition:/, '').replace(/\|.*$/, '')}${c.note ? ` (${c.note})` : ''}.`);
+  for (const c of prev.conditions) if (!after.has(c.uid)) out.push(`${name} is no longer ${c.uid.replace(/^condition:/, '').replace(/\|.*$/, '')}.`);
+  return out.join(' ');
+}
+
+/** A no-op a stepper can announce honestly: "N already has 3 successes" when the server clamped nothing new. */
+export function noOpSentence(name: string, which: 'successes' | 'failures', value: number): string {
+  return which === 'successes' ? `${name} already has ${value} successes` : `${name} already has ${value} failures`;
+}

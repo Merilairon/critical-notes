@@ -1,4 +1,13 @@
-import { blockRevealedEvent, byeEvent, helloEvent, pageSharedEvent, type BlockRevealedEvent, type PageSharedEvent } from '@cn/shared';
+import {
+  blockRevealedEvent,
+  byeEvent,
+  helloEvent,
+  pageSharedEvent,
+  pageUpdatedEvent,
+  type BlockRevealedEvent,
+  type PageSharedEvent,
+  type PageUpdatedEvent,
+} from '@cn/shared';
 import { SSE_MAX_BYTES, SseParser } from '../../core/sse-parser';
 
 export const BACKOFF_MIN_MS = 1000;
@@ -21,6 +30,8 @@ export interface StreamHandlers {
   onHello(info: { replayed: boolean; first: boolean }): void;
   onShared(event: PageSharedEvent): void;
   onRevealed(event: BlockRevealedEvent): void;
+  /** A committed sheet or tracking write (release 1.5): the named page's content changed. */
+  onUpdated(event: PageUpdatedEvent): void;
   onResync(): void;
   onState(state: StreamState): void;
   /** Polling fallback tick (every 60 s and when the tab gets focus again) while the stream cannot open. */
@@ -238,6 +249,11 @@ export class CampaignEventStream {
       case 'block-revealed': {
         const e = blockRevealedEvent.safeParse(json);
         if (e.success) this.handlers.onRevealed(e.data);
+        return;
+      }
+      case 'page-updated': {
+        const e = pageUpdatedEvent.safeParse(json);
+        if (e.success) this.handlers.onUpdated(e.data);
         return;
       }
       case 'resync':

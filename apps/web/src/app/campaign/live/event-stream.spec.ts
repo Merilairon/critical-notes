@@ -42,6 +42,7 @@ function handlers() {
     hello: [] as { replayed: boolean; first: boolean }[],
     shared: [] as string[],
     revealed: [] as { pageId: string; blockIds: string[] }[],
+    updated: [] as string[],
     resync: 0,
     polls: 0,
     states: [] as StreamState[],
@@ -50,6 +51,7 @@ function handlers() {
     onHello: (i) => log.hello.push(i),
     onShared: (e) => log.shared.push(e.pageId),
     onRevealed: (e) => log.revealed.push(e),
+    onUpdated: (e) => log.updated.push(e.pageId),
     onResync: () => void log.resync++,
     onState: (s) => log.states.push(s),
     onPoll: () => void log.polls++,
@@ -197,6 +199,20 @@ describe('CampaignEventStream', () => {
     expect(log.shared).toEqual([]);
     expect(log.revealed).toEqual([{ pageId: 'p2', blockIds: ['b1', 'b2'] }]);
     expect(log.resync).toBe(1);
+    s.stop();
+  });
+
+  it('dispatches page-updated pointers (a committed sheet or tracking write) and drops malformed ones', async () => {
+    const f = fakeFetch(['stream']);
+    const { h, log } = handlers();
+    const s = new CampaignEventStream('/e', h, { fetchFn: f.fn, random: () => 0, win: win() });
+    s.start();
+    await tick();
+    f.conns[0]!.push(
+      'event: page-updated\ndata: {"pageId":"p3"}\n\n' + 'event: page-updated\ndata: {"pageId":"p3","leak":true}\n\n',
+    );
+    await tick();
+    expect(log.updated).toEqual(['p3']); // the strict schema drops the extra field
     s.stop();
   });
 

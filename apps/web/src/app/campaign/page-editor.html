@@ -153,12 +153,16 @@
       </section>
     }
     <div [hidden]="previewing()">
+      @if (p.type === 'pc') {
+        <!-- The structured sheet of release 1.5: the tracking band and the build sections (task C3.1). -->
+        <cn-character-sheet [page]="p" />
+      }
       @if (facetType(); as ft) {
         <!-- Phone: a collapsible section with a one-line digest. Otherwise the sheet is always open and the summary is hidden. -->
-        <details class="mt-4 rounded-xl border border-line bg-panel" [open]="!collapsible() || sheetOpen()" (toggle)="onSheetToggle($any($event.target).open)">
+        <details class="cn-facet-details mt-4 rounded-xl border border-line bg-panel" [open]="!collapsible() || sheetOpen()" (toggle)="onSheetToggle($any($event.target).open)">
           <summary class="min-h-[44px] cursor-pointer flex-wrap items-center gap-x-2 px-3 py-1 text-sm" [class.flex]="collapsible()" [class.hidden]="!collapsible()">
             <span class="cn-chevron" aria-hidden="true">▸</span>
-            <span class="shrink-0 font-semibold">{{ ft === 'pc' ? 'Character sheet' : 'Details' }}</span>
+            <span class="shrink-0 font-semibold">{{ ft === 'pc' ? 'Play details' : 'Details' }}</span>
             @if (digest(); as d) {<span class="ml-auto min-w-0 truncate text-muted">{{ d }}</span>}
           </summary>
           <!-- A disabled fieldset makes every control read-only for players who may not edit -->

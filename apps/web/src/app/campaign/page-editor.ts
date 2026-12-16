@@ -22,6 +22,7 @@ import { LayoutService } from '../core/layout.service';
 import { pageTitle } from '../core/page-title';
 import { BlockEditor } from '../editor/block-editor';
 import { AutosizeTitle, singleLine } from './autosize-title';
+import { CharacterSheet } from './character/sheet';
 import { pcDigest } from './facet-digest';
 import { BacklinksPanel } from './backlinks-panel';
 import { CampaignStore } from './campaign.store';
@@ -39,7 +40,7 @@ const VISIBILITY_LABELS: Record<PageVisibility, string> = { dm: 'DM only', all: 
 
 @Component({
   selector: 'cn-page-editor',
-  imports: [RouterLink, AutosizeTitle, BlockEditor, BlockView, FacetForm, NpcStatblock, PropertiesPanel, BacklinksPanel, PageTemplateDialog, HistoryPanel],
+  imports: [RouterLink, AutosizeTitle, BlockEditor, BlockView, CharacterSheet, FacetForm, NpcStatblock, PropertiesPanel, BacklinksPanel, PageTemplateDialog, HistoryPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './page-editor.html',
 })
