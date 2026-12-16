@@ -188,7 +188,7 @@ export class EventStreamHub {
   private write(conn: StreamConnection, e: CampaignEvent) {
     if (e.kind === 'resync') conn.channel?.send({ event: 'resync', data: '{}' });
     else {
-      const data = e.kind === 'page-shared' ? { pageId: e.pageId } : { pageId: e.pageId, blockIds: e.blockIds ?? [] };
+      const data = e.kind === 'block-revealed' ? { pageId: e.pageId, blockIds: e.blockIds ?? [] } : { pageId: e.pageId };
       conn.channel?.send({ event: e.kind, id: e.token, data: JSON.stringify(data) });
     }
   }

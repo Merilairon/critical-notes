@@ -1,12 +1,25 @@
 import { eq } from 'drizzle-orm';
 import { pageRevisions } from '../src/db/schema';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createFixture, createSignedInApp, TestClient, type Fixture, type TestApp } from './helpers';
+import { createFixture, createSignedInApp, characterFiles, TestClient, type Fixture, type TestApp } from './helpers';
 import { openEvents } from './events-helpers';
 import { callTool, makeToken, mcpClient } from './mcp-client';
 import { contextFor } from '../src/services/revisions';
 import { viewerOf } from '../src/services/visibility';
 import { UNIDENTIFIED_ITEM_NAME, type InventoryDto } from '@cn/shared';
+import { uid } from '../../../packages/fivetools/test/fixtures/character-engine';
+
+/** The player's legal level-1 build against the synthetic character dataset (identifiers only, no rules text). */
+const playerBuild = {
+  abilityMethod: 'standard',
+  baseAbilities: { str: 13, dex: 14, con: 15, int: 12, wis: 10, cha: 8 },
+  speciesUid: uid.species,
+  backgroundUid: uid.background,
+  classes: [{ classUid: uid.bladeslinger, level: 1 }],
+  skills: ['acrobatics', 'stealth', 'insight'],
+  languages: ['common', 'giant', 'ignan'],
+  spells: { cantrips: [uid.spell.gust, uid.spell.spark], known: [], prepared: [uid.spell.riverLance, uid.spell.flare] },
+};
 
 /**
  * Players must never receive DM-only content. The sentinel crawl seeds a marker string into every place a DM
@@ -53,7 +66,7 @@ async function invite(role: 'player' | 'codm' = 'player', extra: object = {}) {
 }
 
 beforeAll(async () => {
-  fx = await createFixture();
+  fx = await createFixture({ extraFiles: characterFiles });
   ({ app, services, client: dm } = await createSignedInApp(fx));
   campaignId = (await dm.post('/api/campaigns', { name: 'Secrets', ruleset: '2014' })).body.id;
   ({ client: player, userId: playerId } = await join(await invite(), 'pat'));
@@ -117,6 +130,13 @@ beforeAll(async () => {
   await create('pc', { type: 'pc', title: 'Pat the Brave', visibility: 'dm', facet: { playerUserId: playerId } });
   await patch('pc', { body: doc(para('My backstory'), para('SENTINEL dm note about Pat', { visibility: 'dm' }), hiddenColumnsQuery('qry_pc')) });
   await create('board', { title: 'Board', visibility: 'all', body: doc(hiddenColumnsQuery('qry_board')) });
+  // … and a character sheet on it, with a sentinel in the GM-only notes (C2.2: every new sheet route joins the crawl)
+  const pcPage = (await dm.get(`${base()}/pages/${ids['pc']}`)).body;
+  const sheet = await dm.patch(`${base()}/pages/${ids['pc']}/sheet`, { revision: pcPage.revision, build: playerBuild, gmNotes: 'SENTINEL gm notes' });
+  expect(sheet.status).toBe(200);
+  const gmSheetView = await dm.get(`${base()}/pages/${ids['pc']}/sheet`);
+  expect(JSON.stringify(gmSheetView.body)).toMatch(SENTINEL); // the GM sees it; the crawl checks the player does not
+  ids['scout'] = (await dm.post(`${base()}/characters`, { title: 'SENTINEL unseen scout', visibility: 'dm', build: playerBuild, gmNotes: 'SENTINEL scout notes' })).body.page.id;
 
   // History: a visible page that once held a DM-only block and a DM-only property, then was edited so the live page no longer
   // contains the sentinel (the revision, not the live page, is what would leak). The first row is backdated so the second
@@ -214,6 +234,12 @@ describe('sentinel crawl: nothing DM-only reaches a player', () => {
       bodies.push(JSON.stringify(res.body));
       return res;
     };
+    const patch = async (path: string, body: unknown) => {
+      const res = await player.patch(path, body);
+      paths.push(path);
+      bodies.push(JSON.stringify(res.body));
+      return res;
+    };
 
     await get('/api/campaigns');
     const campaign = await get(base());
@@ -276,6 +302,22 @@ describe('sentinel crawl: nothing DM-only reaches a player', () => {
     }
     await get(`/api/reference/kinds/monster?campaignId=${campaignId}`);
     await get(`/api/reference/sources?campaignId=${campaignId}`);
+    // Character sheets (C2.2): the player's own character carries a sheet with a sentinel in the GM-only notes.
+    // Every new route is crawled: read, create, the build/tracking edit (PATCH — the only registered sheet-update
+    // verbs), level-up preview/apply, options — and the hidden scout's sheet answers like a page that does not exist.
+    const mySheet = await get(`${base()}/pages/${ids['pc']}/sheet`);
+    expect(mySheet.status).toBe(200);
+    const born = await post(`${base()}/characters`, { build: playerBuild }); // the player creates their own second character
+    ids['born'] = born.body.page.id;
+    const tick = await patch(`${base()}/pages/${ids['pc']}/sheet`, { revision: mySheet.body.sheet.revision, tracking: { deathSaves: { successes: 1, failures: 1 } } });
+    expect(tick.status).toBe(200); // the own-character tracking edit goes through the real route, projection and all
+    const ticked = await get(`${base()}/pages/${ids['pc']}/sheet`);
+    await post(`${base()}/pages/${ids['pc']}/level-up/preview`, { classUid: uid.bladeslinger });
+    await post(`${base()}/pages/${ids['pc']}/level-up`, { revision: ticked.body.sheet.revision, choices: { classUid: uid.bladeslinger, hp: { method: 'average' } } });
+    await get(`${base()}/options`);
+    await get(`${base()}/options?classUid=${encodeURIComponent(uid.bladeslinger)}`);
+    expect((await get(`${base()}/pages/${ids['scout']}/sheet`)).status).toBe(404);
+    expect((await patch(`${base()}/pages/${ids['scout']}/sheet`, { revision: 1, tracking: { exhaustion: 1 } })).status).toBe(404);
     await get(`/api/templates?campaignId=${campaignId}`);
     await get('/api/templates/trash');
     await get(`/api/templates/trash?campaignId=${campaignId}`);
@@ -335,7 +377,7 @@ describe('sentinel crawl: nothing DM-only reaches a player', () => {
 
   it('still shows players what is meant for them', async () => {
     const tree = (await player.get(`${base()}/pages`)).body.pages as { id: string; title: string; parentId: string | null }[];
-    expect(tree.map((p) => p.title).sort()).toEqual(['Board', 'Cellar', 'Chronicle', 'Grik', 'Letter for Pat', 'Pat the Brave', 'Town']);
+    expect(tree.map((p) => p.title).sort()).toEqual(['Board', 'Cellar', 'Chronicle', 'Grik', 'Letter for Pat', 'New character', 'Pat the Brave', 'Town']);
     expect(tree.find((p) => p.title === 'Cellar')!.parentId).toBeNull(); // its parent is hidden
     const town = (await player.get(`${base()}/pages/${ids['town']}`)).body;
     const text = JSON.stringify(town.body);
@@ -940,7 +982,7 @@ describe('what players may change', () => {
   it('sees unidentified items only as such, and cannot identify them', async () => {
     const inv = (await player.get(`${base()}/inventory`)).body as InventoryDto;
     expect(inv.items.find((i) => i.id === ids['ring'])).toMatchObject({ name: UNIDENTIFIED_ITEM_NAME, itemUid: null, notes: '' });
-    expect(inv.owners.map((o) => o.pageId)).toEqual([null, ids['pc']]);
+    expect(inv.owners.map((o) => o.pageId)).toEqual([null, ids['born'], ids['pc']]); // born: the crawl's player character
     expect(Object.keys(inv.coins)).not.toContain(ids['spy']);
     // Handed to the player's character, it is theirs to carry but still not theirs to identify or rename
     expect((await dm.patch(`${base()}/inventory/items/${ids['ring']}`, { ownerPageId: ids['pc'] })).status).toBe(200);
@@ -1039,7 +1081,7 @@ describe('invites and members', () => {
     expect((await other.post(`/api/invites/${token}/accept`)).body.campaignId).toBe(campaignId);
     const members = (await dm.get(`${base()}/members`)).body.members as { userId: string; displayName: string; role: string; characters: { title: string }[] }[];
     expect(members[0]!.role).toBe('dm');
-    expect(members.find((m) => m.displayName === 'pat')!.characters.map((c) => c.title)).toEqual(['Pat the Brave']);
+    expect(members.find((m) => m.displayName === 'pat')!.characters.map((c) => c.title)).toEqual(['Pat the Brave', 'New character']);
     const sam = members.find((m) => m.displayName === 'sam')!;
     expect((await player.patch(`${base()}/members/${sam.userId}`, { role: 'codm' })).status).toBe(403);
     expect((await dm.patch(`${base()}/members/${sam.userId}`, { role: 'codm' })).status).toBe(200);

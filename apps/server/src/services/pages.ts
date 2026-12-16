@@ -10,6 +10,7 @@ import {
   FACET_FIELDS,
   FACET_SCHEMAS,
   type BlockDoc,
+  type CharacterSheetPayload,
   type CreatePageInput,
   type FacetType,
   type MovePageInput,
@@ -25,6 +26,7 @@ import {
 import type { AppDb } from '../db';
 import {
   characterFacets,
+  characterSheets,
   factionFacets,
   itemFacets,
   locationFacets,
@@ -69,6 +71,8 @@ export interface PageState {
   viewers: string[];
   deletedAt: number | null;
   body: BlockDoc | null;
+  /** The character sheet payload at this state, or null when the page has no sheet (C0.4 §3). */
+  sheet: unknown | null;
 }
 /** A committed page write, delivered to `PageService.onCommitted` (the reveal detector). `before` is null for a new page. */
 export interface PageChange {
@@ -76,6 +80,26 @@ export interface PageChange {
   pageId: string;
   before: PageState | null;
   after: PageState;
+}
+
+/**
+ * The character sheet a `create`/`update` writes inside its own transaction (C0.4 §3): the payload (validated by the
+ * character service — `pages` never interprets sheet content) plus the facet fields the sheet owns. The facet
+ * write-through touches only the sheet-owned columns, so the tracker's `hpCurrent`, `hpTemp` and `inspiration` survive
+ * every sheet write; `hpCurrent` and friends are never written here.
+ */
+export interface SheetWrite {
+  payload: CharacterSheetPayload;
+  facets: {
+    classes: { classUid: string; subclassUid: string | null; level: number }[];
+    speciesUid: string | null;
+    backgroundUid: string | null;
+    hpMax: number | null;
+    ac: number | null;
+    speed: number | null;
+    abilities: Record<string, number> | null;
+    passivePerception: number | null;
+  };
 }
 
 export function toSummary(p: Pick<PageRow, 'id' | 'parentId' | 'sortKey' | 'type' | 'title' | 'icon' | 'visibility' | 'updatedAt'>): PageSummaryDto {
@@ -162,7 +186,15 @@ export class PageService {
     // A write inside someone else's transaction must run in a batch, or the event could describe a state that is rolled back
     if (this.batchDepth === 0 && this.db.$client.inTransaction) throw new Error('A page write inside a transaction must run in pages.batch()');
     const { before, after } = change;
-    if (before && before.visibility === after.visibility && before.deletedAt === after.deletedAt && JSON.stringify(before.body) === JSON.stringify(after.body) && [...before.viewers].sort().join() === [...after.viewers].sort().join()) return;
+    if (
+      before &&
+      before.visibility === after.visibility &&
+      before.deletedAt === after.deletedAt &&
+      JSON.stringify(before.body) === JSON.stringify(after.body) &&
+      JSON.stringify(before.sheet) === JSON.stringify(after.sheet) &&
+      [...before.viewers].sort().join() === [...after.viewers].sort().join()
+    )
+      return;
     this.queue.push(change);
     this.flushCommitted();
   }
@@ -172,11 +204,13 @@ export class PageService {
 
   /**
    * The versioned content of a page as stored: the row, its facet and its property values (by key), read with `h`
-   * (the transaction handle inside a write). Never built from request input.
+   * (the transaction handle inside a write). Never built from request input. A `pc` page's sheet payload is part of
+   * the state (C0.4 §3): it joins the snapshot, its hash and the revision's `sheet_payload` column.
    */
   private snapshotOf(h: Reader, campaignId: string, pageId: string): { snapshot: PageSnapshot; revision: number; updatedAt: number } {
     const p = h.select().from(pages).where(eq(pages.id, pageId)).get();
     if (!p) throw notFound('Page not found');
+    const sheet = this.sheetOf(p.type, p.id, h);
     return {
       snapshot: {
         title: p.title,
@@ -184,10 +218,61 @@ export class PageService {
         body: p.body ?? null,
         details: this.facetOf(p.type as PageType, p.id, h),
         properties: this.properties.valuesFor(campaignId, [p.id], h).get(p.id) ?? {},
+        // Undefined (not null) when the page has no sheet, so the hash omits the term (see `snapshotHash`)
+        ...(sheet !== null ? { sheet } : {}),
       },
       revision: p.revision,
       updatedAt: p.updatedAt,
     };
+  }
+
+  /** The stored sheet payload of a page, or null (a legacy character has no row; a non-`pc` page never has one). */
+  private sheetOf(type: string, pageId: string, h: Reader = this.db): CharacterSheetPayload | null {
+    if (type !== 'pc') return null;
+    const row = h.select().from(characterSheets).where(eq(characterSheets.pageId, pageId)).get();
+    if (!row) return null;
+    return {
+      ruleset: row.ruleset as CharacterSheetPayload['ruleset'],
+      sheetVersion: row.sheetVersion,
+      build: row.build as CharacterSheetPayload['build'],
+      derived: row.derived as CharacterSheetPayload['derived'],
+      levelUpLog: row.levelUpLog as CharacterSheetPayload['levelUpLog'],
+      deathSaves: row.deathSaves as CharacterSheetPayload['deathSaves'],
+      conditions: row.conditions as CharacterSheetPayload['conditions'],
+      exhaustion: row.exhaustion,
+      concentration: row.concentration,
+      gmNotes: row.gmNotes,
+    };
+  }
+
+  /**
+   * Writes the sheet row and its facet write-through on the page's own transaction (C0.4 §3): the character service
+   * has already validated the payload; `revision` is the page revision this write lands at. The facet write touches
+   * only the sheet-owned columns, so the tracker's values (`hpCurrent`, `hpTemp`, `inspiration`) are preserved.
+   */
+  private writeSheet(tx: Reader & Pick<AppDb, 'insert'>, pageId: string, sheet: SheetWrite, revision: number) {
+    const p = sheet.payload;
+    const columns = {
+      ruleset: p.ruleset,
+      sheetVersion: p.sheetVersion,
+      build: p.build,
+      derived: p.derived,
+      levelUpLog: p.levelUpLog,
+      deathSaves: p.deathSaves,
+      conditions: p.conditions,
+      exhaustion: p.exhaustion,
+      concentration: p.concentration,
+      gmNotes: p.gmNotes,
+      revision,
+    };
+    tx.insert(characterSheets)
+      .values({ pageId, ...columns })
+      .onConflictDoUpdate({ target: characterSheets.pageId, set: columns })
+      .run();
+    tx.insert(characterFacets)
+      .values({ pageId, ...sheet.facets })
+      .onConflictDoUpdate({ target: characterFacets.pageId, set: sheet.facets as never })
+      .run();
   }
 
   private preState(h: Reader, campaignId: string, pageId: string): PreState {
@@ -371,7 +456,12 @@ export class PageService {
     return data;
   }
 
-  create(campaignId: string, userId: string, input: CreatePageInput & { type: PageType; parentId: string | null; visibility: PageVisibility; tags: string[]; cover?: string | null }, ctx: WriteContext): PageDto {
+  create(
+    campaignId: string,
+    userId: string,
+    input: CreatePageInput & { type: PageType; parentId: string | null; visibility: PageVisibility; tags: string[]; cover?: string | null; sheet?: SheetWrite },
+    ctx: WriteContext,
+  ): PageDto {
     this.assertPageInCampaign(campaignId, input.parentId);
     const siblings = this.siblingKeys(campaignId, input.parentId);
     let sortKey: string;
@@ -405,17 +495,19 @@ export class PageService {
         })
         .run();
       if (facetType && facet) tx.insert(FACET_TABLES[facetType]).values({ pageId: id, ...facet } as never).run();
+      // The sheet (character creation): same transaction as the page row, the facet row and the revision (C0.4 §3)
+      if (input.sheet) this.writeSheet(tx, id, input.sheet, 1);
       for (const tag of new Set(input.tags)) tx.insert(pageTags).values({ pageId: id, tag }).run();
       // Same connection, same transaction: an invalid value undoes the whole page
       if (input.props) this.properties.setValues(campaignId, id, input.props, (pid) => this.assertPageInCampaign(campaignId, pid));
       this.record(tx, campaignId, id, null, ctx);
     });
-    this.committed({ campaignId, pageId: id, before: null, after: { visibility: input.visibility, viewers: [], deletedAt: null, body } });
+    this.committed({ campaignId, pageId: id, before: null, after: { visibility: input.visibility, viewers: [], deletedAt: null, body, sheet: input.sheet?.payload ?? null } });
     this.reindex(campaignId, id);
     return this.get(campaignId, id);
   }
 
-  update(campaignId: string, pageId: string, input: UpdatePageInput, ctx: WriteContext, playerVisible?: ReadonlySet<string>): PageDto {
+  update(campaignId: string, pageId: string, input: UpdatePageInput & { sheet?: SheetWrite }, ctx: WriteContext, playerVisible?: ReadonlySet<string>): PageDto {
     const current = this.row(campaignId, pageId);
     if (current.revision !== input.revision) {
       throw conflict('This page was changed by someone else', { current: this.get(campaignId, pageId) });
@@ -430,6 +522,7 @@ export class PageService {
     }
     const storedBody = input.body !== undefined ? this.sanitizeBody(input.body) : undefined;
     const viewersBefore = this.onCommitted ? this.viewerIds(pageId) : [];
+    const sheetBefore = this.sheetOf(current.type, pageId);
 
     this.db.transaction((tx) => {
       // The state this write overwrites, before anything changes; the properties join the page and its revision in one commit
@@ -452,6 +545,8 @@ export class PageService {
           .onConflictDoUpdate({ target: table.pageId, set: facet as never })
           .run();
       }
+      // The sheet (a build edit, a level-up, a tracking tick): same transaction, same revision (C0.4 §3)
+      if (input.sheet) this.writeSheet(tx, pageId, input.sheet, current.revision + 1);
       if (input.tags !== undefined) {
         tx.delete(pageTags).where(eq(pageTags.pageId, pageId)).run();
         for (const tag of new Set(input.tags)) tx.insert(pageTags).values({ pageId, tag }).run();
@@ -465,12 +560,13 @@ export class PageService {
     this.committed({
       campaignId,
       pageId,
-      before: { visibility: current.visibility as PageVisibility, viewers: viewersBefore, deletedAt: current.deletedAt, body: current.body as BlockDoc | null },
+      before: { visibility: current.visibility as PageVisibility, viewers: viewersBefore, deletedAt: current.deletedAt, body: current.body as BlockDoc | null, sheet: sheetBefore },
       after: {
         visibility: (input.visibility ?? current.visibility) as PageVisibility,
         viewers: input.viewers !== undefined ? [...new Set(input.viewers)] : viewersBefore,
         deletedAt: current.deletedAt,
         body: storedBody ?? (current.body as BlockDoc | null),
+        sheet: input.sheet ? input.sheet.payload : sheetBefore,
       },
     });
     this.reindex(campaignId, pageId);

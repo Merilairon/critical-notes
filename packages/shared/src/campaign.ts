@@ -15,6 +15,8 @@ export const updateCampaignInput = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   description: z.string().max(4000).optional(),
   crossEdition: z.boolean().optional(),
+  /** D9: whether players may create their own characters (GM-only write; C2.3 wiring). */
+  playersCanCreateCharacters: z.boolean().optional(),
   houseRules: z.unknown().optional(),
   coverImage: z.string().max(512).nullable().optional(),
   status: z.enum(['active', 'archived']).optional(),
@@ -40,6 +42,8 @@ export interface CampaignDto {
   coverImage: string | null;
   houseRules: unknown;
   role: CampaignRole;
+  /** D9: whether players may create their own characters in this campaign (the GM's switch). */
+  playersCanCreateCharacters: boolean;
   sourceOverrides: Record<string, boolean>;
   /** json id of the campaign-only homebrew source. */
   campaignSourceId: string | null;

@@ -1,9 +1,10 @@
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { makeEditionLists } from '@cn/fivetools';
+import { makeEditionLists, type RawDataFile } from '@cn/fivetools';
 import sharp from 'sharp';
 import { miniFiles } from '../../../packages/fivetools/test/fixtures/mini';
+import { engineFiles } from '../../../packages/fivetools/test/fixtures/character-engine';
 import { createApp } from '../src/app';
 import { loadConfig, type AppConfig } from '../src/config';
 import { openAppDb, type AppDb } from '../src/db';
@@ -12,6 +13,16 @@ import { runIndexer } from '../src/reference/indexer';
 import { homebrewValidator } from '../src/homebrew/schema';
 
 export const fixtureLists = makeEditionLists({ classic: ['TST', 'OLD'], modern: ['XTST'], legacy: ['OLD'] });
+
+/**
+ * The character data the C2.2 routes need (the C1.3 engine's synthetic dataset, all content invented for tests) plus a
+ * condition entity for the D14 vocabulary. Passed via `createFixture({ extraFiles: characterFiles })` so the shared
+ * fixture stays the plain mini dataset for every other test.
+ */
+export const characterFiles: RawDataFile[] = [
+  ...engineFiles,
+  { path: 'conditions.json', json: { condition: [{ name: 'Dazed', source: 'TST', entries: ['Thinking hurts.'] }] } },
+];
 
 export interface Fixture {
   root: string;
@@ -24,11 +35,11 @@ export interface Fixture {
 }
 
 /** Writes the synthetic mini dataset (and a tiny image tree) to a temp dir and indexes it. */
-export async function createFixture(): Promise<Fixture> {
+export async function createFixture(opts: { extraFiles?: RawDataFile[] } = {}): Promise<Fixture> {
   const root = mkdtempSync(join(tmpdir(), 'cn-test-'));
   const srcPath = join(root, '5etools-src');
   const imgPath = join(root, '5etools-img');
-  for (const f of miniFiles) {
+  for (const f of [...miniFiles, ...(opts.extraFiles ?? [])]) {
     const abs = join(srcPath, 'data', f.path);
     mkdirSync(dirname(abs), { recursive: true });
     writeFileSync(abs, JSON.stringify(f.json));

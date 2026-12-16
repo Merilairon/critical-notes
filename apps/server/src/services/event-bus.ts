@@ -5,7 +5,11 @@
  */
 import { randomBytes } from 'node:crypto';
 
-export type CampaignEventKind = 'page-shared' | 'block-revealed' | 'resync';
+/**
+ * `page-updated` (C0.4 §5): a committed sheet or tracking write — the audience is the page's visible players (GMs
+ * receive it via the `gm` flag), and the web client refetches the open page as it does for reveal events.
+ */
+export type CampaignEventKind = 'page-shared' | 'block-revealed' | 'page-updated' | 'resync';
 
 export interface CampaignEvent {
   /** Random opaque token (the SSE `id:`); empty for `resync`, which carries no id and is not replayed. */

@@ -149,6 +149,7 @@ export class CampaignService {
       coverImage: c.coverImage,
       houseRules: c.houseRules ?? null,
       role,
+      playersCanCreateCharacters: c.playersCanCreateCharacters,
       sourceOverrides: Object.fromEntries(this.overrides(c.id)),
       campaignSourceId: this.campaignSource(c.id)?.jsonId ?? null,
       createdAt: c.createdAt,
@@ -162,6 +163,8 @@ export class CampaignService {
     if (input.name !== undefined) patch.name = input.name;
     if (input.description !== undefined) patch.description = input.description;
     if (input.crossEdition !== undefined) patch.crossEdition = input.crossEdition;
+    // D9's switch (C2.3 wiring): a GM-only write — `update` runs behind requireDm
+    if (input.playersCanCreateCharacters !== undefined) patch.playersCanCreateCharacters = input.playersCanCreateCharacters;
     if (input.houseRules !== undefined) patch.houseRules = input.houseRules;
     if (input.coverImage !== undefined) patch.coverImage = input.coverImage;
     if (input.status !== undefined) patch.status = input.status;

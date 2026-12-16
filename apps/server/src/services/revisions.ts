@@ -9,8 +9,25 @@ import { stableStringify } from '@cn/fivetools';
 import type { AppDb } from '../db';
 import { pageRevisions } from '../db/schema';
 
-/** Why a revision row exists (design 3.1). `tracker` is the hit-point sync at the end of a combat. */
-export type RevisionCause = 'create' | 'edit' | 'restore' | 'template_sync' | 'template_apply' | 'edition_migration' | 'import' | 'tracker' | 'baseline';
+/**
+ * Why a revision row exists (design 3.1). `tracker` is the hit-point sync at the end of a combat. The character
+ * causes (C0.4 §5): `character` is creation and build/sheet edits, `level_up` a level-up, `character_tracking` a
+ * play-tracking edit (D14) — the light-in-presentation row the history UI shows as a one-liner, and the only
+ * character cause `mayFold` folds (consecutive tracking rows fold into the newest, as consecutive `edit` rows do).
+ */
+export type RevisionCause =
+  | 'create'
+  | 'edit'
+  | 'restore'
+  | 'template_sync'
+  | 'template_apply'
+  | 'edition_migration'
+  | 'import'
+  | 'tracker'
+  | 'character'
+  | 'level_up'
+  | 'character_tracking'
+  | 'baseline';
 
 /** Who is behind a write. `system` is only the lazy baseline row and the start-up upgrade of built-in templates; no request carries it. */
 export type RevisionSource = 'web' | 'player' | 'mcp' | 'system';
@@ -54,14 +71,26 @@ export interface PageSnapshot {
   details: Record<string, unknown> | null;
   /** By property key; `{}` when none. */
   properties: Record<string, unknown>;
+  /**
+   * The character sheet payload at this revision (C0.4 §3): null/undefined when the page has no sheet. Part of the
+   * hash, so a sheet-only change (a tracking tick, a spell re-prepare) produces a real revision row instead of
+   * falling through `recordRevision`'s unchanged-snapshot early return. `undefined` (a snapshot built without the
+   * sheet) hashes the same as `null`, so pre-1.5 callers keep their hashes.
+   */
+  sheet?: unknown | null;
 }
 
 export function snapshotHash(s: PageSnapshot): string {
-  const { title, type, body, details, properties } = s;
-  return createHash('sha256').update(stableStringify({ title, type, body, details, properties })).digest('hex');
+  const { title, type, body, details, properties, sheet } = s;
+  // A page without a sheet hashes exactly as before release 1.5 (the key is omitted, not null): a character sheet
+  // joins the hash only when there is one, so existing history keeps its recorded hashes across the upgrade.
+  const withSheet = sheet === undefined ? {} : { sheet };
+  return createHash('sha256').update(stableStringify({ title, type, body, details, properties, ...withSheet })).digest('hex');
 }
 
-export const snapshotBytes = (s: PageSnapshot): number => Buffer.byteLength(JSON.stringify([s.title, s.body, s.details, s.properties]), 'utf8');
+/** The stored size of a snapshot; the sheet payload counts inside the pruner's per-revision byte budget (C0.4 §3). */
+export const snapshotBytes = (s: PageSnapshot): number =>
+  Buffer.byteLength(JSON.stringify([s.title, s.body, s.details, s.properties, s.sheet ?? null]), 'utf8');
 
 export interface HistorySettings {
   /** Saves by the same author within this many minutes fold into one row; 0 turns folding off. */
@@ -84,7 +113,12 @@ export interface PreState {
 function mayFold(newest: RevisionRow, ctx: WriteContext, now: number, windowMs: number, sameOperation: boolean): boolean {
   if (newest.authorUserId !== ctx.userId || newest.source !== ctx.source || (newest.tokenId ?? null) !== (ctx.tokenId ?? null)) return false;
   if (sameOperation && (newest.cause === 'create' || newest.cause === 'import')) return true;
-  if (ctx.source === 'mcp' || newest.cause !== 'edit' || ctx.cause !== 'edit') return false;
+  if (ctx.source === 'mcp') return false;
+  // Consecutive `edit` rows fold; consecutive `character_tracking` rows fold the same way (C0.4 §5: a dying
+  // character's ten ticks leave one row). `character` and `level_up` rows never fold: every sheet edit is its own row.
+  const foldable =
+    (newest.cause === 'edit' && ctx.cause === 'edit') || (newest.cause === 'character_tracking' && ctx.cause === 'character_tracking');
+  if (!foldable) return false;
   return windowMs > 0 && now - newest.createdAt <= windowMs;
 }
 
@@ -112,6 +146,7 @@ export function recordRevision(
       type: a.pre.snapshot.type,
       body: a.pre.snapshot.body,
       details: a.pre.snapshot.details,
+      sheetPayload: a.pre.snapshot.sheet ?? null,
       properties: a.pre.snapshot.properties,
       authorUserId: null,
       source: 'system',
@@ -148,6 +183,7 @@ export function recordRevision(
     type: post.type,
     body: post.body,
     details: post.details,
+    sheetPayload: post.sheet ?? null,
     properties: post.properties,
     authorUserId: a.ctx.userId,
     source: a.ctx.source,

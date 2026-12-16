@@ -15,9 +15,11 @@ import type { IndexDb } from './reference/index-db';
 import { ReferenceService } from './reference/service';
 import { authRoutes } from './routes/auth';
 import { campaignRoutes } from './routes/campaigns';
+import { characterRoutes } from './routes/characters';
 import { imageRoutes } from './routes/images';
 import { policyFromQuery, referenceRoutes } from './routes/reference';
 import { CampaignService } from './services/campaigns';
+import { CharacterService } from './services/characters';
 import { HomebrewService } from './services/homebrew';
 import { PageIndexer } from './services/page-index';
 import { PageService } from './services/pages';
@@ -65,7 +67,12 @@ export interface AppDeps {
 export function createServices({ indexDb, db, config }: AppDeps) {
   const reference = new ReferenceService(indexDb);
   const homebrewIndex = new HomebrewIndex(indexDb);
-  const reload = () => reference.reloadSources();
+  // The character content cache (loaded from the same index) is invalidated by the same reload hook
+  let invalidateCharacterContent = () => {};
+  const reload = () => {
+    reference.reloadSources();
+    invalidateCharacterContent();
+  };
   const campaigns = new CampaignService(db, homebrewIndex, reload);
   const properties = new PropertyService(db);
   const pageSearch = new PageSearchIndex(indexDb);
@@ -80,10 +87,18 @@ export function createServices({ indexDb, db, config }: AppDeps) {
   const trackers = new TrackerService(db, encounters, pages);
   const inventory = new InventoryService(db, reference);
   const visibility = new VisibilityService(db);
-  // Reveal events (docs/design/reveal.md): committed page writes -> per-player detector -> bus -> open streams
+  // Reveal events (docs/design/reveal.md): committed page writes -> per-player detector -> bus -> open streams.
+  // Character writes publish `page-updated` from the same committed flush (C0.4 §5), after the sheet changed.
   const eventBus = new InMemoryCampaignEventBus();
   const reveal = new RevealService(db, visibility, eventBus);
-  pages.onCommitted = (changes) => reveal.handle(changes);
+  // `inventory` joins the character service's deps in C2.3: creation, build edits and level-ups grant the chosen
+  // starting equipment and gold through the same service the loot blocks write with (one source of equipment).
+  const characters = new CharacterService(db, indexDb, { pages, visibility, bus: eventBus, inventory });
+  invalidateCharacterContent = () => characters.invalidate();
+  pages.onCommitted = (changes) => {
+    reveal.handle(changes);
+    characters.handleCommitted(changes);
+  };
   const eventStreams = new EventStreamHub(
     { db, campaigns, visibility, bus: eventBus },
     { global: config.eventsMaxConnections, perCampaign: config.eventsMaxPerCampaign },
@@ -105,7 +120,7 @@ export function createServices({ indexDb, db, config }: AppDeps) {
   const trashPurger = new TrashPurger({ pages, templates, properties, backups, config });
   const historyPruner = new HistoryPruner({ db, backups, config });
   const pageHistory = new PageHistoryService(db, pages, properties);
-  return { eventBus, eventStreams, pageHistory, backups, backupScheduler, trashPurger, historyPruner, userAdmin, apiTokens, visibility, transfer, migration, reference, homebrewIndex, campaigns, pages, homebrew, homebrewTransfer, properties, pageSearch, uploads, templates, encounters, trackers, inventory };
+  return { eventBus, eventStreams, pageHistory, backups, backupScheduler, trashPurger, historyPruner, userAdmin, apiTokens, visibility, transfer, migration, reference, homebrewIndex, campaigns, characters, pages, homebrew, homebrewTransfer, properties, pageSearch, uploads, templates, encounters, trackers, inventory };
 }
 
 export type Services = ReturnType<typeof createServices>;
@@ -169,6 +184,7 @@ export function createApp(deps: AppDeps, services: Services = createServices(dep
   app.route('/api/campaigns', campaignRoutes(services));
   app.route('/api/campaigns', playRoutes(services));
   app.route('/api/campaigns', eventRoutes(services));
+  app.route('/api/campaigns', characterRoutes({ campaigns: services.campaigns, characters: services.characters, visibility: services.visibility }));
   app.use('/api/uploads/*', requireUser);
   app.route('/api/uploads', uploadRoutes(services));
   app.route('/img', imageRoutes(config.fivetoolsImgPath));

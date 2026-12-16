@@ -13,6 +13,8 @@ import { isObject, RULESET_IDS, type JsonObject, type RulesetId } from '@cn/five
 import {
   CAMPAIGN_EXPORT_FORMAT,
   CAMPAIGN_EXPORT_VERSION,
+  characterSheetSchema,
+  SHEET_VERSION,
   type CampaignImportReportDto,
   type EncounterCreature,
   type PageDto,
@@ -21,14 +23,15 @@ import {
   type PropertyType,
 } from '@cn/shared';
 import type { AppDb } from '../db';
-import { campaigns, campaignTemplateDefaults, currencies, encounters, inventoryItems, pages, templates } from '../db/schema';
+import { campaigns, campaignTemplateDefaults, characterSheets, currencies, encounters, inventoryItems, pages, templates } from '../db/schema';
 import type { HomebrewTransfer } from '../homebrew/transfer';
 import { badRequest } from '../lib/http';
 import { newId } from '../lib/ids';
 import type { IndexDb } from '../reference/index-db';
 import type { CampaignService } from './campaigns';
+import { sheetFacetWrite } from './characters';
 import type { HomebrewService } from './homebrew';
-import type { PageService } from './pages';
+import type { PageService, SheetWrite } from './pages';
 import type { PropertyService } from './properties';
 import { contextFor, type WriteOrigin } from './revisions';
 import type { TemplateService } from './templates';
@@ -49,6 +52,14 @@ interface ExportedPage {
   tags: string[];
   body: unknown;
   facet: Record<string, unknown> | null;
+  /**
+   * The character sheet row travelling with its PC page (C0.4 §5, C2.3): the stored payload — `ruleset`,
+   * `sheetVersion`, `build`, `derived`, `levelUpLog`, the D14 tracking fields and `gmNotes`. The row's `revision`
+   * column is deliberately NOT exported: it is page state, remade at the imported page's revision. Null (or absent,
+   * in files older than the sheet) when the page has no sheet; a page whose type changed away from `pc` may carry
+   * its inert row, which the import drops by type (see `importedSheet`).
+   */
+  sheet: Record<string, unknown> | null;
   props: Record<string, unknown>;
   fromTemplateId: string | null;
 }
@@ -57,7 +68,8 @@ export interface CampaignExport {
   format: typeof CAMPAIGN_EXPORT_FORMAT;
   schemaVersion: number;
   exportedAt: number;
-  campaign: { name: string; description: string; ruleset: string; crossEdition: boolean; houseRules: unknown; status: string };
+  /** `playersCanCreateCharacters` is absent in files from before the sheet (the import then keeps the default). */
+  campaign: { name: string; description: string; ruleset: string; crossEdition: boolean; houseRules: unknown; status: string; playersCanCreateCharacters?: boolean };
   sourceOverrides: Record<string, boolean>;
   propertyDefs: { id: string; key: string; label: string; type: string; options: string[] | null; appliesTo: string[] | null; dmOnly: boolean; refKind: string | null }[];
   pages: ExportedPage[];
@@ -120,6 +132,8 @@ export class CampaignTransfer {
     const exportedPages: ExportedPage[] = rows.map((r) => {
       const p: PageDto = ps.get(campaignId, r.id);
       const { playerUserId: _player, ...facet } = (p.facet ?? {}) as Record<string, unknown>;
+      // The sheet row travels with its character page (C0.4 §5): the stored payload verbatim, remapped on import
+      const sheet = this.db.select().from(characterSheets).where(eq(characterSheets.pageId, p.id)).get();
       return {
         id: p.id,
         parentId: p.parentId,
@@ -131,6 +145,20 @@ export class CampaignTransfer {
         tags: p.tags,
         body: p.body,
         facet: p.facet ? facet : null,
+        sheet: sheet
+          ? {
+              ruleset: sheet.ruleset,
+              sheetVersion: sheet.sheetVersion,
+              build: sheet.build,
+              derived: sheet.derived,
+              levelUpLog: sheet.levelUpLog,
+              deathSaves: sheet.deathSaves,
+              conditions: sheet.conditions,
+              exhaustion: sheet.exhaustion,
+              concentration: sheet.concentration,
+              gmNotes: sheet.gmNotes,
+            }
+          : null,
         props: p.props,
         fromTemplateId: r.fromTemplateId,
       };
@@ -147,6 +175,8 @@ export class CampaignTransfer {
         crossEdition: campaign.crossEdition,
         houseRules: campaign.houseRules,
         status: campaign.status,
+        // D9's switch travels too: without this, an import would silently reset a GM's off switch to the default
+        playersCanCreateCharacters: campaign.playersCanCreateCharacters,
       },
       sourceOverrides: campaign.sourceOverrides,
       propertyDefs: properties.list(campaignId).map((d) => ({ id: d.id, key: d.key, label: d.label, type: d.type, options: d.options, appliesTo: d.appliesTo, dmOnly: d.dmOnly, refKind: d.refKind })),
@@ -243,6 +273,40 @@ export class CampaignTransfer {
     const files = new Map<string, Uint8Array>();
     for (const [name, data] of Object.entries(entries)) if (name.startsWith('uploads/')) files.set(name.slice(8), data);
     return { doc, files };
+  }
+
+  /**
+   * The imported sheet row of an exported PC page (C0.4 §5, C2.3): ids and homebrew-source suffixes inside the
+   * payload are remapped, the payload is checked by the shared sheet schema (the one bound every sheet write
+   * obeys) and `sheetVersion` is preserved as exported. The shared schema's evolution rule (§3) applies here:
+   * `upgradeSheet` is the only conversion path, and while only version 1 exists the rule is the identity — a
+   * version NEWER than this app's (or a payload that does not parse) cannot be converted, so the character page
+   * imports without its sheet and the report says so. The level-up log and the D14 tracking fields travel verbatim:
+   * the log's revision stamps reference the SOURCE campaign's history, so a C4.2 undo after import finds nothing
+   * to undo (C4.2 keys off the page's history rows) — verbatim by design, like every other page state.
+   *
+   * The row is inserted EXACTLY as exported (the schema is the gate, not the mould): re-serialising through zod
+   * would reorder the keys inside `build`/`derived`, and the sheet's drift check compares the stored snapshot with
+   * a re-derivation by string — a reordered row would report drift on every read, forever. Only keys the export
+   * omitted (a file from before the sheet table) fall back to the schema's defaults.
+   * Returns null when the page carries no sheet (files from before the sheet table, or a skipped payload).
+   */
+  private importedSheet(page: ExportedPage, remap: (value: unknown) => unknown, title: string, warnings: string[]): SheetWrite | null {
+    // A page whose type is not `pc` never gets a sheet: the type change deleted its facet row in the source, and
+    // the write-through would resurrect a `pc` facet row on a non-pc page. The sheet drops by type, like a restore.
+    if (page.type !== 'pc') return null;
+    if (!isObject(page.sheet)) return null;
+    const remapped = remap(page.sheet) as Record<string, unknown>;
+    const parsed = characterSheetSchema.safeParse(remapped);
+    if (!parsed.success) {
+      warnings.push(`Character ${title}: the sheet was not imported (${parsed.error.issues[0]?.message ?? 'not a valid sheet'})`);
+      return null;
+    }
+    if (parsed.data.sheetVersion > SHEET_VERSION) {
+      warnings.push(`Character ${title}: the sheet was saved by a newer version of Critical Notes (sheet version ${parsed.data.sheetVersion})`);
+      return null;
+    }
+    return { payload: { ...parsed.data, ...remapped } as SheetWrite['payload'], facets: sheetFacetWrite(parsed.data) };
   }
 
   async importZip(userId: string, bytes: Uint8Array, origin: WriteOrigin): Promise<CampaignImportReportDto> {
@@ -351,6 +415,9 @@ export class CampaignTransfer {
       try {
         const facet = isObject(p.facet) ? (remap(p.facet) as Record<string, unknown>) : undefined;
         if (facet && typeof facet['statblockUid'] === 'string') facet['statblockHomebrewEntityId'] = homebrewIds.get(facet['statblockUid']) ?? null;
+        // The sheet row travels with its character page (C0.4 §5): remapped, zod-checked, then written through
+        // `pages.update`'s one transaction with the facet write-through — the same path every sheet write takes
+        const sheet = this.importedSheet(p, remap, String(p.title || 'Untitled'), warnings);
         const props = Object.fromEntries(
           Object.entries(isObject(p.props) ? (remap(p.props) as Record<string, unknown>) : {})
             .filter(([k]) => keyMap.has(k))
@@ -360,6 +427,7 @@ export class CampaignTransfer {
           revision: 1,
           ...(isObject(p.body) ? { body: remap(p.body) as never } : {}),
           ...(facet ? { facet } : {}),
+          ...(sheet ? { sheet } : {}),
           ...(Object.keys(props).length ? { props } : {}),
           ...(p.cover ? { cover: String(p.cover) } : {}),
         }, writeCtx);
@@ -431,6 +499,8 @@ export class CampaignTransfer {
       houseRules: isObject(doc.campaign.houseRules) ? (remap(doc.campaign.houseRules) as never) : null,
       sourceOverrides: overrides as Record<string, boolean>,
       ...(doc.campaign.status === 'archived' ? { status: 'archived' as const } : {}),
+      // Restore the GM's character-creation switch when the file carries it (older files keep the default)
+      ...(typeof doc.campaign.playersCanCreateCharacters === 'boolean' ? { playersCanCreateCharacters: doc.campaign.playersCanCreateCharacters } : {}),
     });
     this.db.update(campaigns).set({ updatedAt: Date.now() }).where(eq(campaigns.id, campaignId)).run();
     return { campaignId, pages: ordered.filter((p) => ids.has(p.id)).length, encounters: encounterCount, templates: exportedTemplates.filter((t) => ids.has(t.id)).length, homebrew: homebrewCount, uploads: uploaded, warnings };

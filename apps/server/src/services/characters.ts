@@ -1,0 +1,680 @@
+/**
+ * The character service (task C2.2; docs/design/character-sheet.md sections 2, 3, 5, 6): create, read, build
+ * update, level-up and options for character sheets. The rules engine (`@cn/fivetools` character package, C1.2/C1.3)
+ * is pure — this service feeds it from the reference index like the other 5etools consumers, filtered through the
+ * campaign's edition policy. The server is the authority: every write re-validates the build server-side, and only
+ * the server's result is stored.
+ *
+ * D11 (warn only): a build that breaks a rule is NEVER refused — it saves with visible warnings that stay on the
+ * sheet. Only technical problems (malformed input, unknown entity uids, out-of-range numbers) are refused, with a
+ * readable list. There is no GM-override path.
+ *
+ * D9 (permissions, enforced here): the GM (and co-DM) may create characters for anyone; a player may create only
+ * for themselves, at most `MAX_PLAYER_CHARACTERS` per campaign, and only while the campaign's
+ * `players_can_create_characters` switch is on. A player edits, levels and tracks only their own character; the
+ * character service projects `gmNotes` out of every player-facing response (the visibility sentinel field).
+ */
+import { and, eq, isNull, sql } from 'drizzle-orm';
+import {
+  applyLevelUp,
+  getRuleset,
+  RULESET_IDS,
+  indexCharacterContent,
+  isEntityVisible,
+  listAvailable,
+  listSubclasses,
+  makeEditionContext,
+  planLevelUp,
+  selectableSpecies,
+  validateBuild,
+  type BuildError,
+  type CampaignPolicy,
+  type CharacterBuild,
+  type CharacterContent,
+  type CharacterSheet as EngineSheet,
+  type EditionContext,
+  type LevelUpChoices,
+  type LevelUpPlan,
+  type ResolvedEntity,
+  type Ruleset,
+  type RulesetId,
+  type SourceInfo,
+} from '@cn/fivetools';
+
+/** The ruleset id of a stored campaign/sheet string; an unknown value falls back to the first ruleset. */
+const rulesetIdOf = (value: string): RulesetId => ((RULESET_IDS as readonly string[]).includes(value) ? (value as RulesetId) : RULESET_IDS[0]!);
+import { SHEET_VERSION, type CharacterSheetPayload, type SheetCondition } from '@cn/shared';
+import type { AppDb } from '../db';
+import { characterFacets, characterSheets, campaignMembers, pages } from '../db/schema';
+import { audit } from '../lib/audit';
+import { badRequest, conflict, forbidden, notFound } from '../lib/http';
+import type { IndexDb } from '../reference/index-db';
+import type { CampaignEventBus } from './event-bus';
+import type { InventoryService } from './inventory';
+import type { PageChange, PageService, SheetWrite } from './pages';
+import type { RevisionCause, WriteContext } from './revisions';
+import type { Viewer } from './visibility';
+import { viewerOf, type VisibilityService } from './visibility';
+
+/** D9: the per-player, per-campaign character cap, enforced by the server. */
+export const MAX_PLAYER_CHARACTERS = 3;
+
+/**
+ * The marker a granted equipment entry carries when its uid does not resolve in the data (C0.4 §4): the item is
+ * still granted, and the inventory row itself says what is wrong — never an exception, never a refused character.
+ */
+export const EQUIPMENT_UNRESOLVED_MARKER = 'Granted by the character builder; this item is not in the data';
+
+/** The entity kinds the character readers consume (C1.2's `CharacterContent`) plus `condition` (the D14 vocabulary). */
+const CONTENT_KINDS = [
+  'class',
+  'classFeature',
+  'subclass',
+  'subclassFeature',
+  'optionalfeature',
+  'feat',
+  'spell',
+  'item',
+  'race',
+  'background',
+  'language',
+  'skill',
+  'itemMastery',
+  'condition',
+] as const;
+
+/** One option of the builder: identifiers only, never rule text (the DM-only content rule of §4/§6). */
+export interface CharacterOptionDto {
+  uid: string;
+  name: string;
+  source: string;
+  edition: string;
+}
+
+/** `GET .../options`: what the builder may offer this campaign (C1.2 readers over the enabled sources). */
+export interface CharacterOptionsDto {
+  ruleset: RulesetId;
+  classes: CharacterOptionDto[];
+  species: CharacterOptionDto[];
+  backgrounds: CharacterOptionDto[];
+  feats: CharacterOptionDto[];
+  spells: CharacterOptionDto[];
+  optionalFeatures: CharacterOptionDto[];
+  /** The D14 condition vocabulary. */
+  conditions: CharacterOptionDto[];
+  /** Present when `?classUid=` was given: the subclasses that class offers. */
+  subclasses?: CharacterOptionDto[];
+}
+
+/** The sheet as an API response. `gmNotes` is GM-only: the player projection removes it (§6). */
+export interface CharacterSheetDto {
+  pageId: string;
+  /** The page revision this sheet row was written at; the stale-write check (409) compares the client's against it. */
+  revision: number;
+  ruleset: CharacterSheetPayload['ruleset'];
+  sheetVersion: number;
+  build: unknown;
+  derived: unknown;
+  levelUpLog: unknown;
+  deathSaves: CharacterSheetPayload['deathSaves'];
+  conditions: SheetCondition[];
+  exhaustion: number;
+  concentration: string;
+  /** Never present in a player's response. */
+  gmNotes?: string;
+}
+
+type SheetRow = typeof characterSheets.$inferSelect;
+type Campaign = { id: string; ruleset: string; playersCanCreateCharacters: boolean };
+
+const payloadOf = (row: SheetRow): CharacterSheetPayload => ({
+  ruleset: row.ruleset as CharacterSheetPayload['ruleset'],
+  sheetVersion: row.sheetVersion,
+  build: row.build as unknown as CharacterSheetPayload['build'],
+  derived: row.derived as unknown as CharacterSheetPayload['derived'],
+  levelUpLog: row.levelUpLog as unknown as CharacterSheetPayload['levelUpLog'],
+  deathSaves: row.deathSaves as unknown as CharacterSheetPayload['deathSaves'],
+  conditions: row.conditions as unknown as SheetCondition[],
+  exhaustion: row.exhaustion,
+  concentration: row.concentration,
+  gmNotes: row.gmNotes,
+});
+
+/** The engine's sheet (build + derived + level-up log) from a stored payload. */
+const engineSheetOf = (payload: CharacterSheetPayload): EngineSheet => ({
+  build: payload.build as unknown as CharacterBuild,
+  derived: payload.derived as unknown as EngineSheet['derived'],
+  levelUpLog: payload.levelUpLog as unknown as EngineSheet['levelUpLog'],
+});
+
+/** The facet write-through of a validated build (C0.4 §2): only the sheet-owned fields, never `hpCurrent` and friends. */
+const facetWriteOf = (sheet: EngineSheet): SheetWrite['facets'] => {
+  const build = sheet.build as unknown as CharacterBuild;
+  const derived = sheet.derived;
+  return {
+    classes: (build.classes ?? []).map((c) => ({ classUid: c.classUid, subclassUid: c.subclassUid ?? null, level: c.level })),
+    speciesUid: build.speciesUid ?? null,
+    backgroundUid: build.backgroundUid ?? null,
+    hpMax: derived.hpMax ?? null,
+    ac: derived.ac ?? null,
+    speed: derived.speed ?? null,
+    abilities: derived.abilities as unknown as Record<string, number> | null,
+    passivePerception: derived.passivePerception ?? null,
+  };
+};
+
+/**
+ * The facet write-through of a STORED sheet payload — the one mapping from `derived` to the `pc` facet fields, shared
+ * by every sheet write (create, build edit, level-up and campaign import, C2.3), so the write-through can never drift
+ * between paths. Pure; only the sheet-owned columns, so the tracker's `hpCurrent`, `hpTemp` and `inspiration` survive.
+ */
+export function sheetFacetWrite(payload: CharacterSheetPayload): SheetWrite['facets'] {
+  return facetWriteOf(engineSheetOf(payload));
+}
+
+/** Technical problems (D11): a 400 with a readable list, never a throw and never a stored sheet. */
+const buildErrors = (errors: readonly BuildError[]) =>
+  badRequest('The character build cannot be saved', errors.map((e) => ({ code: e.code, field: e.field ?? null, message: e.message })));
+
+export interface CreateCharacterInput {
+  title?: string;
+  parentId?: string | null;
+  visibility?: 'all' | 'dm' | 'selected';
+  icon?: string | null;
+  tags?: string[];
+  build: unknown;
+  /** The player the character belongs to; a player can only pass their own id (the route enforces it). */
+  playerUserId?: string | null;
+  /** GM-only free text; refused when a player sends it (the route enforces that). */
+  gmNotes?: string;
+}
+
+export interface SheetUpdateInput {
+  revision: number;
+  build?: unknown;
+  gmNotes?: string;
+  tracking?: {
+    deathSaves?: { successes: number; failures: number };
+    conditions?: SheetCondition[];
+    exhaustion?: number;
+    concentration?: string;
+  };
+}
+
+export class CharacterService {
+  constructor(
+    private readonly db: AppDb,
+    private readonly indexDb: IndexDb,
+    private readonly deps: { pages: PageService; visibility: VisibilityService; bus: CampaignEventBus; inventory: InventoryService },
+  ) {}
+
+  // region Content (the index as the readers see it, through the campaign's policy)
+
+  /** Raw per-kind entities and source registry of the index; rebuilt lazily after `invalidate()`. */
+  private cache: { entities: ResolvedEntity[]; editions: Map<string, string>; sources: Map<string, SourceInfo> } | null = null;
+
+  /** Called whenever the index changes (the same `reload` hook that refreshes the reference service's sources). */
+  invalidate(): void {
+    this.cache = null;
+  }
+
+  private load() {
+    if (this.cache) return this.cache;
+    const kinds = CONTENT_KINDS.map(() => '?').join(',');
+    const rows = this.indexDb
+      .prepare(`SELECT uid, kind, prop, identity, name, source, edition, data, raw, fluff, generated_from, file FROM entity WHERE deleted = 0 AND kind IN (${kinds})`)
+      .all(...CONTENT_KINDS) as {
+      uid: string;
+      kind: string;
+      prop: string;
+      identity: string;
+      name: string;
+      source: string;
+      edition: string;
+      data: string;
+      raw: string | null;
+      fluff: string | null;
+      generated_from: string | null;
+      file: string | null;
+    }[];
+    const entities: ResolvedEntity[] = rows.map((r) => ({
+      kind: r.kind as ResolvedEntity['kind'],
+      prop: r.prop,
+      identity: r.identity,
+      uid: r.uid,
+      name: r.name,
+      source: r.source,
+      data: JSON.parse(r.data) as never,
+      raw: r.raw ? (JSON.parse(r.raw) as never) : null,
+      file: r.file,
+      generatedFrom: r.generated_from,
+      fluff: r.fluff ? (JSON.parse(r.fluff) as never) : null,
+    }));
+    const editions = new Map(rows.map((r) => [r.uid, r.edition]));
+    const sources = new Map<string, SourceInfo>(
+      (this.indexDb.prepare('SELECT id, name, abbreviation, grp, published, kind, edition, edition_reason, legacy FROM source').all() as {
+        id: string;
+        name: string;
+        abbreviation: string;
+        grp: string | null;
+        published: string | null;
+        kind: string;
+        edition: string;
+        edition_reason: string;
+        legacy: number;
+      }[]).map((s) => [
+        s.id,
+        {
+          id: s.id,
+          name: s.name,
+          abbreviation: s.abbreviation,
+          group: s.grp,
+          published: s.published,
+          kind: s.kind as SourceInfo['kind'],
+          edition: s.edition as SourceInfo['edition'],
+          editionReason: s.edition_reason as SourceInfo['editionReason'],
+          legacy: !!s.legacy,
+        },
+      ]),
+    );
+    this.cache = { entities, editions, sources };
+    return this.cache;
+  }
+
+  /** The campaign's window over the character content: entities the policy allows (the same rule as the reference API). */
+  private visibleEntities(policy: CampaignPolicy): ResolvedEntity[] {
+    const { entities, editions, sources } = this.load();
+    return entities.filter((e) => isEntityVisible({ source: e.source, edition: (editions.get(e.uid) ?? 'classic') as 'classic' | 'one' | 'any' }, policy, sources));
+  }
+
+  private contentFor(policy: CampaignPolicy): CharacterContent {
+    return indexCharacterContent(this.visibleEntities(policy));
+  }
+
+  /** The character's own ruleset, recorded on the sheet and never rewritten by a campaign edition change (§2). */
+  private rulesetOf(ruleset: string): Ruleset {
+    return getRuleset(rulesetIdOf(ruleset));
+  }
+
+  // endregion
+
+  // region Rows and DTOs
+
+  private pcPage(campaignId: string, pageId: string) {
+    const row = this.db
+      .select({ id: pages.id, type: pages.type, revision: pages.revision, deletedAt: pages.deletedAt, campaignId: pages.campaignId })
+      .from(pages)
+      .where(and(eq(pages.id, pageId), eq(pages.campaignId, campaignId), isNull(pages.deletedAt)))
+      .get();
+    if (!row) throw notFound('Page not found');
+    if (row.type !== 'pc') throw badRequest('Only a character page has a sheet');
+    return row;
+  }
+
+  private sheetRow(pageId: string): SheetRow | undefined {
+    return this.db.select().from(characterSheets).where(eq(characterSheets.pageId, pageId)).get();
+  }
+
+  /** The player projection (§6): a player never receives `gmNotes`. */
+  private dto(pageId: string, row: SheetRow | undefined, gm: boolean): CharacterSheetDto | null {
+    if (!row) return null;
+    const payload = payloadOf(row);
+    const sheet: CharacterSheetDto = {
+      pageId,
+      revision: row.revision,
+      ruleset: payload.ruleset,
+      sheetVersion: payload.sheetVersion,
+      build: payload.build,
+      derived: payload.derived,
+      levelUpLog: payload.levelUpLog,
+      deathSaves: payload.deathSaves,
+      conditions: payload.conditions,
+      exhaustion: payload.exhaustion,
+      concentration: payload.concentration,
+      ...(gm ? { gmNotes: payload.gmNotes } : {}),
+    };
+    return sheet;
+  }
+
+  /**
+   * The read (§3): the stored snapshot is returned as-is; the server recomputes from `build` and reports drift (the
+   * 5etools data changed under the sheet) as a warning — it never rewrites the stored snapshot silently.
+   */
+  read(campaignId: string, viewer: Viewer, pageId: string, policy: CampaignPolicy): { sheet: CharacterSheetDto | null; drift: boolean } {
+    this.pcPage(campaignId, pageId);
+    const row = this.sheetRow(pageId);
+    const sheet = this.dto(pageId, row, viewer.gm);
+    if (!row) return { sheet, drift: false };
+    const payload = payloadOf(row);
+    const ruleset = this.rulesetOf(payload.ruleset);
+    const validation = validateBuild(payload.build as unknown as CharacterBuild, ruleset, this.contentFor(policy));
+    const drift = JSON.stringify(validation.sheet.derived as unknown) !== JSON.stringify(payload.derived as unknown);
+    if (drift) audit('character.sheet_drift', { campaignId, pageId });
+    return { sheet, drift };
+  }
+
+  // endregion
+
+  // region Create (D9)
+
+  /** Characters a player already has in this campaign (live pages assigned to them). */
+  playerCharacterCount(campaignId: string, userId: string): number {
+    const row = this.db
+      .select({ n: sql<number>`count(*)` })
+      .from(characterFacets)
+      .innerJoin(pages, eq(pages.id, characterFacets.pageId))
+      .where(and(eq(characterFacets.playerUserId, userId), eq(pages.campaignId, campaignId), isNull(pages.deletedAt)))
+      .get();
+    return row?.n ?? 0;
+  }
+
+  create(campaignId: string, viewer: Viewer, input: CreateCharacterInput, ctx: WriteContext, policy: CampaignPolicy, campaign: Campaign): { page: unknown; sheet: CharacterSheetDto } {
+    const ruleset = this.rulesetOf(campaign.ruleset);
+    const validation = validateBuild(input.build as unknown as CharacterBuild, ruleset, this.contentFor(policy));
+    if (validation.errors.length) throw buildErrors(validation.errors);
+
+    // D9: a player creates for themselves only, within the cap, while the switch is on; a GM may assign anyone (cap holds)
+    const playerUserId = viewer.gm ? (input.playerUserId ?? null) : viewer.userId;
+    if (!viewer.gm && !campaign.playersCanCreateCharacters) throw forbidden('The GM has turned character creation off for players');
+    if (playerUserId && this.playerCharacterCount(campaignId, playerUserId) >= MAX_PLAYER_CHARACTERS) {
+      throw forbidden(`A player can have at most ${MAX_PLAYER_CHARACTERS} characters in a campaign`);
+    }
+
+    const payload: CharacterSheetPayload = {
+      ruleset: rulesetIdOf(campaign.ruleset),
+      sheetVersion: SHEET_VERSION,
+      build: validation.sheet.build as unknown as CharacterSheetPayload['build'],
+      derived: validation.sheet.derived as unknown as CharacterSheetPayload['derived'],
+      levelUpLog: [],
+      deathSaves: { successes: 0, failures: 0 },
+      conditions: [],
+      exhaustion: 0,
+      concentration: '',
+      gmNotes: input.gmNotes ?? '',
+    };
+    const title = input.title?.trim() || (validation.sheet.build as unknown as CharacterBuild).name?.trim() || 'New character';
+    const page = this.deps.pages.create(
+      campaignId,
+      viewer.userId,
+      {
+        type: 'pc',
+        title,
+        parentId: input.parentId ?? null,
+        visibility: input.visibility ?? 'all',
+        tags: input.tags ?? [],
+        ...(input.icon !== undefined ? { icon: input.icon } : {}),
+        facet: { playerUserId },
+        sheet: { payload, facets: facetWriteOf(validation.sheet) },
+      },
+      ctx,
+    );
+    // One source of equipment (C0.4 §4): the chosen starting equipment and gold go into the inventory
+    this.grantEquipment(campaignId, page.id, validation.sheet.build as unknown as CharacterBuild);
+    return { page, sheet: this.dto(page.id, this.sheetRow(page.id), viewer.gm)! };
+  }
+
+  // endregion
+
+  // region Starting equipment and gold (C0.4 §4: the inventory is the one source)
+
+  /**
+   * Grants the build's chosen starting equipment and gold into the character's inventory through the inventory
+   * service — the same items/coins structure loot blocks write — so the sheet never keeps a second copy of what a
+   * character owns (C2.3). The build's `equipment` list and `equipmentChoice.gold` ARE the choices; the builder
+   * (C3.2) assembles them from the class lines/kits and the background. The sheet UI (C3.1) must render its
+   * equipment and attacks section from the INVENTORY, never from `derived.equipment` — that list is the choices, a
+   * view; the inventory is the one source, and deleting an item there is the only way to change equipment.
+   *
+   * The grant rule: an entry is granted only if the character does not already hold it (the inventory) AND the
+   * previous build had not already recorded it. Consequences, by design: a build edit that REMOVES a choice never
+   * deletes the item (the inventory is the source); re-adding a removed choice later grants nothing while the
+   * character still holds the item; a count change on an existing key grants nothing; and a deletion in the
+   * inventory is not resurrected by a re-save, because the choice was recorded in the previous build. Only gold
+   * that is newly recorded (the delta over the previous build's `equipmentChoice.gold`) is granted; lowering the
+   * recorded gold spends nothing — the purse is the source.
+   *
+   * Called at creation (no previous build: everything is granted), after a build edit and after a level-up. The
+   * level-up engine (C1.3's `applyLevelUp`) has no equipment handling today, so a level-up's merged build is
+   * structurally unchanged in equipment and the grant there is a no-op today; the multiclass kit/line grant step
+   * is reserved for C4.1's level-up work, which will land its choices in `build.equipment` — this rule then
+   * grants exactly the new entries.
+   *
+   * An entry whose uid does not resolve in the data (the index changed under the sheet between validation and the
+   * grant; the validator refuses unknown uids, so the routes cannot reach this) is granted ANYWAY, with a marker in
+   * the item's notes saying it is not in the data — a marker, never an exception, never a refused character.
+   */
+  grantEquipment(campaignId: string, pageId: string, build: CharacterBuild, previous?: CharacterBuild): void {
+    const entries = Array.isArray(build.equipment) ? build.equipment : [];
+    const gold = build.equipmentChoice?.gold;
+    const oldGold = previous?.equipmentChoice?.gold ?? 0;
+    if (!entries.length && !(typeof gold === 'number' && gold > oldGold)) return;
+    const keyOf = (uid: string | undefined, name: string | undefined) => (uid ? `uid:${uid}` : `name:${(name ?? '').trim()}`);
+    // The one source decides: what the character already holds is never granted again …
+    const held = new Set(this.deps.inventory.get(campaignId).items.filter((i) => i.ownerPageId === pageId).map((i) => keyOf(i.itemUid ?? undefined, i.name)));
+    // … and neither is a choice the previous build had already recorded (a deletion in the inventory must stick)
+    const before = new Set((Array.isArray(previous?.equipment) ? previous.equipment : []).map((e) => keyOf(e.uid, e.name)));
+    const known = new Set(this.load().entities.filter((e) => e.kind === 'item').map((e) => e.uid));
+    this.db.transaction(() => {
+      for (const entry of entries) {
+        if (before.has(keyOf(entry.uid, entry.name)) || held.has(keyOf(entry.uid, entry.name))) continue;
+        const unresolved = entry.uid != null && !known.has(entry.uid);
+        if (unresolved) audit('character.equipment_unresolved', { campaignId, pageId, itemUid: entry.uid });
+        this.deps.inventory.addItem(campaignId, {
+          ownerPageId: pageId,
+          itemUid: entry.uid ?? null,
+          name: entry.name ?? '',
+          quantity: Math.max(1, entry.count ?? 1),
+          notes: unresolved ? EQUIPMENT_UNRESOLVED_MARKER : '',
+        });
+      }
+      if (typeof gold === 'number' && gold > oldGold) this.deps.inventory.changeCoins(campaignId, { ownerPageId: pageId, change: { gp: gold - oldGold } });
+    });
+  }
+
+  // endregion
+
+  // region Update (build edits and D14 tracking, one route, one write path)
+
+  /**
+   * The build/sheet update (§5): re-validated server-side, then written as ONE `pages.update` transaction with the
+   * facet write-through and a page-history revision. A tracking-only edit (the `tracking` body section) rides the
+   * same route with the lighter `character_tracking` cause; it is never a second write path.
+   */
+  update(campaignId: string, viewer: Viewer, pageId: string, input: SheetUpdateInput, ctx: WriteContext, policy: CampaignPolicy, campaign: Campaign): CharacterSheetDto {
+    const page = this.pcPage(campaignId, pageId);
+    const row = this.sheetRow(pageId);
+    // The stale check (§9): the revision the client edited against the sheet row's; the current sheet travels with the 409
+    const expected = row ? row.revision : page.revision;
+    if (input.revision !== expected) {
+      throw conflict('This character was changed by someone else', { current: this.dto(pageId, row, viewer.gm) });
+    }
+
+    let payload: CharacterSheetPayload | null = row ? payloadOf(row) : null;
+    const previousBuild = row ? (payloadOf(row).build as unknown as CharacterBuild) : undefined;
+    let cause: RevisionCause = 'character';
+    if (input.build !== undefined) {
+      const ruleset = this.rulesetOf(payload?.ruleset ?? campaign.ruleset);
+      const validation = validateBuild(input.build as unknown as CharacterBuild, ruleset, this.contentFor(policy));
+      if (validation.errors.length) throw buildErrors(validation.errors);
+      payload = {
+        ruleset: payload?.ruleset ?? rulesetIdOf(campaign.ruleset),
+        sheetVersion: payload?.sheetVersion ?? SHEET_VERSION,
+        build: validation.sheet.build as unknown as CharacterSheetPayload['build'],
+        derived: validation.sheet.derived as unknown as CharacterSheetPayload['derived'],
+        levelUpLog: payload?.levelUpLog ?? [],
+        deathSaves: payload?.deathSaves ?? { successes: 0, failures: 0 },
+        conditions: payload?.conditions ?? [],
+        exhaustion: payload?.exhaustion ?? 0,
+        concentration: payload?.concentration ?? '',
+        gmNotes: payload?.gmNotes ?? '',
+      };
+    }
+    if (input.tracking) {
+      if (!payload) throw notFound('This character has no sheet yet');
+      payload = {
+        ...payload,
+        ...(input.tracking.deathSaves !== undefined ? { deathSaves: input.tracking.deathSaves } : {}),
+        ...(input.tracking.conditions !== undefined ? { conditions: this.validateConditions(input.tracking.conditions, payload.ruleset, policy) } : {}),
+        ...(input.tracking.exhaustion !== undefined ? { exhaustion: this.validateExhaustion(input.tracking.exhaustion, payload.ruleset) } : {}),
+        ...(input.tracking.concentration !== undefined ? { concentration: input.tracking.concentration } : {}),
+      };
+      if (input.build === undefined) cause = 'character_tracking';
+    }
+    if (!payload) throw badRequest('Nothing to update: send a build, tracking fields or GM notes');
+    if (input.gmNotes !== undefined) payload = { ...payload, gmNotes: input.gmNotes };
+
+    // TWO 409 payload shapes can leave a sheet write (C4.2's level-up reload UI must handle both; `levelUp` below shares them):
+    // 1. the stale check above compares the client's `revision` against the SHEET row and answers
+    //    `{ error, details: { current: <sheet DTO> } }` — `gmNotes` projected out for players;
+    // 2. the `pages.update` below can still 409 when the PAGE row moved on between the read and the write
+    //    (a body edit landed meanwhile), and answers `{ error, details: { current: <page DTO> } }` — the
+    //    sheet is not in that body, so a client that needs it refetches `GET .../sheet`.
+    this.deps.pages.update(
+      campaignId,
+      pageId,
+      { revision: page.revision, sheet: { payload, facets: facetWriteOf(engineSheetOf(payload)) } },
+      { ...ctx, cause },
+    );
+    // One source of equipment: a build edit grants only what the previous build did not already carry
+    // (an adopted legacy character — no row — gets its chosen starting equipment granted in full)
+    if (input.build !== undefined) this.grantEquipment(campaignId, pageId, payload!.build as unknown as CharacterBuild, previousBuild);
+    return this.dto(pageId, this.sheetRow(pageId), viewer.gm)!;
+  }
+
+  /** D14: the condition list is validated against the campaign's condition entities (the fixed vocabulary), like facet validation. */
+  private validateConditions(conditions: SheetCondition[], ruleset: string, policy: CampaignPolicy): SheetCondition[] {
+    const known = new Set(this.visibleEntities(policy).filter((e) => e.kind === 'condition').map((e) => e.uid));
+    for (const c of conditions) {
+      if (!known.has(c.uid)) throw badRequest(`Unknown condition ${c.uid}`);
+    }
+    return conditions;
+  }
+
+  /** D14: the exhaustion level is capped by the ruleset's `exhaustionModel` (6 in 2014, 10 in 2024), never by the schema. */
+  private validateExhaustion(level: number, ruleset: string): number {
+    const cap = this.rulesetOf(ruleset).character.exhaustionCap;
+    if (level > cap) throw badRequest(`Exhaustion only goes up to ${cap} in these rules`);
+    return level;
+  }
+
+  // endregion
+
+  // region Level-up (§5/§12)
+
+  /** The plan for the next level of `classUid` (rate-limited by the route); technical problems are a 400 with the list. */
+  preview(campaignId: string, pageId: string, classUid: string, policy: CampaignPolicy): LevelUpPlan {
+    const row = this.requireSheet(campaignId, pageId);
+    const payload = payloadOf(row);
+    const plan = planLevelUp(engineSheetOf(payload), classUid, this.contentFor(policy), this.rulesetOf(payload.ruleset));
+    if (plan.errors.length) throw buildErrors(plan.errors);
+    return plan;
+  }
+
+  /**
+   * Applies one level-up: `applyLevelUp` re-derives through the same validator, the log gains its entry (stamped with
+   * the revision it produced), and the write is one transaction: sheet row, facet write-through (preserving
+   * `hpCurrent`), `level_up` revision.
+   */
+  levelUp(campaignId: string, viewer: Viewer, pageId: string, input: { revision: number; choices: LevelUpChoices }, ctx: WriteContext, policy: CampaignPolicy): CharacterSheetDto {
+    const page = this.pcPage(campaignId, pageId);
+    const row = this.requireSheet(campaignId, pageId);
+    if (input.revision !== row.revision) throw conflict('This character was changed by someone else', { current: this.dto(pageId, row, viewer.gm) });
+
+    const payload = payloadOf(row);
+    const result = applyLevelUp(engineSheetOf(payload), input.choices, this.contentFor(policy), this.rulesetOf(payload.ruleset));
+    if (result.errors.length) throw buildErrors(result.errors);
+
+    const newRevision = page.revision + 1;
+    const log = result.sheet.levelUpLog as unknown[];
+    const levelUpLog = [...log.slice(0, -1), { ...(log.at(-1) as object), revision: newRevision }];
+    const next: CharacterSheetPayload = {
+      ...payload,
+      build: result.sheet.build as unknown as CharacterSheetPayload['build'],
+      derived: result.sheet.derived as unknown as CharacterSheetPayload['derived'],
+      levelUpLog: levelUpLog as CharacterSheetPayload['levelUpLog'],
+    };
+    this.deps.pages.update(campaignId, pageId, { revision: page.revision, sheet: { payload: next, facets: facetWriteOf(result.sheet) } }, { ...ctx, cause: 'level_up' });
+    // One source of equipment: a level-up whose merged build gained equipment entries or gold (a new class's
+    // starting kit/lines) grants exactly those; an unchanged equipment list grants nothing
+    this.grantEquipment(campaignId, pageId, result.sheet.build as unknown as CharacterBuild, payload.build as unknown as CharacterBuild);
+    return this.dto(pageId, this.sheetRow(pageId), viewer.gm)!;
+  }
+
+  private requireSheet(campaignId: string, pageId: string): SheetRow {
+    this.pcPage(campaignId, pageId);
+    const row = this.sheetRow(pageId);
+    if (!row) throw notFound('This character has no sheet yet');
+    return row;
+  }
+
+  // endregion
+
+  // region Options (what the builder may offer; names and sources only, never rule text)
+
+  options(policy: CampaignPolicy, classUid: string | null): CharacterOptionsDto {
+    const entities = this.visibleEntities(policy);
+    const sources = this.load().sources;
+    const ctx: EditionContext = makeEditionContext(entities, sources, policy);
+    const content = indexCharacterContent(entities);
+    const list = (of: readonly ResolvedEntity[]): CharacterOptionDto[] => {
+      const seen = new Set<string>();
+      const out: CharacterOptionDto[] = [];
+      for (const e of listAvailable(of, ctx)) {
+        if (seen.has(e.uid)) continue;
+        seen.add(e.uid);
+        out.push({ uid: e.uid, name: e.name, source: e.source, edition: String(ctx.editions.get(e.uid) ?? 'classic') });
+      }
+      return out;
+    };
+    const classEntity = classUid ? content.classes.find((c) => c.uid === classUid) : null;
+    return {
+      ruleset: policy.ruleset,
+      classes: list(content.classes),
+      species: list(selectableSpecies(content)),
+      backgrounds: list(content.backgrounds),
+      feats: list(content.feats),
+      spells: list(content.spells),
+      optionalFeatures: list(content.optionalFeatures),
+      conditions: list(entities.filter((e) => e.kind === 'condition')),
+      ...(classEntity ? { subclasses: list(listSubclasses(classEntity, content, ctx)) } : {}),
+    };
+  }
+
+  // endregion
+
+  // region The committed flush: `page-updated` events (§5)
+
+  /**
+   * Entry point for the `PageService.onCommitted` chain: every committed flush whose sheet changed publishes a
+   * `page-updated` pointer (audience: the page's visible players; GMs receive it through the event's `gm` flag) so
+   * the web client refetches the open page. Runs only after the outermost transaction committed.
+   */
+  handleCommitted(changes: PageChange[]): void {
+    // Several writes to one page in one flush are one event: the first `before`, the last `after`
+    const merged = new Map<string, PageChange>();
+    for (const c of changes) {
+      const prev = merged.get(c.pageId);
+      merged.set(c.pageId, prev ? { ...c, before: prev.before } : c);
+    }
+    for (const change of merged.values()) {
+      const before = change.before?.sheet ?? null;
+      const after = change.after.sheet ?? null;
+      if (JSON.stringify(before) === JSON.stringify(after)) continue;
+      this.publishPageUpdated(change.campaignId, change.pageId);
+    }
+  }
+
+  private publishPageUpdated(campaignId: string, pageId: string) {
+    const players = this.db
+      .select({ userId: campaignMembers.userId })
+      .from(campaignMembers)
+      .where(eq(campaignMembers.campaignId, campaignId))
+      .all()
+      .map((m) => m.userId);
+    const audience = new Set(players.filter((userId) => this.deps.visibility.canSee(campaignId, viewerOf(userId, 'player'), pageId)));
+    if (!audience.size) return;
+    this.deps.bus.publish(campaignId, { kind: 'page-updated', pageId, audience, gm: true });
+  }
+
+  // endregion
+}

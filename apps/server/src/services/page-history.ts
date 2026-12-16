@@ -99,14 +99,14 @@ export class PageHistoryService {
   get(campaignId: string, pageId: string, revision: number): RevisionDetail {
     this.live(campaignId, pageId);
     const r = this.db
-      .select({ ...this.columns(), type: pageRevisions.type, body: pageRevisions.body, details: pageRevisions.details, properties: pageRevisions.properties })
+      .select({ ...this.columns(), type: pageRevisions.type, body: pageRevisions.body, details: pageRevisions.details, sheet: pageRevisions.sheetPayload, properties: pageRevisions.properties })
       .from(pageRevisions)
       .leftJoin(users, eq(users.id, pageRevisions.authorUserId))
       .leftJoin(apiTokens, eq(apiTokens.id, pageRevisions.tokenId))
       .where(and(eq(pageRevisions.pageId, pageId), eq(pageRevisions.campaignId, campaignId), eq(pageRevisions.revision, revision)))
       .get();
     if (!r) throw notFound('Revision not found');
-    return { ...this.item(r), type: r.type, body: r.body ?? null, details: (r.details as Record<string, unknown> | null) ?? null, properties: (r.properties as Record<string, unknown>) ?? {} };
+    return { ...this.item(r), type: r.type, body: r.body ?? null, details: (r.details as Record<string, unknown> | null) ?? null, sheet: r.sheet ?? null, properties: (r.properties as Record<string, unknown>) ?? {} };
   }
 
   private pageExists(campaignId: string, id: unknown, type?: PageType): boolean {
@@ -118,7 +118,8 @@ export class PageHistoryService {
   /**
    * Brings back the content of a revision as a normal update (a new revision with `cause = restore`; nothing is deleted, so a
    * restore can be undone). Restores title, type, body, details and properties only: never visibility, viewers, parent, tags, icon,
-   * cover, nor access-bearing details (`playerUserId` keeps its live value). Links to things that are gone are cleared with a warning.
+   * cover, access-bearing details (`playerUserId` keeps its live value), nor the character sheet (the level-up undo, C4.2, owns
+   * restoring that). Links to things that are gone are cleared with a warning.
    */
   restore(campaignId: string, pageId: string, revision: number, expectedRevision: number, ctx: WriteContext): RestoreResult {
     const current = this.pages.get(campaignId, pageId);

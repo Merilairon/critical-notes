@@ -190,3 +190,88 @@ describe('campaign export and import', () => {
     expect((await importZip(future)).body.error).toMatch(/newer version of Critical Notes/);
   });
 });
+
+describe('campaign import: character sheets (task C2.3)', () => {
+  /** A minimal export holding one page with (or without) a sheet; the rest of the doc is the tolerant minimum. */
+  const sheetZip = (page: Record<string, unknown>) =>
+    zipSync({
+      'campaign.json': strToU8(
+        JSON.stringify({
+          format: 'critical-notes/campaign',
+          schemaVersion: 1,
+          campaign: { name: 'Sheet load', ruleset: '2014', description: '', crossEdition: false, houseRules: null, status: 'active' },
+          propertyDefs: [],
+          pages: [page],
+          encounters: [],
+          inventory: { items: [], coins: {} },
+          templates: [],
+          templateDefaults: {},
+          homebrewSourceId: null,
+          homebrew: null,
+          uploads: [],
+        }),
+      ),
+    });
+
+  const pcPage = (sheet: Record<string, unknown> | null) => ({
+    id: 'pc1',
+    parentId: null,
+    type: 'pc',
+    title: 'Ferry Watcher',
+    icon: null,
+    cover: null,
+    visibility: 'all',
+    tags: [],
+    body: null,
+    facet: {},
+    sheet,
+    props: {},
+    fromTemplateId: null,
+  });
+
+  /** The shared schema's minimum: a build and a derived tree (every other column has a default). */
+  const validSheet = { ruleset: '2014', sheetVersion: 1, build: {}, derived: {} };
+
+  const sheetOf = async (campaignId: string, title: string, type = 'pc') => {
+    const pages = (await dm.get(`/api/campaigns/${campaignId}/pages?type=${type}`)).body.pages as { id: string; title: string }[];
+    const page = pages.find((p) => p.title === title)!;
+    const res = await dm.get(`/api/campaigns/${campaignId}/pages/${page.id}/sheet`);
+    return { status: res.status, body: res.body as { sheet: unknown; drift: boolean }, page: (await dm.get(`/api/campaigns/${campaignId}/pages/${page.id}`)).body };
+  };
+
+  it('imports a well-formed sheet with its character, version preserved', async () => {
+    const res = await importZip(sheetZip(pcPage(validSheet)));
+    expect(res.status).toBe(201);
+    expect(res.body.warnings).toEqual([]);
+    const read = await sheetOf(res.body['campaignId'] as string, 'Ferry Watcher');
+    expect(read.status).toBe(200);
+    expect(read.body.sheet).toMatchObject({ ruleset: '2014', sheetVersion: 1 });
+  });
+
+  it('skips a sheet from a newer sheet version: a warning, the page imports without it', async () => {
+    const res = await importZip(sheetZip(pcPage({ ...validSheet, sheetVersion: 2 })));
+    expect(res.status).toBe(201);
+    expect(res.body.warnings).toEqual(['Character Ferry Watcher: the sheet was saved by a newer version of Critical Notes (sheet version 2)']);
+    const read = await sheetOf(res.body['campaignId'] as string, 'Ferry Watcher');
+    expect(read.status).toBe(200);
+    expect(read.body).toEqual({ sheet: null, drift: false });
+  });
+
+  it('skips a sheet the shared schema refuses: a warning, the page imports without it', async () => {
+    const res = await importZip(sheetZip(pcPage({ ...validSheet, exhaustion: 99 })));
+    expect(res.status).toBe(201);
+    expect((res.body.warnings as string[])[0]).toMatch(/^Character Ferry Watcher: the sheet was not imported \(/);
+    const read = await sheetOf(res.body['campaignId'] as string, 'Ferry Watcher');
+    expect(read.status).toBe(200);
+    expect(read.body).toEqual({ sheet: null, drift: false });
+  });
+
+  it('never writes a sheet (or a pc facet) onto a page whose type is not pc', async () => {
+    const res = await importZip(sheetZip({ ...pcPage(validSheet), type: 'location', title: 'Ford Tower' }));
+    expect(res.status).toBe(201);
+    expect(res.body.warnings).toEqual([]);
+    const read = await sheetOf(res.body['campaignId'] as string, 'Ford Tower', 'location');
+    expect(read.status).toBe(400); // only a character page has a sheet: the inert-row payload is dropped by type
+    expect(read.page.facet).not.toHaveProperty('classes'); // the write-through cannot resurrect a pc facet row
+  });
+});
