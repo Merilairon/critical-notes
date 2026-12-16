@@ -485,8 +485,13 @@ export interface ItemOptions {
   readonly valueCp: number | null;
   readonly weight: number | null;
   readonly ac: number | null;
+  /** The damage dice (`dmg1`, tags stripped — no damage type; `damageTypeCode` carries that). */
   readonly damage: string | null;
+  /** The damage type's 5etools letter code (`dmgType`: S/P/B/…), for the attack line's display name. */
+  readonly damageTypeCode: string | null;
   readonly weaponCategory: string | null;
+  /** The item type's 5etools letter code (`type`: M melee / R ranged / …), kept raw — data, not display. */
+  readonly typeCode: string | null;
   readonly properties: readonly string[];
   /** 2024 weapon mastery properties (refs into the `itemMastery` entities). */
   readonly mastery: readonly UidRef[];

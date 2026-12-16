@@ -442,30 +442,62 @@ describe('the PDF export (task C5.3)', () => {
   });
 
   it('clamps the pages range server-side: a range that selects nothing is a readable 400', async () => {
-    // A non-caster (a level-1 Riverwarden: no slots at class level 1, no spells chosen) has no page 3
-    const made = await dm.post(`${base()}/characters`, {
-      title: 'Wren',
-      build: build({ baseAbilities: { ...stdBase, wis: 13 }, classes: [{ classUid: uid.riverwarden, level: 1 }], skills: ['insight', 'stealth', 'acrobatics'], spells: { cantrips: [], known: [], prepared: [] } }),
+    // A genuinely spell-less character (a level-1 Riverwarden — no slots at class level 1, no spells
+    // chosen — with no species at all) has no page 3; the Emberkin Riverwarden below shows the other
+    // side of C0.6 D6: its species grants the at-will innate Ember Mark, so it genuinely HAS page 3.
+    const spellless = await dm.post(`${base()}/characters`, {
+      title: 'Slate',
+      build: build({ speciesUid: null, baseAbilities: { ...stdBase, wis: 13 }, classes: [{ classUid: uid.riverwarden, level: 1 }], skills: ['insight', 'stealth', 'acrobatics'], spells: { cantrips: [], known: [], prepared: [] } }),
     });
-    expect(made.status).toBe(201);
-    const wren = made.body.page.id as string;
+    expect(spellless.status).toBe(201); // D11: the missing species warns, it never blocks
+    const slate = spellless.body.page.id as string;
+    const wren = (
+      await dm.post(`${base()}/characters`, {
+        title: 'Wren',
+        build: build({ baseAbilities: { ...stdBase, wis: 13 }, classes: [{ classUid: uid.riverwarden, level: 1 }], skills: ['insight', 'stealth', 'acrobatics'], spells: { cantrips: [], known: [], prepared: [] } }),
+      })
+    ).body.page.id as string;
     // A fresh member spends this test's exports, so the members' budgets survive the parallel test below
     const { client: opal } = await join('player', 'opal');
-    const { bytes } = await exportPdf(opal, wren, '?pages=all');
-    expect((await PDFDocument.load(bytes, { updateMetadata: false })).getPageCount()).toBe(2); // C0.6 D6: no empty spell page
-    const page3 = await opal.get(pdfPath(wren, '?pages=3'));
+    const plain = await exportPdf(opal, slate, '?pages=all');
+    expect((await PDFDocument.load(plain.bytes, { updateMetadata: false })).getPageCount()).toBe(2); // D6: no spell page for a spell-less character
+    const page3 = await opal.get(pdfPath(slate, '?pages=3'));
     expect(page3.status).toBe(400);
     expect(page3.body.error).toBe('None of the requested pages (3) exist for this sheet; it has content pages 1 and 2.');
+    // The granted-spells side: the Emberkin's innate Ember Mark makes page 3 real (C0.6 D6: any spell of
+    // any origin), so `pages=all` exports three pages and the spells page is selectable
+    const granted = await exportPdf(opal, wren, '?pages=all');
+    expect((await PDFDocument.load(granted.bytes, { updateMetadata: false })).getPageCount()).toBe(3);
+    const spellsPage = await exportPdf(opal, wren, '?pages=3');
+    expect(spellsPage.status).toBe(200);
+    expect((await PDFDocument.load(spellsPage.bytes, { updateMetadata: false })).getPageCount()).toBe(1);
+    expect((await extractPdfText(spellsPage.bytes)).join('')).toContain('Ember Mark');
     // The renderer's other range errors reach the client as the same readable 400
-    expect((await opal.get(pdfPath(wren, '?pages=abc'))).body.error).toContain('is not a page range');
-    expect((await opal.get(pdfPath(wren, '?pages=3-1'))).body.error).toContain('reversed range');
+    expect((await opal.get(pdfPath(slate, '?pages=abc'))).body.error).toContain('is not a page range');
+    expect((await opal.get(pdfPath(slate, '?pages=3-1'))).body.error).toContain('reversed range');
     // The other options are strict: garbage is refused, not silently coerced
-    expect((await opal.get(pdfPath(wren, '?size=A4'))).status).toBe(400);
-    expect((await opal.get(pdfPath(wren, '?descriptions=maybe'))).status).toBe(400);
-    const letter = await exportPdf(opal, wren, '?size=letter&pages=1-2&descriptions=off');
+    expect((await opal.get(pdfPath(slate, '?size=A4'))).status).toBe(400);
+    expect((await opal.get(pdfPath(slate, '?descriptions=maybe'))).status).toBe(400);
+    const letter = await exportPdf(opal, slate, '?size=letter&pages=1-2&descriptions=off');
     expect(letter.status).toBe(200);
     const box = (await PDFDocument.load(letter.bytes, { updateMetadata: false })).getPage(0)!.getSize();
     expect([box.width, box.height]).toEqual([612, 792]); // US Letter: the option travelled (C0.6 §1)
+  });
+
+  it('renders what the engine derived: a character created through the route exports its name and class line', async () => {
+    // The end-to-end pipeline the fixture-based C5.2 tests cannot prove: the route's own creation
+    // (validateBuild) → the stored zod payload → the renderer. A named caster exports three pages, and
+    // the decoded text carries the character's name and the class display line — display fields the
+    // engine's derived snapshot fills, not fixture-shaped data.
+    const made = await dm.post(`${base()}/characters`, { title: 'Wandrick', build: build({ name: 'Wandrick' }) });
+    expect(made.status).toBe(201);
+    const { bytes } = await exportPdf(dm, made.body.page.id as string);
+    const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+    expect(doc.getPageCount()).toBe(3); // a full caster with chosen spells: the spells page exists
+    const text = (await extractPdfText(bytes)).join('').replace(/\s+/g, '');
+    expect(text).toContain('Wandrick'); // the identity band prints the build's name
+    expect(text).toContain('Bladeslinger1'); // ID-2's class display line, from derived.classDisplays
+    expect(text).toContain('RiverLance'); // a chosen spell's display name, resolved from its uid
   });
 
   it('sanitises the file name and the header, whatever the character is called', async () => {

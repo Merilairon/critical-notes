@@ -93,7 +93,7 @@ export const GOLDEN_2014: readonly GoldenCharacter[] = [
       saves: { str: 1, dex: 4, con: 2, int: -1, wis: 0, cha: 5 },
       slots: [2, 0, 0, 0, 0, 0, 0, 0, 0],
       spellcasting: [
-        { classUid: 'class:bard|phb', ability: 'cha', saveDC: 13, attackBonus: 5, cantrips: 2, prepared: null, known: 4, knownFixed: null, preparedChange: 'level' },
+        { classUid: 'class:bard|phb', ability: 'cha', saveDC: '13', attackBonus: '+5', cantrips: 2, prepared: null, known: 4, knownFixed: null, preparedChange: 'level' },
       ],
     },
   },
@@ -117,7 +117,7 @@ export const GOLDEN_2014: readonly GoldenCharacter[] = [
       passivePerception: 13,
       slots: [2, 0, 0, 0, 0, 0, 0, 0, 0],
       spellcasting: [
-        { classUid: 'class:cleric|phb', ability: 'wis', saveDC: 13, attackBonus: 5, cantrips: 3, prepared: 4, known: null, knownFixed: null, preparedChange: 'restLong' },
+        { classUid: 'class:cleric|phb', ability: 'wis', saveDC: '13', attackBonus: '+5', cantrips: 3, prepared: 4, known: null, knownFixed: null, preparedChange: 'restLong' },
       ],
       features: [{ name: 'Life Domain', level: 1 }],
       grantedSpells: [
@@ -145,7 +145,7 @@ export const GOLDEN_2014: readonly GoldenCharacter[] = [
       saves: { str: 1, dex: 2, con: 2, int: 1, wis: 5, cha: 0 },
       slots: [2, 0, 0, 0, 0, 0, 0, 0, 0],
       spellcasting: [
-        { classUid: 'class:druid|phb', ability: 'wis', saveDC: 13, attackBonus: 5, cantrips: 2, prepared: 4, known: null, knownFixed: null, preparedChange: 'restLong' },
+        { classUid: 'class:druid|phb', ability: 'wis', saveDC: '13', attackBonus: '+5', cantrips: 2, prepared: 4, known: null, knownFixed: null, preparedChange: 'restLong' },
       ],
     },
   },
@@ -269,7 +269,7 @@ export const GOLDEN_2014: readonly GoldenCharacter[] = [
       saves: { str: 0, dex: 2, con: 4, int: -1, wis: 1, cha: 5 },
       slots: [2, 0, 0, 0, 0, 0, 0, 0, 0],
       spellcasting: [
-        { classUid: 'class:sorcerer|phb', ability: 'cha', saveDC: 13, attackBonus: 5, cantrips: 4, prepared: null, known: 2, knownFixed: null, preparedChange: 'level' },
+        { classUid: 'class:sorcerer|phb', ability: 'cha', saveDC: '13', attackBonus: '+5', cantrips: 4, prepared: null, known: 2, knownFixed: null, preparedChange: 'level' },
       ],
       features: [{ name: 'Draconic Bloodline', level: 1 }],
       expectedWarnings: ['by-hand'],
@@ -296,7 +296,7 @@ export const GOLDEN_2014: readonly GoldenCharacter[] = [
       slots: [],
       pact: { slots: 1, slotLevel: 1 },
       spellcasting: [
-        { classUid: 'class:warlock|phb', ability: 'cha', saveDC: 13, attackBonus: 5, cantrips: 2, prepared: null, known: 2, knownFixed: null, preparedChange: 'level' },
+        { classUid: 'class:warlock|phb', ability: 'cha', saveDC: '13', attackBonus: '+5', cantrips: 2, prepared: null, known: 2, knownFixed: null, preparedChange: 'level' },
       ],
       features: [{ name: 'The Fiend', level: 1 }],
       pactInvocations: 0,
@@ -323,7 +323,7 @@ export const GOLDEN_2014: readonly GoldenCharacter[] = [
       passivePerception: 11,
       slots: [2, 0, 0, 0, 0, 0, 0, 0, 0],
       spellcasting: [
-        { classUid: 'class:wizard|phb', ability: 'int', saveDC: 13, attackBonus: 5, cantrips: 3, prepared: 4, known: null, knownFixed: 6, preparedChange: 'restLong' },
+        { classUid: 'class:wizard|phb', ability: 'int', saveDC: '13', attackBonus: '+5', cantrips: 3, prepared: 4, known: null, knownFixed: 6, preparedChange: 'restLong' },
       ],
     },
   },
@@ -405,7 +405,7 @@ export const GOLDEN_2014: readonly GoldenCharacter[] = [
       saves: { str: -1, dex: 2, con: 2, int: 7, wis: 4, cha: 0 },
       slots: [4, 3, 2, 0, 0, 0, 0, 0, 0],
       spellcasting: [
-        { classUid: 'class:wizard|phb', ability: 'int', saveDC: 15, attackBonus: 7, cantrips: 4, prepared: 9, known: null, knownFixed: 14, preparedChange: 'restLong' },
+        { classUid: 'class:wizard|phb', ability: 'int', saveDC: '15', attackBonus: '+7', cantrips: 4, prepared: 9, known: null, knownFixed: 14, preparedChange: 'restLong' },
       ],
       features: [{ name: 'School of Evocation', level: 2 }],
     },
@@ -476,7 +476,7 @@ export const GOLDEN_2014: readonly GoldenCharacter[] = [
       saves: { str: -1, dex: 3, con: 4, int: 11, wis: 7, cha: 0 },
       slots: [4, 3, 3, 3, 3, 2, 2, 1, 1],
       spellcasting: [
-        { classUid: 'class:wizard|phb', ability: 'int', saveDC: 19, attackBonus: 11, cantrips: 5, prepared: 25, known: null, knownFixed: 44, preparedChange: 'restLong' },
+        { classUid: 'class:wizard|phb', ability: 'int', saveDC: '19', attackBonus: '+11', cantrips: 5, prepared: 25, known: null, knownFixed: 44, preparedChange: 'restLong' },
       ],
       features: [{ name: 'School of Evocation', level: 2 }],
     },
@@ -592,8 +592,8 @@ export const GOLDEN_2014: readonly GoldenCharacter[] = [
       saves: { str: 0, dex: -1, con: 2, int: 2, wis: 7, cha: 5 },
       slots: [4, 3, 3, 3, 2],
       spellcasting: [
-        { classUid: 'class:cleric|phb', ability: 'wis', saveDC: 15, attackBonus: 7, cantrips: 4, prepared: 8, known: null, knownFixed: null, preparedChange: 'restLong' },
-        { classUid: 'class:wizard|phb', ability: 'int', saveDC: 14, attackBonus: 6, cantrips: 4, prepared: 7, known: null, knownFixed: 14, preparedChange: 'restLong' },
+        { classUid: 'class:cleric|phb', ability: 'wis', saveDC: '15', attackBonus: '+7', cantrips: 4, prepared: 8, known: null, knownFixed: null, preparedChange: 'restLong' },
+        { classUid: 'class:wizard|phb', ability: 'int', saveDC: '14', attackBonus: '+6', cantrips: 4, prepared: 7, known: null, knownFixed: 14, preparedChange: 'restLong' },
       ],
       features: [
         { name: 'Life Domain', level: 1 },
@@ -658,8 +658,8 @@ export const GOLDEN_2014: readonly GoldenCharacter[] = [
       saves: { str: 2, dex: 1, con: 2, int: -1, wis: 4, cha: 7 },
       slots: [4, 3, 3, 2],
       spellcasting: [
-        { classUid: 'class:paladin|phb', ability: 'cha', saveDC: 15, attackBonus: 7, cantrips: 0, prepared: 6, known: null, knownFixed: null, preparedChange: 'restLong' },
-        { classUid: 'class:sorcerer|phb', ability: 'cha', saveDC: 15, attackBonus: 7, cantrips: 5, prepared: null, known: 6, knownFixed: null, preparedChange: 'level' },
+        { classUid: 'class:paladin|phb', ability: 'cha', saveDC: '15', attackBonus: '+7', cantrips: 0, prepared: 6, known: null, knownFixed: null, preparedChange: 'restLong' },
+        { classUid: 'class:sorcerer|phb', ability: 'cha', saveDC: '15', attackBonus: '+7', cantrips: 5, prepared: null, known: 6, knownFixed: null, preparedChange: 'level' },
       ],
       expectedWarnings: ['asi-unrecorded'],
     },
@@ -702,7 +702,7 @@ export const GOLDEN_2014: readonly GoldenCharacter[] = [
       saves: { str: 0, dex: 2, con: 2, int: -1, wis: 4, cha: 7 },
       pact: { slots: 2, slotLevel: 3 },
       spellcasting: [
-        { classUid: 'class:warlock|phb', ability: 'cha', saveDC: 15, attackBonus: 7, cantrips: 3, prepared: null, known: 6, knownFixed: null, preparedChange: 'level' },
+        { classUid: 'class:warlock|phb', ability: 'cha', saveDC: '15', attackBonus: '+7', cantrips: 3, prepared: null, known: 6, knownFixed: null, preparedChange: 'level' },
       ],
       features: [{ name: 'The Fiend', level: 1 }],
       pactInvocations: 3,

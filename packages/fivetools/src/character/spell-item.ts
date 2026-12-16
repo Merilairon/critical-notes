@@ -66,6 +66,8 @@ export function readItem(entity: ResolvedEntity): ItemOptions {
   const weight = typeof data.weight === 'number' && Number.isFinite(data.weight) ? data.weight : null;
   const ac = int(data.ac);
   const damage = isStr(data.dmg1) ? (tagText(data.dmg1) ?? data.dmg1) : null;
+  const damageTypeCode = isStr(data.dmgType) ? data.dmgType : null;
+  const typeCode = isStr(data.type) ? (data.type.split('|')[0] ?? data.type) : null;
   const properties = asArray(data.property).filter(isStr);
   const mastery: UidRef[] = [];
   for (const ref of asArray(data.mastery)) {
@@ -88,7 +90,9 @@ export function readItem(entity: ResolvedEntity): ItemOptions {
     weight,
     ac,
     damage,
+    damageTypeCode,
     weaponCategory: isStr(data.weaponCategory) ? data.weaponCategory : null,
+    typeCode,
     properties,
     mastery,
     markers,

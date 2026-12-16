@@ -39,7 +39,7 @@ import { readFeat } from './feat';
 import { int, isStr, key } from './parse';
 import { marker, type Marker } from './markers';
 import { readSpecies } from './species';
-import { readSpell } from './spell-item';
+import { readSpell, readItem } from './spell-item';
 import { readSubclass } from './subclass';
 import type { PactTableRow } from '../ruleset/character';
 import type { AdditionalSpells, BackgroundOptions, ClassOptions, LevelPlan, PactLevelRow, SkillChoice, SpeciesOptions, SubclassOptions, ToolGrants } from './types';
@@ -52,12 +52,17 @@ import {
   type BuildHpChoice,
   type CharacterBuild,
   type CharacterSheet,
+  type DerivedAttack,
+  type DerivedCastingClass,
   type DerivedFeature,
   type DerivedGrantedSpell,
   type DerivedSheet,
+  type DerivedSpellList,
   type DerivedSpellcasting,
+  type DerivedSpellcastingView,
   type SheetWarning,
 } from './build';
+import { signedNumber } from '../render/format';
 
 export interface BuildValidation {
   /** The sheet for the build as understood: build echoed, derived computed as far as the input allowed. */
@@ -1321,6 +1326,206 @@ export function validateBuild(build: CharacterBuild, ruleset: Ruleset, content: 
     }
   }
 
+  // ---- The display fields (the sheet's canonical view — the payload the PDF view (C5.2) and the
+  // sheet UI read). Short entity names only, never rules text; every value derives from the
+  // readers' data, and what the content cannot resolve stays empty (never guessed).
+
+  // The identity lines: species/background names and one display name per class (§4.1 ID-2).
+  const speciesName = parsed.species?.name ?? null;
+  const backgroundName = parsed.background?.name ?? null;
+  const classDisplays = classes.map((c) => ({ name: c.options.name, subclass: c.subclass?.name ?? '' }));
+
+  // Save proficiency markers (the consumers print the marker, the totals above carry the numbers).
+  const saveProficiency: Partial<Record<AbilityKey, boolean>> = {};
+  for (const ability of ABILITY_KEYS) saveProficiency[ability] = proficientSaves.has(ability);
+
+  // The three passive scores: a trained skill uses its total; an untrained one its ability mod.
+  const passiveOf = (skill: string, ability: AbilityKey): number | null => {
+    const total = skills[skill] ?? mods[ability] ?? null;
+    return total != null ? rules.passiveScore(total) : null;
+  };
+  const passives = {
+    perception: passivePerception,
+    investigation: passiveOf('investigation', 'int'),
+    insight: passiveOf('insight', 'wis'),
+  };
+
+  // The attack lines (§4.3) of the build's weapon choices: name, bonus, damage, notes. The bonus
+  // applies the ability the weapon uses (finesse/ranged → Dex, else Str) plus proficiency when a
+  // source grants the weapon's category or the item itself; the damage line applies the same
+  // ability's modifier to the item's dice. The 5etools codes are mapped to display names.
+  const DAMAGE_TYPE_NAMES: Readonly<Record<string, string>> = {
+    S: 'slashing', P: 'piercing', B: 'bludgeoning', N: 'necrotic', R: 'radiant', F: 'fire',
+    C: 'cold', A: 'acid', L: 'lightning', T: 'thunder', PS: 'psychic', PO: 'poison',
+  };
+  const WEAPON_PROPERTY_NAMES: Readonly<Record<string, string>> = {
+    A: 'ammunition', F: 'finesse', H: 'heavy', L: 'light', LD: 'loading', R: 'reach',
+    S: 'special', T: 'thrown', V: 'versatile', '2H': 'two-handed', BF: 'barbed', G: 'grapple',
+  };
+  const weaponGrantSources = [
+    ...(classes[0] ? [classes[0].options.startingProficiencies.weapons] : []),
+    ...(parsed.species ? [parsed.species.weapons] : []),
+    ...classes.slice(1).map((c) => c.options.multiclassing.proficienciesGained.weapons),
+  ];
+  const weaponCategoriesGranted = new Set(weaponGrantSources.flatMap((w) => w.categories.map(key)));
+  const weaponItemsGranted = new Set(weaponGrantSources.flatMap((w) => w.items.map((i) => i.uid)));
+  const attacks: DerivedAttack[] = [];
+  for (const entry of equipment) {
+    if (entry.uid == null) continue;
+    const entity = content.items.find((i) => i.uid === entry.uid);
+    if (!entity) continue;
+    const item = readItem(entity);
+    if (item.weaponCategory == null && item.damage == null) continue; // not a weapon choice
+    const propertyCodes = item.properties.map((p) => (p.split('|')[0] ?? p).toUpperCase());
+    const ranged = item.typeCode === 'R' || propertyCodes.includes('A');
+    const finesse = propertyCodes.includes('F');
+    const useAbility: AbilityKey = ranged || (finesse && (mods.dex ?? -99) > (mods.str ?? -99)) ? 'dex' : 'str';
+    const mod = mods[useAbility] ?? null;
+    const proficient = pb != null && (weaponCategoriesGranted.has(key(item.weaponCategory ?? '')) || weaponItemsGranted.has(entry.uid));
+    const bonus = mod != null ? signedNumber(mod + (proficient ? pb : 0)) : '';
+    const damageType = item.damageTypeCode != null ? (DAMAGE_TYPE_NAMES[item.damageTypeCode.toUpperCase()] ?? item.damageTypeCode) : null;
+    const damage =
+      item.damage == null
+        ? ''
+        : mod == null
+          ? item.damage
+          : `${item.damage}${mod !== 0 ? signedNumber(mod) : ''}${damageType ? ` ${damageType}` : ''}`;
+    attacks.push({ name: item.name, bonus, damage, notes: propertyCodes.map((c) => WEAPON_PROPERTY_NAMES[c] ?? c.toLowerCase()).join(', ') });
+  }
+
+  // The armour/weapon proficiency display names (first class + species + the multiclass gains;
+  // a `choose` pool is a by-hand pick, so only the fixed grants are listed).
+  const armorGrantSources = [
+    ...(classes[0] ? [classes[0].options.startingProficiencies.armor] : []),
+    ...classes.slice(1).map((c) => c.options.multiclassing.proficienciesGained.armor),
+  ];
+  const armorNames = (a: { light: boolean; medium: boolean; heavy: boolean; shields: boolean }): string[] => {
+    const out: string[] = [];
+    if (a.light) out.push('Light armour');
+    if (a.medium) out.push('Medium armour');
+    if (a.heavy) out.push('Heavy armour');
+    if (a.shields) out.push('Shields');
+    return out;
+  };
+  const weaponNames = (w: { categories: readonly ('simple' | 'martial')[]; items: readonly { name: string }[] }): string[] => [
+    ...w.categories.map((c) => (c === 'simple' ? 'Simple weapons' : 'Martial weapons')),
+    ...w.items.map((i) => i.name),
+  ];
+  const armorProficiencies = [...new Set(armorGrantSources.flatMap(armorNames))];
+  const weaponProficiencies = [...new Set(weaponGrantSources.flatMap(weaponNames))];
+
+  // The origin feat (the level-1 category-O feat) with its origin's name.
+  const originFeatEntry = featEntries.find((f) => f.options?.categories.includes('O') && (f.entry.level ?? 1) <= 1);
+  const originFeat = originFeatEntry?.options
+    ? { name: originFeatEntry.options.name, source: backgroundName ?? speciesName ?? '' }
+    : null;
+
+  // The 2024 background's placed increases, as the identity box prints them.
+  let backgroundAbilityIncreases: string | null = null;
+  if (ruleset.features.backgroundAbilityScores && parsed.background?.ability) {
+    const from = new Set([
+      ...parsed.background.ability.weightedChoices.flatMap((c) => c.from),
+      ...parsed.background.ability.countedChoices.flatMap((c) => c.from),
+    ]);
+    const placed = abilities.picks.filter((pick) => from.has(pick.ability));
+    if (placed.length) {
+      backgroundAbilityIncreases = placed.map((pick) => `+${pick.amount} ${pick.ability.toUpperCase()}`).join(', ');
+    }
+  }
+
+  // The by-hand keys (C0.3): the build's own entries plus the unarmored-defense AC marker (Q4).
+  const byHand = [
+    ...new Set([
+      ...(Array.isArray(safeBuild.byHand) ? safeBuild.byHand : [])
+        .map((e) => (e != null && typeof e === 'object' && isStr((e as { key?: unknown }).key) ? key((e as { key: string }).key) : ''))
+        .filter(Boolean),
+      ...(acFormulaClasses.size > 0 && armorAc.length === 0 ? ['ac'] : []),
+    ]),
+  ];
+
+  // Equipment names: filled from the item entity when the entry recorded only a uid.
+  const equipmentDisplay = equipment.map((entry) => {
+    if (isStr(entry.name)) return entry;
+    if (entry.uid != null) {
+      const entity = content.items.find((i) => i.uid === entry.uid);
+      if (entity) return { ...entry, name: entity.name };
+    }
+    return entry;
+  });
+
+  // The spellcasting block the consumers read (§6): per-class stat boxes with the printed strings,
+  // the combined pool, the pact box with its recovery label, and the named lists grouped by level.
+  const changeTimingOf = (change: 'restLong' | 'level' | null): string | undefined =>
+    change === 'level' ? 'changes on level-up' : change === 'restLong' ? 're-prepare after a long rest' : undefined;
+  const castingClasses: DerivedCastingClass[] = spellcasting.map((p) => {
+    const mod = p.ability != null && isAbility(p.ability) ? (mods[p.ability as AbilityKey] ?? null) : null;
+    return {
+      classUid: p.classUid,
+      name: classes.find((c) => c.entry.classUid === p.classUid)?.options.name ?? p.classUid,
+      ability: p.ability,
+      abilityMod: mod != null ? signedNumber(mod) : '',
+      saveDC: p.saveDC != null ? String(p.saveDC) : '',
+      attackBonus: p.attackBonus != null ? signedNumber(p.attackBonus) : '',
+      cantrips: p.cantrips,
+      prepared: p.prepared,
+      known: p.known,
+      knownFixed: p.knownFixed,
+      preparedChange: p.preparedChange,
+      slots: p.slots,
+      pact: p.pact,
+    };
+  });
+  const labelOf = (level: number): string =>
+    level === 0 ? 'Cantrips' : level === 1 ? '1st' : level === 2 ? '2nd' : level === 3 ? '3rd' : `${level}th`;
+  const chosenSpellUids = [...chosenCantrips, ...chosenKnown, ...chosenPrepared];
+  const listedSpellNames = new Set<string>();
+  const lists: DerivedSpellList[] = [];
+  for (const p of spellcasting) {
+    const heading = classes.find((c) => c.entry.classUid === p.classUid)?.options.name ?? p.classUid;
+    const entries: { name: string; level: number }[] = [];
+    for (const uid of chosenSpellUids) {
+      const entity = content.spells.find((s) => s.uid === uid);
+      if (!entity || listedSpellNames.has(key(entity.name))) continue;
+      const options = readSpell(entity);
+      if (!options.classes.some((cc) => cc.uid === p.classUid)) continue;
+      listedSpellNames.add(key(entity.name));
+      entries.push({ name: entity.name, level: options.level ?? 0 });
+    }
+    if (!entries.length) continue;
+    const levels: { label: string; spells: { name: string }[] }[] = [];
+    for (const level of [...new Set(entries.map((e) => e.level))].sort((a, b) => a - b)) {
+      // Sorted by name: the printed list is stable regardless of the build's recorded order.
+      levels.push({ label: labelOf(level), spells: entries.filter((e) => e.level === level).sort((a, b) => a.name.localeCompare(b.name)).map((e) => ({ name: e.name })) });
+    }
+    const changeTiming = changeTimingOf(p.preparedChange);
+    lists.push(changeTiming != null ? { heading, changeTiming, levels } : { heading, levels });
+  }
+  // Granted spells (a feat/species/always-provided grant) form their own list block.
+  const grantedEntries: { name: string; level: number }[] = [];
+  for (const granted of grantedSpells) {
+    if (listedSpellNames.has(key(granted.name))) continue;
+    const entity = content.spells.find((s) => key(s.name) === key(granted.name));
+    if (!entity) continue;
+    listedSpellNames.add(key(granted.name));
+    grantedEntries.push({ name: entity.name, level: int(entity.data.level) ?? 0 });
+  }
+  if (grantedEntries.length) {
+    const levels: { label: string; spells: { name: string }[] }[] = [];
+    for (const level of [...new Set(grantedEntries.map((e) => e.level))].sort((a, b) => a - b)) {
+      levels.push({ label: labelOf(level), spells: grantedEntries.filter((e) => e.level === level).sort((a, b) => a.name.localeCompare(b.name)).map((e) => ({ name: e.name })) });
+    }
+    lists.push({ heading: 'Granted spells', levels });
+  }
+  const spellcastingView: DerivedSpellcastingView = {
+    classes: castingClasses,
+    slots,
+    multiclass: castingClasses.length > 1,
+    pact: pact ? { slots: pact.slots, level: pact.slotLevel, recovery: 'recovers on a short rest' } : null,
+    granted: null, // a feat/species grant's casting stats are not modelled (C0.3 §7) — an honest gap
+    lists,
+  };
+  const hitDiceText = hp.hitDice.map((d) => `${d.count}d${d.faces}`).join(' + ');
+
   const derived: DerivedSheet = {
     level: totalLevel,
     proficiencyBonus: pb,
@@ -1331,16 +1536,28 @@ export function validateBuild(build: CharacterBuild, ruleset: Ruleset, content: 
     size: parsed.species?.size ?? [],
     initiativeBonus: dexMod,
     passivePerception,
+    passives,
     abilities: scores,
     saves,
+    saveProficiency,
     skills,
     slots,
     pact,
-    spellcasting,
-    hitDice: hp.hitDice,
+    spellcasting: spellcastingView,
+    hitDice: hitDiceText,
     features,
     grantedSpells,
-    equipment,
+    equipment: equipmentDisplay,
+    speciesName,
+    backgroundName,
+    classDisplays,
+    attacks,
+    armorProficiencies,
+    weaponProficiencies,
+    speciesTraits: parsed.species?.traitNames ?? [],
+    originFeat,
+    backgroundAbilityIncreases,
+    byHand,
     languages: [...new Set(chosenLanguages)],
     tools: [...new Set(chosenTools)],
     warnings,

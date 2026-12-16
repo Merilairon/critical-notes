@@ -256,7 +256,12 @@ function spellcastingOf(derived: Record<string, unknown>): ViewSpellcasting | nu
       }).filter((l) => l.heading !== '' && l.levels.length > 0)
     : [];
   const hasSlots = slots.some((n) => n > 0);
-  if (classes.length === 0 && !hasSlots && !pact && lists.length === 0 && !granted) return null;
+  // C0.6 D6: the spells page exists only when the character has any spells or slots — class casting,
+  // pact magic, or a feat/species grant. A caster class's stat box alone (a half caster at class level 1
+  // with nothing chosen, nothing granted) is none of those: printing it would be a page of empty spell
+  // tables, exactly what D6 exists to prevent. The stat boxes ride along whenever any of the four
+  // origins does make the page.
+  if (!hasSlots && !pact && lists.length === 0 && !granted) return null;
   return { classes, slots, granted, multiclass: classes.length > 1, pact, lists };
 }
 

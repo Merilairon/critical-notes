@@ -21,6 +21,9 @@
  *   §12 level-up checklist ................... 'level-up: plan', 'level-up: apply'
  *   §13 derived vs chosen .................... 'derived vs chosen'
  *   §14.3 markers ........................... 'totality and markers'
+ *   the display fields (the canonical view the PDF renderer (C5.2) and the sheet UI read:
+ *     identity names, class displays, attacks, proficiencies, passives, the spellcasting block
+ *     with named lists) ..................... 'display fields'
  *   QA pass 1 additions ..................... 'QA pass 1: character levels, grants and shapes'
  *     (blocker 1: class→character level mapping for ASI/feat detection; blocker 2: the 2024
  *      background's ability increases; feat levels, fighting style/invocations/pact offers, tool
@@ -237,7 +240,7 @@ describe('hit points (§5)', () => {
   it('passing: level 1 takes the maximum die; the average method adds die/2 + 1 + Con per level', () => {
     const result = V(leveledBuild(5));
     expect(result.sheet.derived.hpMax).toBe(44); // (10+2) + 4 × (5+1+2)
-    expect(result.sheet.derived.hitDice).toEqual([{ faces: 10, count: 5 }]);
+    expect(result.sheet.derived.hitDice).toBe('5d10');
   });
 
   it('passing: a rolled level honours the minimum-1 rule; the manual method records the gain', () => {
@@ -285,7 +288,7 @@ describe('hit points (§5)', () => {
         hpMethod: [{ level: 2, method: 'average' }, { level: 3, method: 'average' }],
       }),
     );
-    expect([...result.sheet.derived.hitDice].sort((a, b) => a.faces - b.faces)).toEqual([{ faces: 8, count: 1 }, { faces: 10, count: 2 }]);
+    expect(result.sheet.derived.hitDice.split(' + ').sort()).toEqual(['1d8', '2d10']);
     expect(result.sheet.derived.hpMax).toBe(12 + 8 + 7); // level 3: d8 average 4+1+2 — no max die
   });
 });
@@ -329,7 +332,7 @@ describe('spellcasting (§7)', () => {
   it('passing: a lone caster keeps its own table; the pact class keeps its own slots', () => {
     const five = V(leveledBuild(5));
     expect(five.sheet.derived.slots).toEqual([4, 3, 2]);
-    expect(five.sheet.derived.spellcasting[0]).toMatchObject({ ability: 'int', saveDC: 13, attackBonus: 5, cantrips: 3, prepared: 7, preparedChange: 'restLong' });
+    expect(five.sheet.derived.spellcasting.classes[0]).toMatchObject({ ability: 'int', saveDC: '13', attackBonus: '+5', cantrips: 3, prepared: 7, preparedChange: 'restLong' });
     const pact = V(
       baseBuild({
         abilities: { str: 8, dex: 13, con: 14, int: 12, wis: 10, cha: 16 },
@@ -338,7 +341,7 @@ describe('spellcasting (§7)', () => {
       }),
     );
     expect(pact.sheet.derived.pact).toEqual({ slots: 2, slotLevel: 3 });
-    expect(pact.sheet.derived.spellcasting[0]).toMatchObject({ cantrips: 3, prepared: 4, preparedChange: 'level' });
+    expect(pact.sheet.derived.spellcasting.classes[0]).toMatchObject({ cantrips: 3, prepared: 4, preparedChange: 'level' });
     expect(pact.sheet.derived.slots).toEqual([]);
   });
 
@@ -367,7 +370,7 @@ describe('spellcasting (§7)', () => {
       }),
     );
     expect(result.sheet.derived.slots).toEqual([0, 0, 0, 0, 0]);
-    expect(result.sheet.derived.spellcasting[0]).toMatchObject({ prepared: 2, preparedChange: 'restLong' });
+    expect(result.sheet.derived.spellcasting.classes[0]).toMatchObject({ prepared: 2, preparedChange: 'restLong' });
   });
 
   it('passing: chosen spells within the counts validate clean', () => {
@@ -743,10 +746,7 @@ describe('level-up: apply (§12)', () => {
     expect(result.errors).toEqual([]);
     expect(result.sheet.build.classes).toHaveLength(2);
     expect(result.sheet.derived.hpMax).toBe(19); // 12 + (4+1+2): the d8 average, not 8+2
-    expect(result.sheet.derived.hitDice).toEqual([
-      { faces: 10, count: 1 },
-      { faces: 8, count: 1 },
-    ]);
+    expect(result.sheet.derived.hitDice).toBe('1d10 + 1d8');
   });
 
   it('passing: a legacy illegal (warn-only) sheet levels up and the report says what is wrong', () => {
@@ -769,6 +769,50 @@ describe('level-up: apply (§12)', () => {
     expect(unknownClass.errors.some((e) => e.code === 'unknown-uid')).toBe(true);
     expect(() => apply(sheet, null as never)).not.toThrow();
     expect(() => apply(null as never, { classUid: uid.bladeslinger, hp: { method: 'average' } })).not.toThrow();
+  });
+});
+
+describe('display fields (the canonical view the PDF renderer (C5.2) and the sheet UI read)', () => {
+  it('passing: a caster build carries the identity names, class display, attack line and the named spell lists', () => {
+    const result = V(baseBuild());
+    expect(result.errors).toEqual([]);
+    const d = result.sheet.derived;
+    // The identity boxes: species/background/class resolved from the build's uids through the content.
+    expect(d.speciesName).toBe('Emberkin');
+    expect(d.backgroundName).toBe('Ferryhand');
+    expect(d.classDisplays).toEqual([{ name: 'Bladeslinger', subclass: '' }]); // ID-2: 'Bladeslinger 1'
+    expect(d.hitDice).toBe('1d10');
+    expect(d.passives).toEqual({ perception: 12, investigation: 11, insight: 12 }); // perception granted, insight chosen, investigation untrained
+    expect(d.armorProficiencies).toEqual(['Light armour']);
+    expect(d.weaponProficiencies).toEqual(['Simple weapons']);
+    expect(d.speciesTraits.length).toBeGreaterThan(0); // the species's trait names
+    expect(d.originFeat).toBeNull(); // no origin feat on the 2014 baseline
+    expect(d.backgroundAbilityIncreases).toBeNull(); // 2014 backgrounds grant no ability scores
+    expect(d.byHand).toEqual([]); // no by-hand entries and no unarmored-defense formula
+    // The attack line of the equipment's weapon choice: finesse uses Dex (+2), simple is granted (PB 2).
+    expect(d.attacks).toEqual([{ name: 'Shortblade', bonus: '+4', damage: '1d6+2', notes: 'finesse' }]);
+    expect(d.equipment).toEqual([{ uid: uid.item.shortblade, name: 'Shortblade' }]); // the name resolved from the uid
+    // The spellcasting block: per-class stat boxes as printed, the named lists grouped by level.
+    expect(d.spellcasting.classes[0]).toMatchObject({ name: 'Bladeslinger', ability: 'int', abilityMod: '+1', saveDC: '11', attackBonus: '+3' });
+    expect(d.spellcasting.multiclass).toBe(false);
+    expect(d.spellcasting.pact).toBeNull();
+    expect(d.spellcasting.lists[0]).toEqual({
+      heading: 'Bladeslinger',
+      changeTiming: 're-prepare after a long rest',
+      levels: [
+        { label: 'Cantrips', spells: [{ name: 'Gust' }, { name: 'Spark' }] },
+        { label: '1st', spells: [{ name: 'River Lance' }, { name: 'Sudden Flare' }] },
+      ],
+    });
+    // The species's always-provided spell forms its own block (the GRANTED SPELLS origin line).
+    expect(d.spellcasting.lists.some((l) => l.heading === 'Granted spells' && l.levels.some((g) => g.spells.some((s) => s.name === 'Ember Mark')))).toBe(true);
+  });
+
+  it('passing: a subclassed build prints the subclass in the class display, and a formula AC is by-hand', () => {
+    const result = V(baseBuild({ abilities: { str: 13, dex: 14, con: 15, int: 12, wis: 10, cha: 10 }, classes: [{ classUid: uid.tidecaller, level: 3, subclassUid: uid.depthsSubclass }] }));
+    expect(result.errors).toEqual([]);
+    expect(result.sheet.derived.classDisplays).toEqual([{ name: 'Tidecaller', subclass: 'Depths' }]); // 'Tidecaller 3 (Depths)'
+    expect(result.sheet.derived.saveProficiency).toMatchObject({ dex: false });
   });
 });
 

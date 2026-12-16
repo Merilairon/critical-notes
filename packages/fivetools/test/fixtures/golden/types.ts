@@ -11,8 +11,9 @@ import type { CharacterBuild, LevelUpChoices } from '../../../src/character/buil
 export interface GoldenSpellcasting {
   readonly classUid: string;
   readonly ability: string | null;
-  readonly saveDC: number | null;
-  readonly attackBonus: number | null;
+  /** Display strings, as the derived snapshot carries them (the PDF view prints them as-is). */
+  readonly saveDC: string;
+  readonly attackBonus: string;
   readonly cantrips: number | null;
   readonly prepared: number | null;
   readonly known: number | null;

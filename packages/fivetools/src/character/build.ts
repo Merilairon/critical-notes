@@ -189,6 +189,10 @@ export interface CharacterBuild {
 // region derived (the computed snapshot) and the sheet
 
 /** The spellcasting values of one class entry of the build. */
+/**
+ * The per-class numeric casting progression (the engine's number-world view of one class entry).
+ * The sheet's `spellcasting.classes` carries these counts beside the display strings.
+ */
 export interface DerivedSpellcasting {
   readonly classUid: string;
   readonly ability: string | null;
@@ -203,6 +207,71 @@ export interface DerivedSpellcasting {
   readonly preparedChange: 'restLong' | 'level' | null;
   readonly slots: readonly number[] | null;
   readonly pact: { readonly slots: number; readonly slotLevel: number } | null;
+}
+
+/**
+ * One casting class's display stat box (§6 SC-1): the strings the sheet's consumers print, beside
+ * the class's numeric counts. `saveDC`/`attackBonus` are DISPLAY STRINGS at these keys (the PDF
+ * view reads them as strings); the numeric progressions stay the engine's internal values.
+ */
+export interface DerivedCastingClass {
+  readonly classUid: string;
+  /** The class's display name (e.g. 'Wizard'). */
+  readonly name: string;
+  /** The casting ability key (e.g. 'int'); the consumers upper-case it for the label. */
+  readonly ability: string | null;
+  /** The casting ability modifier as printed (e.g. '+3'); blank fields print blank. */
+  readonly abilityMod: string;
+  /** The save DC as printed (e.g. '13'). */
+  readonly saveDC: string;
+  /** The spell attack bonus as printed (e.g. '+5'). */
+  readonly attackBonus: string;
+  readonly cantrips: number | null;
+  readonly prepared: number | null;
+  readonly known: number | null;
+  /** Wizard-style fixed known count (the spellbook), cumulative to the class level. */
+  readonly knownFixed: number | null;
+  /** When the prepared/known list may change: `restLong` or at `level`-up (C-12). */
+  readonly preparedChange: 'restLong' | 'level' | null;
+  readonly slots: readonly number[] | null;
+  readonly pact: { readonly slots: number; readonly slotLevel: number } | null;
+}
+
+/** One per-class spell list, grouped by spell level with the spells' display names (§6 SL-2). */
+export interface DerivedSpellList {
+  /** The block heading (the class display name, or 'Granted spells' for a feat/species grant). */
+  readonly heading: string;
+  /** The change-timing label (C0.3 §7.2), when the class's model says one. */
+  readonly changeTiming?: string;
+  /** Only levels that have spells; 'Cantrips', then '1st'…'9th'. */
+  readonly levels: readonly { readonly label: string; readonly spells: readonly { readonly name: string }[] }[];
+}
+
+/** The spellcasting block the consumers read (§6): stat boxes, the slot pool, the pact, the lists. */
+export interface DerivedSpellcastingView {
+  /** Per-class stat boxes, in the build's class order (up to three print on page 3). */
+  readonly classes: readonly DerivedCastingClass[];
+  /** The combined slot pool, index 0 = 1st level (§7.1; mirrors the top-level `slots`). */
+  readonly slots: readonly number[];
+  /** True when more than one casting class shares the pool. */
+  readonly multiclass: boolean;
+  /** The pact-magic pool, separate from `slots`; `level` is the slot level, `recovery` the label. */
+  readonly pact: { readonly slots: number; readonly level: number; readonly recovery: string } | null;
+  /** Casting stats of a feat/species grant (the GRANTED SPELLS origin line); null when none. */
+  readonly granted: { readonly name: string; readonly ability: string; readonly abilityMod: string; readonly saveDC: string; readonly attackBonus: string } | null;
+  /** The spell lists with spell names resolved from the chosen uids. */
+  readonly lists: readonly DerivedSpellList[];
+}
+
+/** One attack line of the attacks box (§4.3 AT-1): name, bonus, damage and notes as printed. */
+export interface DerivedAttack {
+  readonly name: string;
+  /** The attack bonus as printed (e.g. '+5'). */
+  readonly bonus: string;
+  /** The damage line as printed (e.g. '2d6+3 slashing'); the ability modifier applied to the dice. */
+  readonly damage: string;
+  /** The weapon's properties, printed as a short note (e.g. 'heavy, two-handed'). */
+  readonly notes: string;
 }
 
 /** A feature granted to the character (name + source uid; no rules text). */
@@ -222,7 +291,9 @@ export interface DerivedGrantedSpell {
 
 /**
  * The computed snapshot: every number is derived, never typed (docs/design/character-rules.md §13).
- * Null/absent means "not derivable from this build" — an honest gap, not a default.
+ * Null/absent means "not derivable from this build" — an honest gap, not a default. The display
+ * fields (names, attack lines, spell lists) are the sheet's canonical view of the character — the
+ * payload the PDF view (C5.2) and the sheet UI read; they carry short entity names, never rules text.
  */
 export interface DerivedSheet {
   readonly level: number;
@@ -234,19 +305,44 @@ export interface DerivedSheet {
   readonly size: readonly string[];
   readonly initiativeBonus: number | null;
   readonly passivePerception: number | null;
+  /** The three passive scores (perception/investigation/insight) the identity boxes print. */
+  readonly passives: { readonly perception: number | null; readonly investigation: number | null; readonly insight: number | null };
   readonly abilities: AbilityScores;
   /** Save totals by ability code (all six, proficient or not). */
   readonly saves: Readonly<Record<string, number>>;
+  /** Which saves are proficient (the marker the consumers print). */
+  readonly saveProficiency: Readonly<Partial<Record<AbilityKey, boolean>>>;
   /** Skill totals by skill name (chosen, expertise, half and Perception at minimum). */
   readonly skills: Readonly<Record<string, number>>;
   /** Spell slots by spell level (index 0 = 1st); pact slots are separate. */
   readonly slots: readonly number[];
   readonly pact: { readonly slots: number; readonly slotLevel: number } | null;
-  readonly spellcasting: readonly DerivedSpellcasting[];
-  readonly hitDice: readonly { readonly faces: number; readonly count: number }[];
+  /** The spellcasting block the consumers read: stat boxes, slots, the pact, the named lists. */
+  readonly spellcasting: DerivedSpellcastingView;
+  /** The hit dice as printed (e.g. '1d10', or '1d10 + 1d8' multiclass). */
+  readonly hitDice: string;
   readonly features: readonly DerivedFeature[];
   readonly grantedSpells: readonly DerivedGrantedSpell[];
+  /** The build's equipment choices with names resolved from the item uids where possible. */
   readonly equipment: readonly BuildEquipmentEntry[];
+  /** The identity display names, resolved from the build's uids through the content. */
+  readonly speciesName: string | null;
+  readonly backgroundName: string | null;
+  /** One display line per build class, in build order: 'Fighter' / 'Fighter' + subclass 'Champion'. */
+  readonly classDisplays: readonly { readonly name: string; readonly subclass: string }[];
+  /** The attack lines of the build's weapon choices (name, bonus, damage, notes — as printed). */
+  readonly attacks: readonly DerivedAttack[];
+  /** Armour and weapon proficiency display names (first class + species + background + multiclass). */
+  readonly armorProficiencies: readonly string[];
+  readonly weaponProficiencies: readonly string[];
+  /** The species's trait names (names only — the effects are the C-5 "by hand" marker). */
+  readonly speciesTraits: readonly string[];
+  /** The origin feat (the level-1 category-O feat) with its origin's name; null when none. */
+  readonly originFeat: { readonly name: string; readonly source: string } | null;
+  /** The 2024 background's placed ability increases as printed (e.g. '+2 Int, +1 Con'); null outside 2024. */
+  readonly backgroundAbilityIncreases: string | null;
+  /** The by-hand keys (C0.3): which printed values involve a choice the engine does not compute. */
+  readonly byHand: readonly string[];
   readonly languages: readonly string[];
   readonly tools: readonly string[];
   readonly warnings: readonly SheetWarning[];

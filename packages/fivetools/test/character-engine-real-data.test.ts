@@ -65,7 +65,7 @@ describe.skipIf(!hasData)('the build validator against the real clone', () => {
     expect(sheet.derived.proficiencyBonus).toBe(2);
     expect(sheet.derived.saves).toEqual({ str: -1, dex: 2, con: 2, int: 5, wis: 3, cha: 0 });
     expect(sheet.derived.slots).toEqual([2, 0, 0, 0, 0, 0, 0, 0, 0]); // the class table's full row
-    expect(sheet.derived.spellcasting[0]).toMatchObject({ ability: 'int', saveDC: 13, attackBonus: 5, cantrips: 3, prepared: 4, knownFixed: 6, preparedChange: 'restLong' });
+    expect(sheet.derived.spellcasting.classes[0]).toMatchObject({ name: 'Wizard', ability: 'int', abilityMod: '+3', saveDC: '13', attackBonus: '+5', cantrips: 3, prepared: 4, knownFixed: 6, preparedChange: 'restLong' });
     expect(sheet.derived.passivePerception).toBe(11);
     expect(sheet.derived.speed).toBe(30);
   });
@@ -81,7 +81,7 @@ describe.skipIf(!hasData)('the build validator against the real clone', () => {
     );
     expect(sheet.derived.hpMax).toBe(12); // d10 + Con 14
     expect(sheet.derived.slots).toEqual([2, 0, 0, 0, 0]); // the 2024 half-caster table starts at class level 1
-    expect(sheet.derived.spellcasting[0]).toMatchObject({ ability: 'cha', saveDC: 12, attackBonus: 4, prepared: 2, preparedChange: 'restLong' });
+    expect(sheet.derived.spellcasting.classes[0]).toMatchObject({ ability: 'cha', saveDC: '12', attackBonus: '+4', prepared: 2, preparedChange: 'restLong' });
     expect(sheet.derived.saves).toEqual({ str: 3, dex: 0, con: 2, int: -1, wis: 3, cha: 4 }); // proficient saves: wis, cha
   });
 
@@ -96,7 +96,7 @@ describe.skipIf(!hasData)('the build validator against the real clone', () => {
     );
     expect(sheet.derived.pact).toEqual({ slots: 1, slotLevel: 1 });
     expect(sheet.derived.slots).toEqual([]);
-    expect(sheet.derived.spellcasting[0]).toMatchObject({ cantrips: 2, prepared: 2, preparedChange: 'level' });
+    expect(sheet.derived.spellcasting.classes[0]).toMatchObject({ cantrips: 2, prepared: 2, preparedChange: 'level' });
   });
 
   it('R24-18 mirror: the multiclass rounding difference on real classes (2024 up, 2014 down)', () => {

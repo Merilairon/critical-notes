@@ -109,7 +109,7 @@ describe.skipIf(!hasData)('golden characters (C1.4)', () => {
     if (e.slots !== undefined && JSON.stringify(d.slots) !== JSON.stringify(e.slots)) push(`slots [${d.slots.join(',')}] ≠ [${e.slots.join(',')}]`);
     if (e.pact !== undefined && JSON.stringify(d.pact) !== JSON.stringify(e.pact)) push(`pact ${JSON.stringify(d.pact)} ≠ ${JSON.stringify(e.pact)}`);
     for (const expected of e.spellcasting ?? []) {
-      const got = d.spellcasting.find((s) => s.classUid === expected.classUid);
+      const got = d.spellcasting.classes.find((s) => s.classUid === expected.classUid);
       if (!got) {
         push(`no spellcasting entry for ${expected.classUid}`);
         continue;
