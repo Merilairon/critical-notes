@@ -3,6 +3,7 @@ import { pageRevisions } from '../src/db/schema';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createFixture, createSignedInApp, characterFiles, TestClient, type Fixture, type TestApp } from './helpers';
 import { openEvents } from './events-helpers';
+import { extractPdfText } from './pdf-text';
 import { callTool, makeToken, mcpClient } from './mcp-client';
 import { contextFor } from '../src/services/revisions';
 import { viewerOf } from '../src/services/visibility';
@@ -304,7 +305,8 @@ describe('sentinel crawl: nothing DM-only reaches a player', () => {
     await get(`/api/reference/sources?campaignId=${campaignId}`);
     // Character sheets (C2.2): the player's own character carries a sheet with a sentinel in the GM-only notes.
     // Every new route is crawled: read, create, the build/tracking edit (PATCH — the only registered sheet-update
-    // verbs), level-up preview/apply, options — and the hidden scout's sheet answers like a page that does not exist.
+    // verbs), level-up preview/apply, options, the PDF export (C5.3; the real byte check is its own test below)
+    // — and the hidden scout's sheet answers like a page that does not exist.
     const mySheet = await get(`${base()}/pages/${ids['pc']}/sheet`);
     expect(mySheet.status).toBe(200);
     const born = await post(`${base()}/characters`, { build: playerBuild }); // the player creates their own second character
@@ -318,6 +320,9 @@ describe('sentinel crawl: nothing DM-only reaches a player', () => {
     await get(`${base()}/options?classUid=${encodeURIComponent(uid.bladeslinger)}`);
     expect((await get(`${base()}/pages/${ids['scout']}/sheet`)).status).toBe(404);
     expect((await patch(`${base()}/pages/${ids['scout']}/sheet`, { revision: 1, tracking: { exhaustion: 1 } })).status).toBe(404);
+    // The PDF export (C5.3): the player's own character exports, the hidden scout answers like a missing page
+    expect((await get(`${base()}/pages/${ids['pc']}/sheet.pdf`)).status).toBe(200);
+    expect((await get(`${base()}/pages/${ids['scout']}/sheet.pdf`)).status).toBe(404);
     await get(`/api/templates?campaignId=${campaignId}`);
     await get('/api/templates/trash');
     await get(`/api/templates/trash?campaignId=${campaignId}`);
@@ -330,6 +335,34 @@ describe('sentinel crawl: nothing DM-only reaches a player', () => {
     const leaks = bodies.map((b, i) => `${paths[i]} → ${b}`.slice(0, 600)).filter((_, i) => SENTINEL.test(bodies[i]!));
     expect(leaks).toEqual([]);
     expect(bodies.length).toBeGreaterThan(40);
+  });
+
+  it('exports the sheet as a PDF with no marker in the bytes (C5.3)', async () => {
+    // The byte check is real: the request carries no Accept-Encoding, so the compress middleware hands
+    // the PDF through uncompressed, and the pages are decoded through the embedded fonts' ToUnicode maps —
+    // the same extractor the renderer tests use — so a marker that leaked into any drawn text would be
+    // found. The fixed labels prove the decoder reads exactly these bytes. (The bytes are read straight
+    // from the response: TestClient consumes the body itself when it parses.)
+    const res = await player.app.request(`http://localhost${base()}/pages/${ids['pc']}/sheet.pdf`, {
+      headers: { cookie: player.cookie, origin: 'http://localhost', host: 'localhost' },
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('application/pdf');
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const text = (await extractPdfText(bytes)).join('').replace(/\s+/g, '');
+    expect(text).toContain('CHARACTERNAME'); // control: the drawn text of these bytes is readable
+    // The sentinel in the GM-only notes (and every other DM-only marker) never reaches a player's export
+    expect(text).not.toMatch(SENTINEL);
+    expect(Buffer.from(bytes).toString('latin1')).not.toMatch(SENTINEL); // and the raw file carries no plaintext marker
+    // The GM side: the projection is for players, and the renderer draws GM notes for nobody (C0.6 §1:
+    // `gm_notes` never reaches the PDF at all), so the GM's export is byte-identical to the player's —
+    // the marker is absent there too, while the GM's sheet read still shows it (the control above, which
+    // proves the sentinel really is planted in what the player must not receive)
+    const gm = await dm.app.request(`http://localhost${base()}/pages/${ids['pc']}/sheet.pdf`, {
+      headers: { cookie: dm.cookie, origin: 'http://localhost', host: 'localhost' },
+    });
+    expect(gm.status).toBe(200);
+    expect(Buffer.compare(Buffer.from(bytes), Buffer.from(await gm.arrayBuffer()))).toBe(0);
   });
 
   it("finds no marker in anything a player's AI assistant can read", async () => {

@@ -302,7 +302,7 @@ export class CharacterService {
 
   private pcPage(campaignId: string, pageId: string) {
     const row = this.db
-      .select({ id: pages.id, type: pages.type, revision: pages.revision, deletedAt: pages.deletedAt, campaignId: pages.campaignId })
+      .select({ id: pages.id, title: pages.title, type: pages.type, revision: pages.revision, deletedAt: pages.deletedAt, campaignId: pages.campaignId })
       .from(pages)
       .where(and(eq(pages.id, pageId), eq(pages.campaignId, campaignId), isNull(pages.deletedAt)))
       .get();
@@ -351,6 +351,36 @@ export class CharacterService {
     const drift = JSON.stringify(validation.sheet.derived as unknown) !== JSON.stringify(payload.derived as unknown);
     if (drift) audit('character.sheet_drift', { campaignId, pageId });
     return { sheet, drift };
+  }
+
+  /**
+   * The export read (task C5.3): the stored snapshot as the renderer's input, with the player projection
+   * already applied through the same `dto` as the read (§6: `gmNotes` never reaches the renderer for a
+   * player — one projection, no second path), plus the page's title for the download's file name. No
+   * drift recompute: the renderer consumes the stored derived snapshot exactly as written (§3), so an
+   * export costs one render, not a re-validation. A PC page without a sheet row (a legacy character) is
+   * refused with the builder's own words — the web disables the button the same way (C0.5 §6.3).
+   */
+  exportSheet(campaignId: string, viewer: Viewer, pageId: string): { title: string; sheet: CharacterSheetPayload } {
+    const page = this.pcPage(campaignId, pageId);
+    const row = this.sheetRow(pageId);
+    if (!row) throw badRequest('This character has no sheet yet; build this character first');
+    const sheet = this.dto(pageId, row, viewer.gm)!;
+    return {
+      title: page.title,
+      sheet: {
+        ruleset: sheet.ruleset,
+        sheetVersion: sheet.sheetVersion,
+        build: sheet.build as unknown as CharacterSheetPayload['build'],
+        derived: sheet.derived as unknown as CharacterSheetPayload['derived'],
+        levelUpLog: sheet.levelUpLog as unknown as CharacterSheetPayload['levelUpLog'],
+        deathSaves: sheet.deathSaves,
+        conditions: sheet.conditions,
+        exhaustion: sheet.exhaustion,
+        concentration: sheet.concentration,
+        gmNotes: sheet.gmNotes ?? '',
+      },
+    };
   }
 
   // endregion

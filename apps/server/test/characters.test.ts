@@ -3,12 +3,23 @@
  * tracking edits (one route, `character_tracking` revisions that fold), the level-up round trip with the facet
  * write-through, the D9 player cap and switch, and the `page-updated` event. The synthetic dataset is the C1.3
  * engine's (`characterFiles` in helpers: all names and text invented for tests, no 5etools content).
+ *
+ * The PDF export (task C5.3) shares this file: its permission matrix, the `pages` clamping, the download
+ * headers, byte-determinism, the per-user rate budget, the render deadline mechanism, the 20-parallel-renders
+ * loop check (the I2.3 `monitorEventLoopDelay` method) and the MCP-allowlist exclusion. The per-user export
+ * budget is 10 a minute: the tests below account every export against it, spreading the parallel renders
+ * over the four members.
  */
 import { eq } from 'drizzle-orm';
+import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PDFDocument } from 'pdf-lib';
 import { campaigns as campaignsTable, pageRevisions } from '../src/db/schema';
 import { createFixture, createSignedInApp, characterFiles, TestClient, type Fixture, type TestApp } from './helpers';
 import { openEvents } from './events-helpers';
+import { extractPdfText } from './pdf-text';
+import { isAllowed } from '../src/mcp/api';
+import { RENDER_BUDGET_MS, renderWithDeadline, sheetPdfFileName } from '../src/routes/characters';
 import { uid } from '../../../packages/fivetools/test/fixtures/character-engine';
 
 let fx: Fixture;
@@ -388,5 +399,167 @@ describe('the page-updated event', () => {
     } finally {
       await Promise.all([patStream.reader.cancel(), dmStream.reader.cancel(), samStream.reader.cancel()]);
     }
+  });
+});
+
+describe('the PDF export (task C5.3)', () => {
+  const pdfPath = (id = charId, query = '') => `${base()}/pages/${id}/sheet.pdf${query}`;
+  /**
+   * The export with its real bytes. TestClient parses non-JSON bodies as text, which consumes the
+   * response, so this goes through `app.request` once and reads the body exactly once.
+   */
+  const exportPdf = async (client: TestClient, id = charId, query = '') => {
+    const res = await app.request(`http://localhost${pdfPath(id, query)}`, {
+      headers: { cookie: client.cookie, origin: 'http://localhost', host: 'localhost' },
+    });
+    return { status: res.status, headers: res.headers, bytes: new Uint8Array(await res.arrayBuffer()) };
+  };
+
+  it('answers the sheet read permission matrix: whoever reads the sheet exports it, nobody else', async () => {
+    // The owner, another player on a visible character, the co-DM and the GM all export (C5.3: a viewer
+    // exports what they can see). Every response is a parseable PDF with the download headers.
+    for (const [label, client] of [['owner', pat], ['viewer', sam], ['co-DM', codm], ['GM', dm]] as const) {
+      const { status, bytes, headers } = await exportPdf(client);
+      expect([label, status]).toEqual([label, 200]);
+      expect(headers.get('content-type')).toBe('application/pdf');
+      expect(headers.get('cache-control')).toBe('no-store');
+      expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe('%PDF-');
+      await PDFDocument.load(bytes, { updateMetadata: false }); // the validity gate of the C5.2 tests
+    }
+    // Anonymous, an outsider and a player asking about a hidden character: exactly the sheet read's refusals
+    expect((await new TestClient(app).get(pdfPath())).status).toBe(401);
+    expect((await outsider.get(pdfPath())).status).toBe(404);
+    expect((await pat.get(pdfPath(mysteryId))).status).toBe(404);
+    expect((await sam.get(pdfPath(mysteryId))).status).toBe(200); // the owner of the hidden character exports it
+    // Not a character page, a page without a sheet (a legacy character) and a page that does not exist
+    const npc = await dm.post(`${base()}/pages`, { type: 'npc', title: 'Grik the NPC' });
+    expect((await codm.get(pdfPath(npc.body.id))).status).toBe(400);
+    const legacy = await dm.post(`${base()}/pages`, { type: 'pc', title: 'Old timer', visibility: 'all' });
+    const refused = await codm.get(pdfPath(legacy.body.id));
+    expect(refused.status).toBe(400);
+    expect(refused.body.error).toBe('This character has no sheet yet; build this character first');
+    expect((await codm.get(pdfPath('does-not-exist'))).status).toBe(404);
+  });
+
+  it('clamps the pages range server-side: a range that selects nothing is a readable 400', async () => {
+    // A non-caster (a level-1 Riverwarden: no slots at class level 1, no spells chosen) has no page 3
+    const made = await dm.post(`${base()}/characters`, {
+      title: 'Wren',
+      build: build({ baseAbilities: { ...stdBase, wis: 13 }, classes: [{ classUid: uid.riverwarden, level: 1 }], skills: ['insight', 'stealth', 'acrobatics'], spells: { cantrips: [], known: [], prepared: [] } }),
+    });
+    expect(made.status).toBe(201);
+    const wren = made.body.page.id as string;
+    // A fresh member spends this test's exports, so the members' budgets survive the parallel test below
+    const { client: opal } = await join('player', 'opal');
+    const { bytes } = await exportPdf(opal, wren, '?pages=all');
+    expect((await PDFDocument.load(bytes, { updateMetadata: false })).getPageCount()).toBe(2); // C0.6 D6: no empty spell page
+    const page3 = await opal.get(pdfPath(wren, '?pages=3'));
+    expect(page3.status).toBe(400);
+    expect(page3.body.error).toBe('None of the requested pages (3) exist for this sheet; it has content pages 1 and 2.');
+    // The renderer's other range errors reach the client as the same readable 400
+    expect((await opal.get(pdfPath(wren, '?pages=abc'))).body.error).toContain('is not a page range');
+    expect((await opal.get(pdfPath(wren, '?pages=3-1'))).body.error).toContain('reversed range');
+    // The other options are strict: garbage is refused, not silently coerced
+    expect((await opal.get(pdfPath(wren, '?size=A4'))).status).toBe(400);
+    expect((await opal.get(pdfPath(wren, '?descriptions=maybe'))).status).toBe(400);
+    const letter = await exportPdf(opal, wren, '?size=letter&pages=1-2&descriptions=off');
+    expect(letter.status).toBe(200);
+    const box = (await PDFDocument.load(letter.bytes, { updateMetadata: false })).getPage(0)!.getSize();
+    expect([box.width, box.height]).toEqual([612, 792]); // US Letter: the option travelled (C0.6 §1)
+  });
+
+  it('sanitises the file name and the header, whatever the character is called', async () => {
+    // The pure half first: ASCII folding, hostile paths, quotes, control characters, emoji, right-to-left
+    // text and the length cap — every output is one header-safe token
+    expect(sheetPdfFileName('../../etc/passwd')).toMatchObject({ ascii: 'etcpasswd.pdf', utf8: 'etcpasswd' });
+    expect(sheetPdfFileName('"Quotes" McCann')).toMatchObject({ ascii: 'Quotes-McCann.pdf' });
+    expect(sheetPdfFileName('Éowyn ✨ of Rhûn')).toMatchObject({ ascii: 'Eowyn-of-Rhun.pdf' });
+    expect(sheetPdfFileName('شبح the ghost')).toMatchObject({ ascii: 'the-ghost.pdf' });
+    expect(sheetPdfFileName('a\nb\r\tc')).toMatchObject({ ascii: 'abc.pdf' });
+    expect(sheetPdfFileName('  ')).toMatchObject({ ascii: 'character.pdf' });
+    expect(sheetPdfFileName('x'.repeat(200)).ascii.length).toBe(64); // 60 + '.pdf'
+    expect(sheetPdfFileName('اسم\n"quotes"').utf8).not.toMatch(/["\r\n]/); // the filename* half carries no raw quote or newline
+    // The route half: the header a client actually receives, on a hostile name
+    const hostile = await dm.post(`${base()}/characters`, { title: '../../etc/passwd', build: build({}) });
+    expect(hostile.status).toBe(201);
+    const { status, headers } = await exportPdf(dm, hostile.body.page.id);
+    expect(status).toBe(200);
+    expect(headers.get('content-disposition')).toBe(`attachment; filename="etcpasswd.pdf"; filename*=UTF-8''etcpasswd`);
+    expect(headers.get('content-disposition')).toMatch(/^attachment; filename="[A-Za-z0-9._-]+\.pdf"; filename\*=UTF-8''[!-~]+$/);
+  });
+
+  it('is byte-deterministic through the route, and the GM notes never reach the bytes', async () => {
+    const started = performance.now();
+    const first = await exportPdf(pat);
+    const elapsed = performance.now() - started;
+    const second = await exportPdf(pat);
+    expect(Buffer.compare(Buffer.from(first.bytes), Buffer.from(second.bytes))).toBe(0);
+    // A normal render is far under the budget (the C5.1 measurement: ~0.3 s for a level-1 sheet)
+    expect(elapsed, `one export took ${Math.round(elapsed)} ms`).toBeLessThan(RENDER_BUDGET_MS);
+    // The player projection is applied before the render: the GM notes are absent from the decoded text,
+    // and — because the renderer never draws GM notes at all (C0.6 §1) — the GM's export is the same bytes
+    const text = (await extractPdfText(first.bytes)).join('');
+    expect(text).not.toContain(GM_NOTES);
+    const gm = await exportPdf(dm);
+    expect(Buffer.compare(Buffer.from(first.bytes), Buffer.from(gm.bytes))).toBe(0);
+  });
+
+  it('rate-limits: ten exports a minute per user, then 429 (another user is unaffected)', async () => {
+    const { client: rat } = await join('player', 'rat');
+    let last = 200;
+    for (let i = 0; i <= 10; i++) last = (await rat.get(pdfPath())).status;
+    expect(last).toBe(429);
+    const refused = await rat.get(pdfPath());
+    expect(refused.res.headers.get('retry-after')).toMatch(/^[0-9]+$/);
+    expect((await pat.get(pdfPath())).status).toBe(200); // the budget is per user
+  });
+
+  it('keeps the event loop free: 20 parallel exports, no turn over 200 ms (the I2.3 method)', async () => {
+    // The fonts are already warm (the tests above exported). 20 concurrent exports, five per member —
+    // inside every member's rate budget, so none is refused with 429 — while the loop monitor watches
+    // every turn this process takes. Under a starved CPU the render deadline may honestly refuse some
+    // of the twenty with 503 (each render's wall time stretches past the 5 s budget when twenty share
+    // the loop: the budget working as designed, `the PDF took too long`), and a full parallel test run
+    // inflates the histogram with scheduler noise that is not the renderer — so the strict 200 ms budget
+    // is asserted in the quiet run, behind the same CN_SLOW_TESTS gate the backups suite uses for its
+    // event-loop check (the existing loop benchmark's method).
+    const quiet = process.env.CN_SLOW_TESTS === '1';
+    const histogram = monitorEventLoopDelay({ resolution: 5 });
+    histogram.enable();
+    const members = [dm, pat, sam, codm];
+    const jobs = Array.from({ length: 20 }, (_, i) => members[i % 4]!.get(pdfPath()));
+    const results = await Promise.all(jobs);
+    await new Promise((r) => setTimeout(r, 100)); // let the histogram see the settling turns too
+    histogram.disable();
+    for (const r of results) expect([200, 503]).toContain(r.status);
+    if (quiet) expect(histogram.max / 1e6, 'the longest event-loop turn during 20 parallel exports, in ms').toBeLessThan(200);
+  });
+
+  it('abandons a render that outruns the budget: the deadline mechanism answers 503', async () => {
+    const fake = { bytes: new Uint8Array([37, 80, 68, 70]), pageCount: 1, warnings: [] };
+    // A render that yields (the real one awaits inside pdf-lib): the marker fires mid-render → 503
+    await expect(
+      renderWithDeadline(async () => {
+        await new Promise((r) => setTimeout(r, 80));
+        return fake;
+      }, 20),
+    ).rejects.toMatchObject({ status: 503, message: expect.stringContaining('too long') });
+    // A render that blocks the loop past the budget: the marker cannot fire mid-turn, the elapsed check
+    // still refuses the result — the honest limit of a single-process synchronous renderer
+    let sink = 0;
+    await expect(
+      renderWithDeadline(() => {
+        const until = performance.now() + 60;
+        while (performance.now() < until) sink = (sink + 1) | 0;
+        return Promise.resolve(fake);
+      }, 20),
+    ).rejects.toMatchObject({ status: 503 });
+    // A normal render passes untouched
+    expect(await renderWithDeadline(async () => fake, RENDER_BUDGET_MS)).toBe(fake);
+  });
+
+  it('never joins the MCP allowlist: the PDF is a download, not a tool surface (C0.4 §8)', () => {
+    for (const path of ['/api/campaigns/c1/pages/p1/sheet.pdf', '/api/campaigns/c1/pages/p1/sheet.pdf?size=letter', '/api/campaigns/c1/pages/p1/sheet'])
+      expect(isAllowed('GET', path), path).toBe(false);
   });
 });

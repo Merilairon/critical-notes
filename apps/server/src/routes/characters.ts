@@ -11,12 +11,14 @@
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
+import { performance } from 'node:perf_hooks';
 import { sheetBuildSchema, sheetConditionsSchema, sheetDeathSavesSchema, sheetExhaustionSchema, visibilitySchema, type PageVisibility } from '@cn/shared';
 import { requireUser, type AppEnv } from '../auth/session';
 import { writeContext } from '../auth/write-context';
 import { audit } from '../lib/audit';
-import { badRequest, forbidden, notFound, validate } from '../lib/http';
+import { badRequest, forbidden, notFound, validate, HttpError } from '../lib/http';
 import { RateLimiter } from '../lib/rate-limit';
+import { renderSheetPdf, PdfPagesRangeError, type PdfRenderResult } from '../pdf';
 import type { CampaignService } from '../services/campaigns';
 import type { CharacterService, SheetUpdateInput } from '../services/characters';
 import type { VisibilityService, Viewer } from '../services/visibility';
@@ -29,6 +31,80 @@ const MAX_SHEET_BODY_BYTES = 512 * 1024;
 
 /** The level-up preview is a pure computation, but a plan is a full grant/choice list: bound the ask rate per user. */
 const PREVIEW_LIMIT = new RateLimiter(30, 60_000);
+
+/**
+ * The PDF export budget (task C5.3; C0.4 §7): 10 exports per minute per user. An export is the one
+ * CPU-bound character route (a full PDF render, ~0.3 s for a level-1 sheet on the C5.1 measurements),
+ * so a per-user burst cap is what keeps one user from monopolising the loop. Ten a minute is far above
+ * any human need — one export per character per options change, four options at most in the popover —
+ * while the render budget (below) bounds each individual render.
+ */
+const EXPORT_LIMIT = new RateLimiter(10, 60_000);
+
+/** The C0.4 render budget: 5 s, then the export is abandoned with 503 so the loop stays free. */
+export const RENDER_BUDGET_MS = 5_000;
+
+/**
+ * One render under the C0.4 budget. The renderer is deterministic and therefore synchronous between its
+ * event-loop yields (it awaits only inside pdf-lib), so this is an AbortController-style deadline, not a
+ * pre-emption: a `setTimeout` marker races the render and fires at the renderer's own yields — a render
+ * that runs past 5 s of yielded time is cut off there — and the elapsed check afterwards catches the
+ * remaining honest case, a render that blocked the loop for the whole budget (its result is then refused,
+ * never served, and the payload's zod bounds keep that case pathological rather than routine). What no
+ * single-process synchronous renderer can do is take the CPU back mid-turn; the rate limit plus the
+ * payload limits are the safety net around that (C0.4 §9), not this race.
+ */
+export async function renderWithDeadline(
+  render: () => Promise<PdfRenderResult>,
+  budgetMs: number = RENDER_BUDGET_MS,
+): Promise<PdfRenderResult> {
+  let marker: ReturnType<typeof setTimeout> | undefined;
+  const overdue = new Promise<never>((_, reject) => {
+    marker = setTimeout(() => reject(new HttpError(503, 'The PDF took too long to render; try again')), budgetMs);
+    marker.unref();
+  });
+  const started = performance.now();
+  try {
+    const result = await Promise.race([render(), overdue]);
+    if (performance.now() - started > budgetMs) throw new HttpError(503, 'The PDF took too long to render; try again');
+    return result;
+  } finally {
+    clearTimeout(marker);
+  }
+}
+
+/**
+ * The download's file name (task C5.3): the character's name, made safe for a header and for a file
+ * system — ASCII-only (accents fold, everything else is dropped), no path or quote characters, no
+ * leading dot, spaces folded to hyphens, capped. The `filename*` half carries the title's control-stripped
+ * UTF-8 form for browsers that honour it, percent-encoded so the header stays one safe token.
+ */
+export function sheetPdfFileName(title: string): { ascii: string; utf8: string } {
+  const ascii =
+    title
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^A-Za-z0-9 ._-]/g, '')
+      .trim()
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^[-.]+/, '')
+      .slice(0, 60)
+      .replace(/[-.]+$/, '') || 'character';
+  // Control characters and DEL out by code point (a control-character regex trips the lint guard), then
+  // the same name-safety: no separators, no leading dots, capped
+  const utf8Name = Array.from(title)
+    .filter((ch) => {
+      const cp = ch.codePointAt(0)!;
+      return cp > 31 && cp !== 127;
+    })
+    .join('')
+    .trim()
+    .replace(/[/\\]+/g, '')
+    .replace(/^[.]+/, '');
+  const utf8 = encodeURIComponent(Array.from(utf8Name).slice(0, 60).join(''));
+  return { ascii: `${ascii}.pdf`, utf8 };
+}
 
 const trackingInput = z
   .object({
@@ -198,6 +274,45 @@ export function characterRoutes(deps: { campaigns: CampaignService; characters: 
     const sheet = characters.levelUp(ctx.campaignId, ctx.viewer, pageId, c.req.valid('json'), writeContext(c, 'level_up', !ctx.viewer.gm), ctx.policy);
     audit('character.level_up', { campaignId: ctx.campaignId, pageId, actor: uid(c) });
     return c.json({ sheet });
+  });
+
+  // endregion
+
+  // region PDF export (task C5.3): the sheet as a download, under the sheet's read permission
+  //
+  // `GET .../pages/:pageId/sheet.pdf?size=a4|letter&pages=all|1|1-2|3&descriptions=on|off` — the popover
+  // contract of C0.5 §8 (D21). Defaults: a4, all, on (D12). The same read permission as the sheet read
+  // (a viewer exports what they can see), the player projection applied before the render (the exported
+  // payload carries no `gmNotes` for a player), the renderer consumes the stored derived snapshot, and
+  // the `pages` range is clamped server-side to the render's real page count — a range that clamps to
+  // nothing (page 3 on a character with no spellcasting) is the renderer's `PdfPagesRangeError`, answered
+  // 400 with its readable message. Never on the MCP allowlist: a file download is not a tool surface.
+
+  app.get('/:campaignId/pages/:pageId/sheet.pdf', async (c) => {
+    const ctx = member(c);
+    const pageId = c.req.param('pageId');
+    if (!ctx.viewer.gm && !ctx.visible.has(pageId)) throw notFound('Page not found');
+    const size = c.req.query('size') ?? 'a4';
+    if (size !== 'a4' && size !== 'letter') throw badRequest('The size must be "a4" or "letter"');
+    const descriptions = c.req.query('descriptions') ?? 'on';
+    if (descriptions !== 'on' && descriptions !== 'off') throw badRequest('The descriptions option must be "on" or "off"');
+    // Counted at the door of the renderer: only requests that would render spend the budget
+    EXPORT_LIMIT.hit(uid(c));
+    const { title, sheet } = characters.exportSheet(ctx.campaignId, ctx.viewer, pageId);
+    let rendered: PdfRenderResult;
+    try {
+      rendered = await renderWithDeadline(() => renderSheetPdf(sheet, { size, pages: c.req.query('pages') ?? 'all', descriptions }));
+    } catch (err) {
+      if (err instanceof PdfPagesRangeError) throw badRequest(err.message);
+      throw err;
+    }
+    audit('character.sheet_exported', { campaignId: ctx.campaignId, pageId, actor: uid(c) });
+    const name = sheetPdfFileName(title);
+    return c.body(rendered.bytes as unknown as ArrayBuffer, 200, {
+      'content-type': 'application/pdf',
+      'content-disposition': `attachment; filename="${name.ascii}"; filename*=UTF-8''${name.utf8}`,
+      'cache-control': 'no-store',
+    });
   });
 
   // endregion
