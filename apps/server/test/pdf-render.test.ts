@@ -1,0 +1,273 @@
+/**
+ * Task C5.2 tests: the PDF renderer against the layout contract of docs/design/character-sheet-pdf.md.
+ * Fixtures are choices and numbers only (§4 data rule) and parse through the shared sheet schema; every
+ * test parses the produced bytes with pdf-lib (validity, page count, media boxes) and extracts the text
+ * in-test with the dependency-light extractor (test/pdf-text.ts) — no host tools. Gates: page counts per
+ * the layout rules, byte-determinism, the under-1 MB budget in both description modes, the glyph gate
+ * over the fixed label set, and that every fixture string round-trips (no dropped glyphs).
+ */
+import { describe, expect, it } from 'vitest';
+import { PDFDocument, PDFName } from 'pdf-lib';
+import { getRuleset } from '@cn/fivetools';
+import { renderSheetPdf, PdfPagesRangeError, PDF_EPOCH, fixedLabelText } from '../src/pdf';
+import { fontCoverage } from '../src/pdf/fonts';
+import { SKILL_NAMES, SAVE_NAMES, PASSIVE_NAMES, ABILITY_NAMES } from '../src/pdf/view';
+import { extractPdfText } from './pdf-text';
+import {
+  cjkAndUncovered2014,
+  longClassLine2014,
+  longName2024,
+  pactMulticlass2024,
+  simple2014,
+  simple2024,
+  stress40,
+} from './fixtures/pdf-sheets';
+
+const strip = (s: string): string => s.replace(/\s+/g, '');
+
+async function render(sheet: Parameters<typeof renderSheetPdf>[0], options: Parameters<typeof renderSheetPdf>[1] = {}) {
+  const result = await renderSheetPdf(sheet, options);
+  // The validity gate: a parser must accept the bytes. updateMetadata stays off so the loaded
+  // copy does not restamp its own modification date in memory (the file's dates stay the fixed epoch).
+  const doc = await PDFDocument.load(result.bytes, { updateMetadata: false });
+  expect(doc.getPageCount()).toBe(result.pageCount);
+  return { ...result, doc, text: await extractPdfText(result.bytes) };
+}
+
+describe('C5.2 glyph gate (§8.5)', () => {
+  it('every code point of the fixed label set is covered by the shipped Source Sans 3 build', () => {
+    const coverage = fontCoverage('regular');
+    const fixedVocabulary =
+      fixedLabelText() +
+      Object.values(SKILL_NAMES).join('') +
+      Object.values(SAVE_NAMES).join('') +
+      Object.values(PASSIVE_NAMES).join('') +
+      Object.values(ABILITY_NAMES).join('') +
+      // §10: the ruleset terminology values are labels too ('Race'/'Species', 'RACE TRAITS' headings)
+      getRuleset('2014').terminology.race +
+      getRuleset('2024').terminology.race;
+    const missing = [...new Set([...fixedVocabulary])]
+      .map((ch) => ch.codePointAt(0)!)
+      .filter((cp) => cp !== 10 && !coverage.has(cp));
+    expect(missing).toEqual([]);
+  });
+
+  it('the shipped Source Sans 3 build carries no U+FFFD, so the renderer draws the §8.4 rectangle', () => {
+    // The gate documents the fallback decision: U+FFFD was verified absent, and the cjk fixture below
+    // proves the replacement path (a drawn rectangle plus a render-log line), never a notdef box.
+    expect(fontCoverage('regular').has(0xfffd)).toBe(false);
+  });
+});
+
+describe('C5.2 simple fixtures: a non-caster (2 pages) and a caster (3 pages)', () => {
+  it('a 2014 level-1 fighter exports a valid 2-page PDF on A4 and US Letter', async () => {
+    for (const size of ['a4', 'letter'] as const) {
+      const r = await render(simple2014, { size });
+      expect(r.pageCount).toBe(2); // D6: a pure non-caster exports 2 pages, no empty spell page
+      const { width, height } = r.doc.getPage(0)!.getSize();
+      expect([width, height]).toEqual(size === 'a4' ? [595.28, 841.89] : [612, 792]);
+      expect(r.warnings).toEqual([]);
+    }
+  });
+
+  it('page 1 carries the 2014 labels: the Race label, the RACE TRAITS heading, six exhaustion steps', async () => {
+    const r = await render(simple2014);
+    const page1 = strip(r.text[0]!);
+    expect(page1).toContain('Race'); // ID-4's label is ruleset.terminology.race, printed as given (§10)
+    expect(page1).toContain('BranIronfell');
+    expect(page1).toContain('CHARACTERNAME');
+    expect(page1).toContain('ATTHETABLE'); // §4.5: the tracking band prints blank, with its note
+    expect(page1).toContain('Printedblank:thisPDFisasnapshot');
+    expect(page1).toContain('123456'); // exhaustion squares numbered 1…6 (ruleset.character.exhaustionCap)
+    expect(page1).not.toContain('78910'); // the 2014 cap is 6 — no seventh square exists
+    const page2 = strip(r.text[1]!);
+    expect(page2).toContain('RACETRAITS'); // SP-1's heading is the terminology value (§5)
+    expect(page2).not.toContain('ORIGINFEAT'); // §5: absent, not empty, when ruleset.features.backgroundFeat is false
+    expect(page2).not.toContain('WEAPONMASTERY');
+  });
+
+  it('a 2024 level-1 wizard exports 3 pages; every 2024 box prints and the exhaustion cap is 10', async () => {
+    const r = await render(simple2024);
+    expect(r.pageCount).toBe(3); // D6: page 3 exists because the payload has spells and slots
+    const page1 = strip(r.text[0]!);
+    expect(page1).toContain('Species'); // 2024 terminology (§10), data-driven
+    expect(page1).toContain('78910'); // ruleset.character.exhaustionCap = 10 (§4.5)
+    const page2 = strip(r.text[1]!);
+    expect(page2).toContain('SPECIESTRAITS');
+    expect(page2).toContain('ORIGINFEAT'); // §5: the 2024 boxes are present
+    expect(page2).toContain('WEAPONMASTERY');
+    expect(page2).toContain('byhand'); // C0.3 C-7: an unpicked mastery slot prints the hand marker
+    const page3 = strip(r.text[2]!);
+    expect(page3).toContain('SPELLCASTING');
+    expect(page3).toContain('WIZARD·INT');
+    expect(page3).toContain('CANTRIPS(3)');
+    expect(page3).toContain('FireBolt,Light,Prestidigitation');
+    expect(page3).toContain('changesonlevel-up'); // the payload's change-timing label, printed as given (§6)
+  });
+
+  it('the pact-magic multiclass prints the combined slot table beside the pact box (§6 SL-1)', async () => {
+    const r = await render(pactMulticlass2024);
+    expect(r.pageCount).toBe(3);
+    const page3 = strip(r.text[2]!);
+    expect(page3).toContain('SPELLSLOTS—COMBINED'); // multiclass heading + note (§6)
+    expect(page3).toContain('Combinedmulticlasspool');
+    expect(page3).toContain('PACTMAGIC');
+    expect(page3).toContain('1slots·level1');
+    expect(page3).toContain('recoversonashortrest');
+  });
+
+  it('the frozen footer prints on every page with the page label (§9)', async () => {
+    // looped over the multi-page fixtures: simple2024, the 40-feature stress sheet and the truncated identity line
+    const cases: [Parameters<typeof renderSheetPdf>[0], string][] = [
+      [simple2024, 'Ysolde Rive…'],
+      [stress40(true), 'Corah Vault'],
+      [longClassLine2014, 'Sable quick'],
+    ];
+    for (const [sheet, shortName] of cases) {
+      const r = await render(sheet);
+      for (let i = 0; i < r.text.length; i++) {
+        const page = strip(r.text[i]!);
+        expect(page).toContain('GeneratedbyCriticalNotes,anunofficialfanproject.');
+        expect(page).toContain('CC-BY-4.0(creativecommons.org/licenses/by/4.0).');
+        expect(page).toContain(`“${strip(shortName)}”·p${i + 1}of${r.pageCount}`);
+      }
+    }
+  });
+
+  it('fixture text round-trips: no dropped glyphs in the names, features, attacks and spells', async () => {
+    const r = await render(simple2014);
+    const all = strip(r.text.join(''));
+    for (const expected of [
+      'Bran Ironfell', 'Fighter 1', 'Mountain Dwarf', 'Soldier', 'Lawful good',
+      'Fighting Style', 'Second Wind', 'Greatsword', '2d6+3 slashing',
+      'Dwarven resilience', 'Stonecunning', 'Smith\'s tools', 'Common, Dwarvish',
+      '1d10', 'Max 12',
+    ]) {
+      expect(all).toContain(strip(expected));
+    }
+  });
+});
+
+describe('C5.2 overflow: the 40-feature stress case, the 80-character name, identity truncation', () => {
+  it('descriptions off: 3 pages + one continuation page, under 1 MB (§7.3, §11)', async () => {
+    const r = await render(stress40(false));
+    expect(r.pageCount).toBe(4); // §7.3: FT-1 shows 6 features, the remaining 34 continue on one page
+    expect(r.bytes.length).toBeLessThan(1_000_000);
+    const page1 = strip(r.text[0]!);
+    expect(page1).toContain('FightingStyle01');
+    expect(page1).toContain('AbilityScoreImprovement06');
+    expect(page1).not.toContain('BonusFixtureFeature07'); // the 7th row became the overflow marker
+    expect(page1).toContain('continuedonpage2');
+    const page2 = strip(r.text[1]!);
+    expect(page2).toContain('FEATURES&TRAITS(CONTINUED)'); // §7.3: each continued section is headed
+    expect(page2).toContain('BonusFixtureFeature07');
+    expect(page2).toContain('ExtraAttack40'); // the deep feature (entry 40) prints on the continuation page
+  });
+
+  it('descriptions on (the D12 default): more continuation pages, still under 1 MB (§7.5)', async () => {
+    const on = await render(stress40(true));
+    expect(on.pageCount).toBeGreaterThan(4); // descriptions count against the budget: more pages
+    expect(on.bytes.length).toBeLessThan(1_000_000);
+    const all = strip(on.text.join(''));
+    expect(all).toContain('Fixturefillertext,notrules'); // the description prints under the name, indented
+  });
+
+  it('the 40-feature budget holds on US Letter and in both description modes', async () => {
+    for (const descriptions of ['on', 'off'] as const) {
+      const letter = await render(stress40(descriptions === 'on'), { size: 'letter', descriptions });
+      expect(letter.pageCount).toBe(descriptions === 'on' ? 5 : 4);
+      expect(letter.bytes.length).toBeLessThan(1_000_000);
+    }
+  });
+
+  it('an 80-character name fits ID-1’s three-line wrap and round-trips whole (§7.2)', async () => {
+    const name = longName2024.build.name!;
+    expect(name).toHaveLength(80);
+    const r = await render(longName2024);
+    expect(r.pageCount).toBe(2); // a non-caster, and the name fits: no truncation, no extra page
+    expect(strip(r.text[0]!)).toContain(strip(name));
+  });
+
+  it('a truncated identity value prints in full in the full-values block (§7.2)', async () => {
+    const r = await render(longClassLine2014);
+    expect(r.pageCount).toBe(3); // 2 content pages + the full-values continuation
+    const full = 'Fighter 5 (Champion) / Monk 5 (Way of the Open Hand) / Rogue 5 (Assassin)';
+    const page1 = strip(r.text[0]!);
+    expect(page1).toContain('…'); // the truncation is visibly marked
+    expect(page1).not.toContain(strip(full)); // … and the box shows only the truncated prefix
+    const page2 = strip(r.text[1]!);
+    expect(page2).toContain('CONTINUED—Sablequick');
+    expect(page2).toContain('sheetpage2of3');
+    expect(page2).toContain('CLASSES&LEVEL');
+    expect(page2).toContain(strip(full)); // the full value always appears somewhere in the PDF
+    expect(page2).toContain('5d10+5d8+5d8'); // the hit-dice pool truncated on page 1 prints in full too
+  });
+});
+
+describe('C5.2 font coverage: no tofu, no silent drops (§8)', () => {
+  it('CJK text renders in the embedded Noto Sans SC and round-trips', async () => {
+    const r = await render(cjkAndUncovered2014);
+    expect(r.pageCount).toBe(2);
+    expect(strip(r.text[0]!)).toContain('龍裔法師·稻妻の雷'); // ID-1 and the footer page label
+    // the CJK face was needed and embedded (a subset; the byte size grows but stays tiny)
+    expect(r.bytes.length).toBeGreaterThan(40_000);
+  });
+
+  it('an uncovered code point draws the placeholder rectangle and logs a render warning (§8.4)', async () => {
+    const r = await render(cjkAndUncovered2014);
+    const emojis = r.warnings.filter((w) => w.includes('U+1F642') || w.includes('U+1F643'));
+    expect(emojis).toHaveLength(2);
+    expect(emojis[0]!).toContain('placeholder rectangle');
+    // the PDF stays valid and parseable with the drawn replacement
+    expect(r.doc.getPageCount()).toBe(2);
+  });
+});
+
+describe('C5.2 determinism (§11): same input, byte-identical output', () => {
+  it('two renders of the same sheet and options are byte-identical', async () => {
+    for (const sheet of [simple2014, simple2024, stress40(true), longClassLine2014]) {
+      const a = await renderSheetPdf(sheet, { size: 'letter' });
+      const b = await renderSheetPdf(sheet, { size: 'letter' });
+      expect(Buffer.from(b.bytes).equals(Buffer.from(a.bytes))).toBe(true);
+    }
+  });
+
+  it('the creation and modification dates are the fixed constant, never the clock', async () => {
+    const r = await render(simple2014);
+    expect(r.doc.getCreationDate()!.toISOString()).toBe(PDF_EPOCH.toISOString());
+    expect(r.doc.getModificationDate()!.toISOString()).toBe(PDF_EPOCH.toISOString());
+  });
+
+  it('the document title and language are set (PROJECT C5.2)', async () => {
+    const r = await render(simple2014);
+    expect(r.doc.getTitle()).toBe('Bran Ironfell — character sheet');
+    expect(r.doc.catalog.lookup(PDFName.of('Lang'))?.toString()).toContain('en-GB');
+  });
+
+  it('different sizes and description modes produce different bytes', async () => {
+    const a4 = await renderSheetPdf(stress40(false), { size: 'a4' });
+    const letter = await renderSheetPdf(stress40(false), { size: 'letter' });
+    expect(Buffer.from(a4.bytes).equals(Buffer.from(letter.bytes))).toBe(false);
+  });
+});
+
+describe('C5.2 the `pages` option: server-side clamping (C0.5 §8)', () => {
+  it('content-page selections export exactly those pages plus their continuation pages', async () => {
+    expect((await render(simple2024, { pages: '1' })).pageCount).toBe(1);
+    expect((await render(simple2024, { pages: '1-2' })).pageCount).toBe(2);
+    expect((await render(simple2024, { pages: '3' })).pageCount).toBe(1);
+    // a selection carries its own continuation pages: page 1 of the stress sheet owns the features flow
+    const stress = await render(stress40(false), { pages: '1' });
+    expect(stress.pageCount).toBe(2);
+    expect(strip(stress.text[0]!)).toContain('continuedonpage2');
+    expect(strip(stress.text[1]!)).toContain('BonusFixtureFeature07');
+  });
+
+  it('a range that clamps to nothing throws the range error the route answers with 400', async () => {
+    await expect(renderSheetPdf(simple2014, { pages: '3' })).rejects.toThrow(PdfPagesRangeError);
+    await expect(renderSheetPdf(simple2014, { pages: 'x' })).rejects.toThrow(PdfPagesRangeError);
+    await expect(renderSheetPdf(simple2014, { pages: '3-9' })).rejects.toThrow(PdfPagesRangeError);
+    // clamping, not erroring: '1-9' keeps the pages that exist
+    expect((await renderSheetPdf(simple2014, { pages: '1-9' })).pageCount).toBe(2);
+  });
+});
