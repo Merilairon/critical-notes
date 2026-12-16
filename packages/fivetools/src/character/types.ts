@@ -406,6 +406,10 @@ export interface SpeciesOptions {
   readonly darkvision: number | null;
   readonly creatureTypes: readonly string[];
   readonly skills: SkillChoice;
+  /** Tool proficiencies the species grants (`toolProficiencies`; §3.1) — an allowance source for the engine. */
+  readonly tools: ToolGrants;
+  /** Weapon proficiencies the species grants (`weaponProficiencies`; §3.1), carried for the sheet's list. */
+  readonly weapons: WeaponGrants;
   readonly languages: LanguageChoice;
   /** 2024 species origin feat offer (`feats: [{anyFromCategory: {category, count}}]`). */
   readonly originFeat: { readonly categories: readonly string[]; readonly count: number } | null;

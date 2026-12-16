@@ -19,3 +19,6 @@ export * from './species';
 export * from './background';
 export * from './feat';
 export * from './spell-item';
+export * from './build';
+export * from './validate';
+export * from './levelup';

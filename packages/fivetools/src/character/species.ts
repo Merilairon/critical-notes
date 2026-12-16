@@ -7,7 +7,7 @@ import type { ResolvedEntity } from '../dataset/build';
 import { isStr, key } from './parse';
 import { asArray } from '../util/object';
 import { marker, type Marker } from './markers';
-import { readAbilityGrants, readEntryNames, readLanguages, readSkills } from './proficiencies';
+import { readAbilityGrants, readEntryNames, readLanguages, readSkills, readTools, readWeapons } from './proficiencies';
 import { readAdditionalSpells } from './spellcasting';
 import type { Ruleset } from '../ruleset/index';
 import type { SpeciesOptions } from './types';
@@ -32,6 +32,11 @@ export function readSpecies(entity: ResolvedEntity, ruleset: Ruleset): SpeciesOp
 
   const skills = readSkills(data.skillProficiencies);
   markers.push(...skills.markers);
+  // §3.1: skill, weapon and tool proficiencies are structured fields on both editions' species.
+  const tools = readTools(data.toolProficiencies);
+  markers.push(...tools.markers);
+  const weapons = readWeapons(data.weaponProficiencies, null);
+  markers.push(...weapons.markers);
   const languages = readLanguages(data.languageProficiencies, ruleset);
   markers.push(...languages.markers);
 
@@ -68,6 +73,8 @@ export function readSpecies(entity: ResolvedEntity, ruleset: Ruleset): SpeciesOp
     darkvision,
     creatureTypes,
     skills,
+    tools,
+    weapons,
     languages,
     originFeat,
     traitNames,
