@@ -452,7 +452,17 @@ export class CharacterBuilder {
   private seedFromLegacy(page: PageDto) {
     const facet = page.facet ?? {};
     const classes = Array.isArray(facet['classes']) ? (facet['classes'] as { classUid?: unknown; subclassUid?: unknown; level?: unknown }[]) : [];
-    const first = classes.find((c) => typeof c.classUid === 'string' && c.classUid);
+    // C3.3: a legacy facet may hold several classes (the old form allowed five); the stepper edits the
+    // first, the rest ride the build unchanged — nothing is lost, and a by-hand note says they are kept.
+    // An entry with a class but no usable level still seeds as level 1 (the old form's default), never dropped.
+    const valid = classes
+      .filter((c): c is { classUid: string; subclassUid?: unknown; level?: unknown } => typeof c.classUid === 'string' && c.classUid !== '')
+      .map((c) => ({
+        classUid: c.classUid,
+        subclassUid: typeof c.subclassUid === 'string' && c.subclassUid ? c.subclassUid : null,
+        level: typeof c.level === 'number' && Number.isInteger(c.level) && c.level >= 1 && c.level <= 20 ? c.level : 1,
+      }));
+    const first = valid[0] ?? null;
     const abilities = (facet['abilities'] as Record<string, number> | null) ?? null;
     const base: Partial<Record<AbilityKey, number>> = {};
     let anyScore = false;
@@ -466,9 +476,10 @@ export class CharacterBuilder {
     this.choices.set({
       ...emptyChoices(),
       name: page.title,
-      classUid: first && typeof first.classUid === 'string' ? first.classUid : null,
+      classUid: first ? first.classUid : null,
       subclassUid: typeof first?.subclassUid === 'string' && first.subclassUid ? first.subclassUid : null,
-      classLevel: typeof first?.level === 'number' && Number.isInteger(first.level) && first.level >= 1 ? first.level : 1,
+      classLevel: first ? first.level : 1,
+      extraClasses: valid.slice(1).map((c) => ({ classUid: c.classUid, subclassUid: typeof c.subclassUid === 'string' ? c.subclassUid : null, level: c.level })),
       abilityMethod: anyScore ? 'manual' : null,
       baseAbilities: base,
       // The legacy scores win over the derivation (§13: stored wins) — a divergence is an honest △
@@ -488,8 +499,16 @@ export class CharacterBuilder {
       const score = num(rawBase[key]);
       if (score != null) base[key] = score;
     }
-    const classes = Array.isArray(raw['classes']) ? (raw['classes'] as { classUid?: unknown; subclassUid?: unknown; level?: unknown }[]) : [];
+    const classes = Array.isArray(raw['classes']) ? (raw['classes'] as { classUid?: unknown; subclassUid?: unknown; level?: unknown; order?: unknown }[]) : [];
     const first = classes[0] ?? {};
+    // The adopted multiclass extras (C3.3) ride after the first class in the stored build's order
+    const extraClasses = classes
+      .slice(1)
+      .filter(
+        (c): c is { classUid: string; subclassUid: string | null; level: number } =>
+          typeof c.classUid === 'string' && c.classUid !== '' && typeof c.level === 'number' && Number.isInteger(c.level) && c.level >= 1 && c.level <= 20,
+      )
+      .map((c) => ({ classUid: c.classUid, subclassUid: typeof c.subclassUid === 'string' ? c.subclassUid : null, level: c.level }));
     const feats = Array.isArray(raw['feats']) ? (raw['feats'] as { uid?: string; level?: number }[]) : [];
     const byHandGold = byHandNote(raw['byHand'], 'starting gold');
     this.choices.set({
@@ -504,6 +523,7 @@ export class CharacterBuilder {
       classUid: typeof first.classUid === 'string' ? first.classUid : null,
       subclassUid: typeof first.subclassUid === 'string' ? first.subclassUid : null,
       classLevel: num(first.level) ?? 1,
+      extraClasses,
       skills: Array.isArray(raw['skills']) ? (raw['skills'] as string[]) : [],
       languages: Array.isArray(raw['languages']) ? (raw['languages'] as string[]) : [],
       originFeatUid: null,
@@ -555,6 +575,14 @@ export class CharacterBuilder {
       ...(choices.alignment.trim() ? [{ key: 'alignment', note: choices.alignment.trim() }] : []),
       ...(choices.personality.trim() ? [{ key: 'personality', note: choices.personality.trim() }] : []),
       ...(choices.startingGold != null ? [{ key: 'starting gold', note: `${choices.startingGold} gp — add it to the purse by hand` }] : []),
+      ...(choices.extraClasses.length
+        ? [
+            {
+              key: 'classes',
+              note: `${choices.extraClasses.length} more class${choices.extraClasses.length === 1 ? ' is' : 'es are'} kept unchanged from the old form`,
+            },
+          ]
+        : []),
     ];
     return {
       name: choices.name.trim() || undefined,
@@ -565,7 +593,10 @@ export class CharacterBuilder {
       abilityPicks: choices.abilityPicks.length ? choices.abilityPicks : undefined,
       speciesUid: choices.speciesUid,
       backgroundUid: choices.backgroundUid,
-      classes: choices.classUid ? [{ classUid: choices.classUid, subclassUid: choices.subclassUid, level: choices.classLevel, order: 0 }] : [],
+      classes: [
+        ...(choices.classUid ? [{ classUid: choices.classUid, subclassUid: choices.subclassUid, level: choices.classLevel, order: 0 }] : []),
+        ...choices.extraClasses.map((c, i) => ({ classUid: c.classUid, subclassUid: c.subclassUid, level: c.level, order: (choices.classUid ? 1 : 0) + i })),
+      ],
       skills: choices.skills.length ? choices.skills : undefined,
       languages: choices.languages.length ? choices.languages : undefined,
       // The background's fixed origin feat is a grant of the choice, not a pick: it rides the build automatically

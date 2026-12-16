@@ -19,6 +19,11 @@ export interface BuilderChoices {
   classUid: string | null;
   subclassUid: string | null;
   classLevel: number;
+  /**
+   * The classes after the first of an adopted multiclass legacy facet (C3.3): the stepper edits only
+   * the first class; these ride the build unchanged so nothing is lost — with a by-hand note saying so.
+   */
+  extraClasses: { classUid: string; subclassUid: string | null; level: number }[];
   skills: string[];
   languages: string[];
   /** The Human species' origin feat pick (2024) — recorded at level 1. */
@@ -48,6 +53,7 @@ export const emptyChoices = (): BuilderChoices => ({
   classUid: null,
   subclassUid: null,
   classLevel: 1,
+  extraClasses: [],
   skills: [],
   languages: [],
   originFeatUid: null,

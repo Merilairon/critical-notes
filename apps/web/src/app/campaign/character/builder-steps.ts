@@ -181,6 +181,11 @@ export class BldSpecies {
       </select>
     </label>
     <cn-bld-fieldnotes [check]="check()" field="classes" />
+    @if (choices().extraClasses.length) {
+      <p class="mt-2 text-sm text-muted" title="Adopted from the old form; the stepper edits only the class above">
+        {{ choices().extraClasses.length }} more class{{ choices().extraClasses.length === 1 ? ' is' : 'es are' }} kept unchanged from the old form.
+      </p>
+    }
     @if (model().options; as m) {
       <p class="mt-2 text-sm text-muted">
         @if (model().hitDie) {<span>Hit die d{{ model().hitDie }}</span>} @if (m.saves.length) {<span> · Saves {{ m.saves.map(upper).join(' ') }}</span>}

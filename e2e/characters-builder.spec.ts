@@ -458,6 +458,59 @@ test("the legacy adoption: \"Build this character\" seeds the stepper from the o
   expect(stored['inspiration']).toBe(true);
 });
 
+test('the C3.3 adoption: a multiclass legacy facet is adopted whole, and a half-finished adoption survives a reload', async () => {
+  const { page } = shared;
+  // The other shape the old form allowed: two classes, no species, odd scores — illegal parts warn, never block
+  const second = (await api<{ id: string }>(page, 'POST', `/api/campaigns/${cid14}/pages`, { type: 'pc', title: 'Two Classes', visibility: 'all' })).id;
+  const rev = (await api<{ revision: number }>(page, 'GET', `/api/campaigns/${cid14}/pages/${second}`)).revision;
+  await api(page, 'PATCH', `/api/campaigns/${cid14}/pages/${second}`, {
+    revision: rev,
+    facet: {
+      classes: [
+        { classUid: 'class:fighter|phb', subclassUid: null, level: 3 },
+        { classUid: 'class:wizard|phb', subclassUid: null, level: 2 },
+      ],
+      abilities: { str: 16, dex: 10, con: 14, int: 15, wis: 9, cha: 8 },
+      hpCurrent: 20,
+    },
+  });
+  await page.goto(`/c/${cid14}/p/${second}`);
+  await expect(page.getByText('This character has no structured sheet.')).toBeVisible();
+  await expect(page.getByLabel('Current HP')).toHaveValue('20');
+  await page.getByRole('button', { name: 'Build this character' }).click();
+  const builder = page.locator('cn-character-builder');
+  // The honesty line on the class step: the stepper edits the first class; the second rides unchanged (nothing silently lost)
+  await builder.getByRole('button', { name: /Next: Class/ }).click();
+  await expect(builder.getByText('1 more class is kept unchanged from the old form.')).toBeVisible();
+  await page.waitForTimeout(700); // the debounced draft write
+
+  // Nothing is lost halfway (C3.3): a reload resumes the adoption draft, extras intact
+  await page.reload();
+  await expect(page.getByText('This character has no structured sheet.')).toBeVisible();
+  await page.getByRole('button', { name: 'Build this character' }).click();
+  await expect(page.locator('cn-character-builder').getByText(/Draft from .+ restored/)).toBeVisible();
+  await expect(page.locator('cn-character-builder').getByText('Step 2 of 7 — Class')).toBeVisible();
+  await expect(page.locator('cn-character-builder').getByText('1 more class is kept unchanged from the old form.')).toBeVisible();
+  // The old fields stay as they were until the user confirms
+  await expect(page.getByLabel('Current HP')).toHaveValue('20');
+
+  // Walk the seeded build to the save (the draft resumed on the class step); the missing pieces ride as warnings (D11 warn only)
+  await builder.getByRole('button', { name: /Next: Ability scores/ }).click();
+  await builder.getByRole('button', { name: /Next: Background/ }).click();
+  await builder.getByRole('button', { name: /Next: Equipment/ }).click();
+  await builder.getByRole('button', { name: /Next: Alignment/ }).click();
+  await builder.getByRole('button', { name: /Next: Details/ }).click();
+  await builder.getByRole('button', { name: 'Save character sheet' }).click();
+  const sheet = page.locator('cn-character-sheet');
+  await expect(sheet.getByRole('heading', { name: /Fighter 3/ })).toBeVisible();
+  // The whole character came over: both classes, the summed level, and the by-hand note on the sheet
+  await expect(sheet.getByRole('heading', { name: /Wizard 2/ })).toBeVisible();
+  await expect(sheet.getByText('2014 ruleset · Level 5')).toBeVisible();
+  await expect(sheet.getByText('1 more class is kept unchanged from the old form').first()).toBeVisible();
+  // The old tracking number survived the confirm-and-save (the sheet writes the facets in one transaction)
+  await expect(page.getByLabel('Current HP')).toHaveValue('20');
+});
+
 test('the phone stepper: 390 and 320 px (D22: the counter, dots, Back/Next in flow, the panel under the title)', async ({ browser }) => {
   const dm = await shared.page.context().storageState();
   for (const [where, contextOptions] of [
