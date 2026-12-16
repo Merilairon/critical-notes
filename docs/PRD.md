@@ -44,7 +44,7 @@ Critical Notes connects these: notes, rules, homebrew, encounters and player sha
 
 **Non-goals**
 - A virtual tabletop (battle maps with tokens, fog of war, line of sight).
-- A rules engine for character building (level-up automation, full sheet calculation).
+- A rules engine beyond the three-tier character boundary of release 1.5 (tier B/C validation, non-core sources; NPC and monster builders).
 - A hosted public service, or any distribution of rules content: users bring their own 5etools clone and must own their books.
 - Native mobile apps (a responsive web app is the target).
 
