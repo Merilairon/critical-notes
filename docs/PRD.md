@@ -155,11 +155,32 @@ All of the following is built and tested (unit, API and browser tests; see [STAT
 | N10 | **Real-time co-editing and presence** (who's on this page; simultaneous edits) | Today a conflicting save asks to reload | L | **P2** |
 | N11 | **SRD-only mode**: start without a 5etools clone, using only CC-BY SRD content | Lets people try the app in minutes; needs a legal review first | M | **P2** |
 | N12 | **Session recap helper**: from the session's notes, a draft "previously on…" for players (in-app or through MCP prompts) | The most requested player-facing artifact | S–M | **P3** |
-| N13 | **Character sheet depth**: spells, features, skills and saving throws on the PC page | Players want everything in one place; overlaps D&D Beyond | L | **P3** |
+| N13 | **Character sheet** (release 1.5): a structured sheet on the PC page — abilities, saves, skills, proficiencies, attacks, features, spells, equipment — plus the play-tracking fields: death saves, conditions, exhaustion and concentration, tracked by hand | Players want everything in one place; overlaps D&D Beyond | L | **P1** |
 | N14 | **Postgres at run time** and several server processes (with shared live updates) | Larger hosts; the schema already exists | L | **P3** |
 | N15 | **Offline reading** (installable app, cached campaign for the table) | Bad Wi-Fi at game stores | M | **P3** |
 | N16 | **Translations** of the interface | Non-English tables | M | **P3** |
 | N17 | **Export to a VTT** (e.g. Foundry journal entries and actors) | Moves prep into play tools | L | **P3** |
+| N18 | **Character builder**: a rules-following builder for the campaign's ruleset (2014 or 2024); every choice validated or honestly marked "not checked" (three content tiers) | A legal character in minutes, without a book open; the sheet stops drifting from the rules | L | **P1** |
+| N19 | **Level-up**: a rules-following level-up (new HP, slots, features, feats) with a preview and undo; a GM may override a rule with a visible note | The most error-prone step in play today; keeps long campaigns consistent | M | **P1** |
+| N20 | **PDF export**: the sheet as a clean, original-layout PDF on A4 and US Letter, with an attribution footer | What players bring to the table; no dependence on a screen or Wi-Fi | M | **P1** |
+
+### Characters scope (release 1.5; N13, N18, N19, N20)
+
+N13, N18, N19 and N20 are one release: [PROJECT.md §6c](PROJECT.md#6c-release-15-characters). Without a boundary "follows the rules" has no end (about 12 classes, 100+ subclasses, two rulesets), so the release enforces a three-tier boundary. The campaign's ruleset is recorded on the sheet and kept.
+
+| Tier | Content | What the app does |
+|---|---|---|
+| **A: enforced** | The core books of the campaign's ruleset (2014: PHB; 2024: XPHB) plus the SRD content inside them | Every choice is validated: the builder offers only legal options; level-up cannot skip a step; derived numbers (proficiency, modifiers, saves, skills, HP, spell slots, spells prepared) are computed, not typed |
+| **B: structured** | Other official sources enabled in the campaign whose data has the same shape (supplement classes, species, feats, subclasses) | Validated wherever the data is structured; a choice the data does not describe becomes a "choose by hand" step with a visible warning |
+| **C: manual** | Homebrew and unstructured content (class forms are I12, out of scope) | Accepted as typed; shown with a "not checked" badge |
+
+**Out of scope** (ideas go to the Product Manager): NPC and monster builders; the official WotC PDF or its art, logos and fonts; form-fillable PDFs; automatic combat or attack rolls; converting a character between rulesets (I14); homebrew class forms (I12); level down; leveling the whole party at once; languages other than English; rest automation (stretch C3.4 only).
+
+**Success measures** (checked in [PROJECT.md §6c](PROJECT.md#6c-release-15-characters)):
+1. A new player builds a legal level-1 character in under 15 minutes without outside help (tested with three outside players in G4.3).
+2. Every golden character (C1.4) matches the books in both rulesets.
+3. The PDF opens and prints cleanly on A4 and US Letter in Chrome, Firefox and a system viewer.
+4. No DM-only content in any sheet response or PDF (the sentinel crawl and the projection tests).
 
 ## 10. Improvements to existing features
 
@@ -193,6 +214,7 @@ All of the following is built and tested (unit, API and browser tests; see [STAT
 | **1.3** | Prep and play loop | N1 page history, N3 reveal to players, I1 keep hidden links, I3 tracker additions, I2 query views |
 | **1.3.1** | Hardening and follow-ups | Player-merge hardening (I1 follow-ups), cheaper queries (I2 follow-ups), offline-gap toast (N3 follow-up), test health |
 | **1.4** | Stay in sync | N2 activity feed, N4 generators, I4 merge on conflict, I5 player snippets, I10 onboarding |
+| **1.5** | Characters | N13 sheet, N18 builder, N19 level-up, N20 PDF export (2014 and 2024) |
 | **Later** | Grow | N5 OAuth for MCP, N6 maps, N7 calendar, N8 graph, N9 shared dice, N10 co-editing, N11 SRD-only mode, then P3 items as demand shows |
 
 Order inside a release follows the tables. A data-loss or secret-leak bug interrupts any release.
@@ -206,7 +228,7 @@ Order inside a release follows the tables. A data-loss or secret-leak bug interr
 | AI assistants changing campaigns | MCP writes are permission-checked and edits are lossless, but a wrong instruction can still rewrite or delete content. Page history (N1) and the trash (M4) are the safety net; ship them before promoting MCP. | Product / Eng |
 | Single-process design | Live combat updates and SQLite assume one server process. Fine for a group of friends; revisit with N14 if hosts ask for scale. | Eng |
 | Upstream data changes | 5etools formats change over time. Keep the real-data smoke tests in CI on a self-hosted runner (M5). | Eng |
-| Unclear demand for deep character sheets (N13) | Many players already use D&D Beyond. Validate with interviews before building. | Product |
+| Unclear demand for deep character sheets (N13) | **Accepted by the owner's request**: release 1.5 (N13, N18, N19, N20) was requested directly, which outranks the "validate demand first" concern. The demand check shrinks to the first-evening test (G4.3, three outside players, timed) as the mitigation. | Product |
 
 ## 13. Appendix: where the details are
 
