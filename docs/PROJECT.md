@@ -913,28 +913,28 @@ A character is built under **one ruleset**, recorded on the sheet, and keeps it.
 
 ### 6c.2 Epic C1: Rules engine (shared, pure, no I/O)
 
-### [ ] Task C1.1: Ruleset character basics
+### [x] Task C1.1: Ruleset character basics
 **Owner**: Backend Architect · **QA**: Game Designer, Code Reviewer
 **Description**: Add a `character` section to the `Ruleset` (`packages/fivetools/src/ruleset/`, beside `encounter`) with the derived numbers: ability modifier, proficiency bonus by level, saving throws and skills (with proficiency, expertise and half-proficiency), passive scores, initiative, hit point calculation, spell save DC and attack bonus, spell slots for single-class and multiclass casters and pact magic, and the per-ruleset differences from C0.3. Extend `RulesetFeatures` where a new difference needs a flag.
 **Acceptance Criteria**: table-driven unit tests for levels 1 to 20 in both rulesets; no edition string comparison outside the ruleset folder (lint); numbers match the rules spec's checklist
 **Files**: `packages/fivetools/src/ruleset/`, tests
 **Depends on**: C0.3
 
-### [ ] Task C1.2: Rules content readers
+### [x] Task C1.2: Rules content readers
 **Owner**: Backend Architect · **QA**: Game Designer
 **Description**: Read the 5etools class, subclass, class feature, species, background, feat, spell and equipment data into a typed options model: "what choices does this class offer at level N", prerequisites, granted proficiencies, spellcasting progression, starting equipment. Handle the 2014 and 2024 data shapes and reprints through the existing `edition` module; homebrew entities with the same shape work the same way; content the data does not describe is returned as a "choose by hand" marker (tier B/C), never guessed.
 **Acceptance Criteria**: for every class in the core book of each ruleset, level 1 to 20 gives a complete, ordered list of grants and choices (a test against the real data, skipped without the clone as the e2e suite is); unknown shapes produce markers, not exceptions; no rules text is stored in test fixtures (§4)
 **Files**: `packages/fivetools/src/` (new `character/` folder), tests
 **Depends on**: C1.1
 
-### [ ] Task C1.3: Build validator and level-up engine
+### [x] Task C1.3: Build validator and level-up engine
 **Owner**: Backend Architect · **QA**: Game Designer, Code Reviewer
 **Description**: Pure functions: `validateBuild(build, ruleset, content)` returns the derived sheet, errors (block) and warnings (inform); `planLevelUp(sheet, classUid)` lists the choices the next level needs and the multiclass prerequisites; `applyLevelUp(sheet, choices)` returns the new sheet, including HP, new features, slots, spells and any ASI or feat. Same code runs in the browser for live feedback and on the server as the authority. GM override is an explicit input, recorded in the result.
 **Acceptance Criteria**: each rule in C0.3 has a passing and a failing test; invalid input never throws (returns errors); a level-up of an already-illegal legacy sheet reports what is wrong instead of crashing
 **Files**: `packages/fivetools/src/character/`, tests
 **Depends on**: C1.1, C1.2
 
-### [ ] Task C1.4: Golden characters
+### [x] Task C1.4: Golden characters
 **Owner**: Test Automation Engineer · **QA**: Game Designer, Reality Checker
 **Description**: Build the 20 reference characters per ruleset from C0.3 (all core classes at level 1, 5 and 20 where they differ in kind, two multiclass casters, a pact caster, a character with a feat, a character whose subclass starts at level 1 in 2014) as stored builds with expected derived numbers written by the Game Designer from the books. The suite runs the builder and the level-up path from level 1 to the target level and compares every derived number.
 **Acceptance Criteria**: all pass; a planted rule bug (wrong slot table, wrong proficiency bonus, ASI at the wrong level) fails at least one golden character (mutation check by the Reality Checker); fixtures hold choices and numbers only, no rules text
@@ -942,7 +942,7 @@ A character is built under **one ruleset**, recorded on the sheet, and keeps it.
 
 ### 6c.3 Epic C2: Storage and API
 
-### [ ] Task C2.1: Schema for the sheet
+### [x] Task C2.1: Schema for the sheet
 **Owner**: Backend Architect · **QA**: Database Reliability Engineer
 **Description**: Add the storage decided in C0.4 to `apps/server/src/db/schema.ts` and `schema.pg.ts`; generate both migrations; shared zod schema for the sheet in `packages/shared/src/` (limits on every string and array); existing characters keep working without a sheet (legacy sheet: the old facet fields stay valid). The play-tracking fields of D14 are stored with the sheet, in the home C0.4 picked (bounded: death-save counters, a fixed condition vocabulary, the exhaustion level capped by the ruleset's model, a length-limited concentration line). If D9 says players may create characters, add the campaign setting here.
 **Acceptance Criteria**: migrations for SQLite and Postgres, parity test green; a populated copy of `var/` upgrades without loss; the schema-allowlist test (backup) is reviewed and updated if the migration needs it; backup and restore drill still passes
@@ -1004,7 +1004,7 @@ A character is built under **one ruleset**, recorded on the sheet, and keeps it.
 
 ### 6c.6 Epic C5 (second part): PDF export
 
-### [ ] Task C5.2: PDF renderer
+### [x] Task C5.2: PDF renderer
 **Owner**: Backend Architect · **QA**: Evidence Collector, Game Designer
 **Description**: A pure function `renderSheetPdf(sheet, options)` with the engine chosen in D10, to the layout in C0.6: A4 or US Letter, one to three pages, the ruleset-specific sections, embedded fonts, text fitting rules with a continuation page, a font fallback for unusual characters, the attribution footer, document title and language set. Reads only the structured sheet, never the page body or any block.
 **Acceptance Criteria**: the golden characters of both rulesets render; QA converts every page to an image and checks it against the layout spec (no clipped or overlapping text, fields in the right boxes), including a 40-feature character and a name of 80 characters; output is valid (checked with a PDF parser) and under 1 MB for a normal sheet; two renders of the same sheet are identical apart from the date
