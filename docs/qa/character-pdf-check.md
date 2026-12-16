@@ -45,7 +45,7 @@ The export is **not a tagged PDF** — pdf-lib produces no tags without work non
 | Real paper | no printer | print one A4 and one Letter export on paper; check the footer legibility at the 8 pt size and that nothing clips at the physical margin |
 | Headed Chrome preview | headless Chrome does not render the PDF viewer; the e2e suite covers the route and download UI, not the in-browser preview | open `file://…sheet.pdf` in desktop Chrome |
 
-None of these legs changes what the renderer produces — they are all consumers of the same bytes verified in §2 — but the plan names them, so they stay open until the owner (or G4.4's certification pass) confirms them. The golden-character image checks against the layout spec (C5.2) and the contract e2e (C5.3) remain the automated backstop.
+**Closed by the owner, 2026-12-16:** the regenerated sample exports (the same two characters in both paper sizes) were viewed and printed on the owner's machine — "PDFs look fine." The task is ticked. The owner also commissioned a layout revision as a separate minor version (see docs/plans/ for the release that carries it).
 
 ## 5. Artifacts
 

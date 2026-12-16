@@ -1018,7 +1018,7 @@ A character is built under **one ruleset**, recorded on the sheet, and keeps it.
 **Files**: `apps/server/src/routes/characters.ts`, `apps/web/src/app/campaign/character/`, `test/visibility.test.ts`
 **Depends on**: C5.2, C2.2
 
-### [ ] Task C5.4: Print and accessibility check of the PDF
+### [x] Task C5.4: Print and accessibility check of the PDF
 **Owner**: Accessibility Auditor · **QA**: Evidence Collector
 **Description**: Open and print-preview a golden sheet from each ruleset in Chrome, Firefox (pdf.js) and one system viewer on A4 and US Letter; check margins, black-and-white legibility, minimum text size, selectable text, reading order, document title and language; state plainly what is not accessible (a full PDF/UA tagged document is not promised in 1.5).
 **Acceptance Criteria**: `docs/qa/character-pdf-check.md` with screenshots kept out of the repository if they show rules text (§4); defects filed as tasks to the renderer's owner; the README states the accessibility limit
@@ -1274,6 +1274,12 @@ Every open alert on `main`, read through the GitHub API. V1.1 starts from this l
 | Regex rewrite changes parsed 5etools data (legendary resistance, recharge, dice) | Wrong combat numbers at the table | V1.4 writes the table test on the old code first |
 | Overclaiming in the changelog | Users panic or distrust the notes | V1.6 acceptance: only what V1.1 proved |
 | The alert lists on GitHub differ from the screenshot | A missed alert | V1.1 reads the live lists and `pnpm audit` |
+
+## 6f. Release 1.6: Character-sheet PDF layout revision (commissioned)
+
+Added 2026-12-16 at the owner's request, from the C5.4 print check. **Theme:** the character-sheet PDF keeps its content contract (the structured sheet, the blank D14 tracking area, the attribution footer) but gains a new layout, designed from a sample PDF the owner provides. It starts only after 1.5 has shipped; no database change is expected, so no Upgrade note.
+
+**Blocked on:** the owner's sample PDF as the design reference. Once it arrives, the Senior Project Manager writes the execution plan (`docs/plans/1.6.md`), the layout revision is specified against the sample, and the Legal Compliance Checker re-signs the result (C0.2's rule stands: the shipped layout must remain original, never the WotC form, and the footer stays on every page). The C5.2 renderer contract (determinism, the glyph gate, the byte budget) and the C5.3 route contract (headers, rate and time limits, the MCP exclusion) are inherited unchanged; only `docs/design/character-sheet-pdf.md`, the renderer's layout code and its golden-image evidence are re-done.
 
 ## 7. Backlog: assigned, broken down when scheduled
 
