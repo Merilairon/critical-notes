@@ -1,5 +1,6 @@
 export * from './constants';
 export * from './kinds';
+export * from './character/index';
 export * from './util/object';
 export * from './util/string';
 export * from './util/safe-math';

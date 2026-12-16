@@ -29,16 +29,30 @@ export default tseslint.config(
     },
   },
   {
-    // Edition checks belong in the ruleset/edition modules only
+    // Edition checks belong in the ruleset/edition/character modules only
     files: ['**/*.ts'],
-    ignores: ['packages/fivetools/src/ruleset/**', 'packages/fivetools/src/edition/**', '**/test/**', '**/*.test.ts', '**/*.spec.ts'],
+    ignores: [
+      'packages/fivetools/src/ruleset/**',
+      'packages/fivetools/src/edition/**',
+      'packages/fivetools/src/character/**',
+      '**/test/**',
+      '**/*.test.ts',
+      '**/*.spec.ts',
+    ],
     rules: { 'no-restricted-syntax': ['error', ...EDITION_SELECTORS] },
   },
   {
     // `import { z } from 'zod'` keeps the whole namespace (all locales, JSON schema) in the browser bundle: about 360 kB more.
     // (A later block replaces the rule above for these files, so the edition selectors are repeated.)
     files: ['apps/web/**/*.ts', 'packages/shared/**/*.ts', 'packages/blocks/**/*.ts'],
-    ignores: ['packages/fivetools/src/ruleset/**', 'packages/fivetools/src/edition/**', '**/test/**', '**/*.test.ts', '**/*.spec.ts'],
+    ignores: [
+      'packages/fivetools/src/ruleset/**',
+      'packages/fivetools/src/edition/**',
+      'packages/fivetools/src/character/**',
+      '**/test/**',
+      '**/*.test.ts',
+      '**/*.spec.ts',
+    ],
     rules: {
       'no-restricted-syntax': [
         'error',
