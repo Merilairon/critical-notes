@@ -42,6 +42,7 @@ projection already applied (`gm_notes` never reaches the PDF). `options` is:
 |---|---|---|
 | `size` | `a4` \| `letter` | Page box, margins, flex gaps (§2). Nothing else. |
 | `descriptions` | `on` (**default**, decided D12, 2026-12-16) \| `off` | On (the default): descriptions print in continuation sections per §7.5, never in page-1/2/3 boxes. Off: names-only — the opt-out variant. |
+| `pages` | `all` (default) \| `1` \| `1–2` \| `3` | Which content pages render (C0.5's "which pages" PDF-button option, tasked to this options contract). The range is **clamped server-side** to the pages the payload dictates (e.g. a non-caster has no page 3, §6). A clamped-**empty** range (e.g. `3` on a character with no spellcasting of any kind) returns **`PdfPagesRangeError`** — never an empty or padded PDF. The footer prints on every rendered page (§9) and the page label counts the rendered subset (N of M) |
 
 The owner decided D8–D12 at C0.7 on 2026-12-16 ([PROJECT.md §8](../PROJECT.md)): D10 confirms the
 pdf-lib engine this document already assumes, and D12 keeps the brief's position (campaign sources,
@@ -152,7 +153,7 @@ is weight, size and grey structure only. Notices go into `THIRD_PARTY_NOTICES.md
 | Spell level headings | SS3 Semibold, caps | 9.5 | 14 |
 | Body and free text | SS3 Regular | 9.5 (floor 7) | 12 |
 | List rows (features, spells, equipment) | SS3 Regular | 9.5 (floor 7) | 11–13 |
-| Attack rows | SS3 Regular | 9 (floor 7) | 18 (row height; rows are single-line) |
+| Attack rows | SS3 Regular | 9 (floor 9, §7.1) | 18 (row height; rows are single-line) |
 | Row names (saves, skills, passive) | SS3 Regular | 8.5 | per row |
 | Column heads, level tags, trait rows | SS3 Regular | 8 | — |
 | Box labels | SS3 Semibold, caps | 7 | 8 |
@@ -376,6 +377,11 @@ header**: heading "FULL CHARACTER NAME" (SS3SB 7 caps) + the complete name wrapp
 the full 520 pt width, pushing the body start down by the block's measured height (deterministic:
 the same payload always produces the same block height and body offset).
 
+**Schema note (C5.2):** the shared payload schema caps `build.name` at **80 characters**, so the
+200-character branch is **defensive dead code** today — the 80-character stress case of §7.2 is the
+realistic worst case. The branch stays specified (and implemented) because the renderer must remain
+bounded against any future schema change, not because a stored sheet can reach it.
+
 ### 7.3 Continuation pages (page 4+)
 
 | Element | Spec |
@@ -539,3 +545,25 @@ the stress cases** (the 40-feature character: 3 + 1 continuation; a 200-characte
 full-name block). No layout change is needed; the owner decided D8–D12 at C0.7 (2026-12-16), so this
 stands as a reading note for the C5.2 acceptance wording (or an amendment of PROJECT.md at its next
 scheduled edit).
+
+## 14. Implementation notes (C5.2)
+
+The renderer is implemented; this section records, for C5.4's print pass, the points where the
+implementation and the letter of this spec were reconciled. "Accepted deviation" means the renderer's
+behaviour is the reference for C5.4 unless this spec is amended first; "as written" means the code was
+brought back to the spec.
+
+| Point | Status | Detail and reason |
+|---|---|---|
+| Ability-box pitch (§4.2) | **As written (fixed in the code)** | The ability boxes' vertical pitch deviated during implementation; corrected to the spec's 84 pt boxes at y 96 / 188 / 280 |
+| SC-1 stat boxes (§6) | Accepted deviation | The class stat boxes sit at **y 16**, not the spec's y 14 (heading row h 18 instead of 14); two points of air under the heading, no knock-on effect |
+| Death-save group labels (§4.5) | Accepted deviation | "Success" / "Failure" print **left-aligned at the group centre** rather than optically centred beneath each shape group; keeps the label column x-aligned with its shapes |
+| Narrow slot circles (§6, the 344 pt table) | Accepted deviation | The d 7 circles in the 344 pt multiclass-warlock table sit at **step 9**, not step 8 (one extra pt of clearance inside the 34 pt columns; four circles at step 9 = 34 ≤ 34 pt column) |
+| Pact circles (§6) | Accepted deviation | The pact box draws at most **5** slot circles; a pool larger than 5 prints the number only (tier A cannot exceed 4, so the cap is defensive) |
+| Overflow attack rows (§4.4, §7.3) | Accepted deviation | Attack rows that continue print at **16 pt pitch** (not the 18 pt page-1 row height), so the continuation marker line clears row 4 within the 104 pt box |
+| Coverage-fallback rectangle (§8.4) | Accepted deviation | The drawn replacement rectangle for an uncovered code point is **`clamp(0.75 × font size, 5..7)` pt** — a bounded size that stays inside the row leading at every type size |
+| Change-timing label (§6, SL-2) | **As written (fixed in the code)** | The code initially printed the change-timing label inline with the spell names; fixed to match the spec — **right-aligned in the group heading row** |
+| Footer width (§9) | Accepted deviation (estimate corrected) | The measured one-line width of the fixed footer wording is **952.6 pt**; this spec's 1030–1160 pt estimate was high. The **3-line conclusion stands** (two 430 pt lines = 860 pt still do not fit; three = 1290 pt of capacity) |
+
+C5.4 checks the rendered golden characters against §4–§6 with this table in hand: the accepted
+deviations are expected on paper and are not print-pass failures; anything outside this table is.
