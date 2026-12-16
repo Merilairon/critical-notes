@@ -977,7 +977,7 @@ A character is built under **one ruleset**, recorded on the sheet, and keeps it.
 **Acceptance Criteria**: a level-1 character of each core class can be completed in each ruleset in the browser; an illegal choice is impossible for a player and flagged for a GM; keyboard-only completion; screen-reader names and live announcements for rule-check changes; 390 px layout; focus handling as in the Trash and History panels (no focus lost to BODY)
 **Depends on**: C2.2, C3.1 · **Design**: C0.5
 
-### [ ] Task C3.3: Build from an existing character
+### [x] Task C3.3: Build from an existing character
 **Owner**: Frontend Developer (flow), Backend Architect (adoption endpoint) · **QA**: Evidence Collector, API Tester
 **Description**: Characters made before 1.5 have classes, HP, AC and abilities but no sheet. "Build this character" starts the builder with those values filled in, reports which of them are not legal under the ruleset (shown as warnings, not silent changes) and lets the owner fix them or, for a GM, keep them with an override.
 **Acceptance Criteria**: a populated 1.4 campaign's characters can all be adopted; nothing is lost if the user leaves halfway; the old fields stay as they were until the user confirms
@@ -990,7 +990,7 @@ A character is built under **one ruleset**, recorded on the sheet, and keeps it.
 
 ### 6c.5 Epic C4: Level up
 
-### [ ] Task C4.1: Level-up wizard
+### [x] Task C4.1: Level-up wizard
 **Owner**: Frontend Developer · **QA**: Evidence Collector, Accessibility Auditor
 **Description**: "Level up" on the sheet for the owner and the GM, built to the design: choose the class (the current one, or a new one with its prerequisites checked), see what the new level grants, make only the choices it needs (subclass, ASI or feat, spells, expertise, fighting style, class-specific picks), choose the HP method, review, confirm. Works in both rulesets and for multiclass. A GM can override a prerequisite with the note from D11.
 **Acceptance Criteria**: levels 1 to 20 reachable for every golden character through the UI (a sampled subset in the browser, the rest through the endpoint tests); a level that grants nothing to choose confirms in one step; the summary equals the server's result; keyboard and screen-reader pass; 390 px
