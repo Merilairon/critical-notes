@@ -6,6 +6,7 @@ import { PlayApi } from '../../play/play-api';
 import { CampaignStore } from '../campaign.store';
 import { LiveService } from '../live/live.service';
 import { errorMessage } from '../../core/http.interceptor';
+import { CharacterBuilder } from './builder';
 import { SheetService, StaleSheetError } from './sheet.service';
 import { SheetPdf } from './sheet-pdf';
 import { TrackingBand } from './tracking-band';
@@ -33,6 +34,9 @@ const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
+/** A display string of the derived snapshot ("13", "+5") as a number; null when it is not an integer. */
+const intOf = (v: string): number | null => (/^[+-]?\d+$/.test(v.trim()) ? Number(v.trim()) : null);
+
 /**
  * The structured character sheet section of a PC page (task C3.1; docs/design/character-builder-ui.md §6): the
  * D14 play-tracking band (always visible, outside the collapsed details) and the build sections — abilities,
@@ -45,7 +49,7 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
  */
 @Component({
   selector: 'cn-character-sheet',
-  imports: [RouterLink, TrackingBand, SheetPdf],
+  imports: [RouterLink, CharacterBuilder, TrackingBand, SheetPdf],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="sr-only" role="status" aria-live="polite">{{ announcement() }}</div>
@@ -69,12 +73,14 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
           <p class="text-sm">This character has no structured sheet.</p>
           <div class="mt-2 flex flex-wrap items-center gap-2">
             @if (canEdit()) {
-              <button type="button" class="cn-btn" disabled aria-describedby="cn-build-later" title="The character builder arrives later in this release">Build this character</button>
-              <span id="cn-build-later" class="text-xs text-muted">The character builder arrives later in this release.</span>
+              <button type="button" class="cn-btn" (click)="building.set(true)">Build this character</button>
             }
             <button type="button" class="cn-btn" disabled title="Build this character first">PDF</button>
           </div>
         </section>
+        @if (building()) {
+          <cn-character-builder [page]="page()" (built)="onBuilt()" (closed)="building.set(false)" />
+        }
       }
       @case ('ready') {
         @if (read(); as r) {
@@ -289,6 +295,8 @@ export class CharacterSheet {
   protected readonly collapsible = this.layout.phone;
   protected readonly open = signal(false);
   protected readonly pdfOpen = signal(false);
+  /** The builder is open over this legacy page ("Build this character", task C3.2). */
+  protected readonly building = signal(false);
   protected readonly gmSaved = signal(false);
   private pdfOpener: HTMLElement | null = null;
   private gmDraft: string | null = null;
@@ -333,21 +341,25 @@ export class CharacterSheet {
   );
   protected readonly warnings = computed(() => (this.read() ? warningViews(this.read()!.sheet.derived).warnings : []));
   protected readonly notChecked = computed(() => (this.read() ? warningViews(this.read()!.sheet.derived).notChecked : []));
-  protected readonly spellcasting = computed(() =>
-    this.read()
-      ? list(rec(this.read()!.sheet.derived)['spellcasting'])
-          .map((c) => {
-            const r = rec(c);
-            return {
-              classUid: str(r['classUid']),
-              ability: str(r['ability']),
-              saveDC: num(r['saveDC']),
-              attackBonus: num(r['attackBonus']),
-            };
-          })
-          .filter((c) => c.classUid !== '')
-      : [],
-  );
+  protected readonly spellcasting = computed(() => {
+    if (!this.read()) return [];
+    const raw = rec(this.read()!.sheet.derived)['spellcasting'];
+    // The derived snapshot's spellcasting became an object with a `classes` list (the align fix
+    // 6e6e14a); a sheet stored before that carries the plain list — both shapes render here.
+    const rows = Array.isArray(raw) ? raw : list(rec(raw)['classes']);
+    return rows
+      .map((c) => {
+        const r = rec(c);
+        return {
+          classUid: str(r['classUid']),
+          ability: str(r['ability']),
+          // The display fields ("13", "+5") are strings now; a numeric field still wins.
+          saveDC: num(r['saveDC']) ?? intOf(str(r['saveDC'])),
+          attackBonus: num(r['attackBonus']) ?? intOf(str(r['attackBonus'])),
+        };
+      })
+      .filter((c) => c.classUid !== '');
+  });
   protected readonly slotCells = computed(() => (this.read() ? slotCells(rec(this.read()!.sheet.derived)['slots']) : []));
   protected readonly pact = computed(() => {
     if (!this.read()) return null;
@@ -414,6 +426,14 @@ export class CharacterSheet {
     if (c.saveDC !== null) bits.push(`save DC ${c.saveDC}`);
     if (c.attackBonus !== null) bits.push(`attack ${signed(c.attackBonus)}`);
     return bits.join(' · ');
+  }
+
+  /** The builder's save landed: the sheet exists now — reload the section and announce it (§2.4). */
+  protected async onBuilt() {
+    this.building.set(false);
+    const campaignId = this.store.id();
+    if (campaignId) await this.load(campaignId, this.page().id);
+    this.announce('Character sheet built.');
   }
 
   protected onToggle(open: boolean) {

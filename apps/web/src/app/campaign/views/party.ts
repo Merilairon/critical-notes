@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { abilityModifier, signedNumber } from '@cn/fivetools';
 import { CampaignStore } from '../campaign.store';
@@ -9,10 +9,19 @@ import { typedPages, type TypedPage } from './typed-pages';
   imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div class="mx-auto w-full max-w-6xl p-4 sm:p-6">
-    <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2">
       <h1 class="font-display text-3xl font-bold">Party</h1>
-      @if (store.isGm()) {
-        <button type="button" class="ml-auto rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-ink" (click)="create()">+ Character</button>
+      @if (canCreate()) {
+        <button
+          type="button"
+          class="ml-auto rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-ink touch:min-h-[44px]"
+          [attr.title]="!store.isGm() && builtCount() >= 3 ? 'A player can have at most 3 characters in this campaign' : null"
+          [disabled]="!store.isGm() && builtCount() >= 3"
+          (click)="create()"
+        >+ Character</button>
+      }
+      @if (!store.isGm()) {
+        <span class="text-sm text-muted">{{ builtCount() }} of 3 characters built</span>
       }
     </div>
     <div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -48,7 +57,19 @@ import { typedPages, type TypedPage } from './typed-pages';
 export class Party {
   protected readonly store = inject(CampaignStore);
   private readonly router = inject(Router);
+
+  constructor() {
+    // The built-so-far counter (D9) reads the member list; the GM's members panel usually loaded it already
+    if (!this.store.members().length) void this.store.loadMembers().catch(() => undefined);
+  }
   protected readonly data = typedPages('pc');
+  /** D9 = (b): a GM always; a player for themselves while the campaign's switch is on. */
+  protected readonly canCreate = computed(() => this.store.isGm() || !!this.store.campaign()?.playersCanCreateCharacters);
+  /** The player's built-so-far count against D9's cap (the server enforces it; the counter informs). */
+  protected readonly builtCount = computed(() => {
+    const me = this.store.myId();
+    return me ? (this.store.members().find((m) => m.userId === me)?.characters.length ?? 0) : 0;
+  });
   protected num = (p: TypedPage, k: string) => (p.facet?.[k] as number | string | null | undefined) ?? null;
   protected classLine(pc: TypedPage): string {
     const classes = (pc.facet?.['classes'] as { classUid: string; level: number }[] | undefined) ?? [];
@@ -70,8 +91,8 @@ export class Party {
     if (!ab) return null;
     return ['str', 'dex', 'con', 'int', 'wis', 'cha'].map((key) => ({ key, score: ab[key] ?? '—', mod: ab[key] ? signedNumber(abilityModifier(ab[key]!)) : '—' }));
   }
+  /** The builder entry (task C3.2): the campaign's ruleset-driven stepper, not a blank page. */
   protected async create() {
-    const p = await this.store.createPage({ type: 'pc', title: 'New Character' });
-    await this.router.navigate(['/c', this.store.id(), 'p', p.id]);
+    await this.router.navigate(['/c', this.store.id(), 'character', 'new']);
   }
 }

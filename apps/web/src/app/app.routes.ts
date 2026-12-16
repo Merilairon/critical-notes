@@ -65,6 +65,8 @@ export const routes: Routes = [
           { path: 'inventory', loadComponent: () => import('./play/inventory-page').then((m) => m.InventoryPage), title: 'Inventory' },
           { path: 'settings', loadComponent: () => import('./campaign/settings').then((m) => m.CampaignSettings), title: 'Settings' },
           { path: 'p/:pageId', loadComponent: () => import('./campaign/page-editor').then((m) => m.PageEditor) },
+          // The character builder (task C3.2): a GM's "New character", and a player's own while the campaign allows it (D9)
+          { path: 'character/new', loadComponent: () => import('./campaign/character/builder-page').then((m) => m.BuilderPage), title: 'New character — Critical Notes' },
           { path: 'reference', children: referenceRoutes },
           { path: 'templates', children: templateRoutes, canActivate: [gmGuard] },
           { path: 'trash', loadComponent: () => import('./campaign/trash').then((m) => m.CampaignTrash), title: 'Trash', canActivate: [gmGuard] },

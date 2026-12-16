@@ -80,6 +80,40 @@ export class SheetService {
   }
 
   /**
+   * The builder's save of a NEW character (task C3.2; C2.2): the PC page and its sheet in one
+   * transaction, the facet write-through already done when the answer arrives. A technical build error
+   * is a 400 whose details carry the field list; the caller shows it inline and retries.
+   */
+  async create(campaignId: string, input: { title?: string; build: unknown; playerUserId?: string | null }): Promise<{ page: { id: string }; sheet: SheetDto }> {
+    return firstValueFrom(
+      this.http.post<{ page: { id: string }; sheet: SheetDto }>(`${this.base(campaignId)}/characters`, input),
+    );
+  }
+
+  /**
+   * The builder's save over an EXISTING page ("Build this character", task C3.2): a full re-validation
+   * and one new revision through the same sheet-update route. The legacy facet fields the sheet never
+   * owns (`hpCurrent`, `hpTemp`, `inspiration`, `playerName`) are untouched by the write. A stale
+   * revision is a 409; the current sheet travels with it when the server has one.
+   */
+  async saveBuild(campaignId: string, pageId: string, revision: number, build: unknown): Promise<SheetDto> {
+    try {
+      const res = await firstValueFrom(
+        this.http.patch<{ sheet: SheetDto }>(`${this.base(campaignId)}/pages/${encodeURIComponent(pageId)}/sheet`, { revision, build }),
+      );
+      return res.sheet;
+    } catch (err) {
+      throw staleOrRethrow(err);
+    }
+  }
+
+  /** The page's current revision — the stale check of a legacy character's first build compares against it. */
+  async pageRevision(campaignId: string, pageId: string): Promise<number> {
+    const page = await firstValueFrom(this.http.get<{ revision: number }>(`/api/campaigns/${encodeURIComponent(campaignId)}/pages/${encodeURIComponent(pageId)}`));
+    return page.revision;
+  }
+
+  /**
    * The PDF download (C5.3's route, built in parallel): one `fetch` so the response is a file, not Angular JSON.
    * Throws with the server's readable message on any failure (permission, rate limit, a clamped-empty `pages` value).
    */

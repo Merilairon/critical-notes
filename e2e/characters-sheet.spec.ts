@@ -217,16 +217,20 @@ test("a peer tracking change reaches a second viewer live, announced as a diff",
   await viewer.close();
 });
 
-test('a legacy character shows the old form plus the honest prompt', async () => {
+test('a legacy character shows the old form, the honest prompt and the builder entry', async () => {
   const { page } = shared;
   await page.goto(`/c/${cid}/p/${legacyId}`);
   // The old PC form stays exactly where it was (the "Play details" label itself is the phone summary, hidden on desktop)
   await expect(page.locator('cn-facet-form')).toBeVisible();
   await expect(page.getByLabel('Current HP')).toBeVisible();
-  // The sheet section says what is missing and offers the (stubbed) builder entry
+  // The sheet section says what is missing and offers the builder entry (live since C3.2)
   await expect(page.getByText('This character has no structured sheet.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Build this character' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Build this character' })).toBeEnabled();
   await expect(page.getByTitle('Build this character first')).toBeDisabled();
+  // The entry opens the stepper in place, seeded from the legacy facets (a <p> headline over the page, not an <h1>)
+  await page.getByRole('button', { name: 'Build this character' }).click();
+  await expect(page.locator('cn-character-builder')).toBeVisible();
+  await expect(page.locator('cn-character-builder')).toContainText('Build this character · 2014 ruleset');
 });
 
 test('the PDF popover: a dynamic page list and the C5.3 download contract', async () => {

@@ -26,10 +26,17 @@ import { CampaignStore } from '../campaign.store';
       }
     </div>
 
-    @if (store.isGm()) {
+    @if (store.isGm() || canCreateCharacter()) {
       <div class="mt-5 flex flex-wrap gap-2">
-        @for (t of quickTypes; track t) {
-          <button type="button" class="rounded-md border border-line px-3 py-1.5 text-sm hover:border-accent touch:min-h-[44px]" (click)="create(t)">+ {{ labels[t] }}</button>
+        @if (store.isGm()) {
+          @for (t of quickTypes; track t) {
+            <button type="button" class="rounded-md border border-line px-3 py-1.5 text-sm hover:border-accent touch:min-h-[44px]" (click)="create(t)">+ {{ labels[t] }}</button>
+          }
+        }
+        @if (canCreateCharacter()) {
+          <button type="button" class="rounded-md border border-line px-3 py-1.5 text-sm hover:border-accent touch:min-h-[44px]" (click)="newCharacter()">
+            + Character<span class="sr-only"> — open the character builder</span>
+          </button>
         }
       </div>
     }
@@ -80,5 +87,12 @@ export class CampaignOverview {
   protected async create(type: PageType) {
     const page = await this.store.createPage({ type, title: `New ${PAGE_TYPE_LABELS[type]}` });
     await this.router.navigate(['/c', this.store.id(), 'p', page.id]);
+  }
+
+  /** The builder entry (task C3.2; D9 = (b)): a GM always, a player while the campaign's switch is on. */
+  protected readonly canCreateCharacter = computed(() => this.store.isGm() || !!this.store.campaign()?.playersCanCreateCharacters);
+
+  protected async newCharacter() {
+    await this.router.navigate(['/c', this.store.id(), 'character', 'new']);
   }
 }

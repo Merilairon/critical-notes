@@ -87,8 +87,12 @@ const page = (): PageDto =>
 function mount(gm = false, canEdit = true, live: { pageUpdated: ReturnType<typeof signal> } | null = null) {
   const store = {
     id: signal('c1'),
+    campaign: signal({ ruleset: '2014' }),
+    myId: () => 'u1',
     isGm: () => gm,
     canEdit: () => canEdit,
+    loadMembers: () => Promise.resolve([]),
+    toast: signal<string | null>(null),
   };
   TestBed.configureTestingModule({
     providers: [
@@ -138,16 +142,30 @@ describe('CharacterSheet states', () => {
     expect(el.textContent).toContain('Wizard 1 · Acolyte · Human');
   });
 
-  it('renders the legacy block when there is no sheet: the honest prompt, a disabled Build button and a disabled PDF', async () => {
+  it('renders the legacy block when there is no sheet: the honest prompt, the Build entry and a disabled PDF', async () => {
     const { fixture, el, http } = mount(true, true);
     http.expectOne('/api/campaigns/c1/pages/p1/sheet').flush({ sheet: null, drift: false });
     await settle();
     fixture.detectChanges();
     expect(el.textContent).toContain('This character has no structured sheet.');
+    // The builder entry is live (task C3.2): it opens the stepper in place, seeded from the legacy facets
     const build = [...el.querySelectorAll('button')].find((b) => b.textContent!.includes('Build this character'))!;
-    expect(build.disabled).toBe(true);
-    expect(el.textContent).toContain('The character builder arrives later in this release.');
+    expect(build.disabled).toBe(false);
     expect([...el.querySelectorAll('button')].find((b) => b.textContent!.includes('PDF'))!.disabled).toBe(true);
+    build.click();
+    await settle();
+    fixture.detectChanges();
+    expect(el.querySelector('cn-character-builder')).not.toBeNull();
+    // The embedded builder boots (its own surface has its own specs): options plus the three kinds lists
+    http.expectOne('/api/campaigns/c1/options').flush(OPTIONS);
+    http.expectOne('/api/reference/kinds/language?campaignId=c1').flush({ items: [] });
+    http.expectOne('/api/reference/kinds/optionalfeature?campaignId=c1').flush({ items: [] });
+    http.expectOne('/api/reference/kinds/feat?campaignId=c1').flush({ items: [] });
+    await settle();
+    fixture.detectChanges();
+    // Seeded from the legacy facet: the wizard class came over (a step heading renders)
+    expect(el.querySelector('cn-character-builder')).not.toBeNull();
+    expect(el.textContent).toContain('Build this character');
     // A viewer sees the text but not the Build entry button (D18: entry buttons render absent, not disabled)
     TestBed.resetTestingModule();
     const viewer = mount(false, false);
