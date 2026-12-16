@@ -466,10 +466,10 @@ export class CharacterService {
    * recorded gold spends nothing — the purse is the source.
    *
    * Called at creation (no previous build: everything is granted), after a build edit and after a level-up. The
-   * level-up engine (C1.3's `applyLevelUp`) has no equipment handling today, so a level-up's merged build is
-   * structurally unchanged in equipment and the grant there is a no-op today; the multiclass kit/line grant step
-   * is reserved for C4.1's level-up work, which will land its choices in `build.equipment` — this rule then
-   * grants exactly the new entries.
+   * level-up engine (C1.3's `applyLevelUp`) never changes equipment: a level-up grants no gear, and a multiclass
+   * entry deliberately grants no starting equipment either (C0.3 §10 "Not gained" — the wizard's honest list);
+   * the grant call after a level-up is therefore a structural no-op today, kept so that any future level-up
+   * that ever records equipment entries is granted exactly the new ones under this same rule.
    *
    * An entry whose uid does not resolve in the data (the index changed under the sheet between validation and the
    * grant; the validator refuses unknown uids, so the routes cannot reach this) is granted ANYWAY, with a marker in

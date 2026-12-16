@@ -740,6 +740,28 @@ describe('level-up: apply (§12)', () => {
     expect(feat.warnings.some((w) => w.code === 'asi-unrecorded')).toBe(false);
   });
 
+  it('passing/failing: a level-locked prepared list is SET wholesale; a restLong caster refuses the set', () => {
+    // The tidecaller's list changes only on level-up (C0.3 §7.2): the wizard's spell step edits it in place
+    const pactSheet = V(
+      baseBuild({
+        abilities: { str: 8, dex: 13, con: 14, int: 12, wis: 10, cha: 16 },
+        classes: [{ classUid: uid.tidecaller, level: 4 }],
+        hpMethod: [{ level: 2, method: 'average' }, { level: 3, method: 'average' }, { level: 4, method: 'average' }],
+        spells: { known: [], prepared: [uid.spell.gust, uid.spell.spark] },
+      }),
+    ).sheet;
+    const plan = planLevelUp(pactSheet, uid.tidecaller, content, RULESET_2014);
+    expect(plan.spellChoice.preparedSet).toBe(true);
+    const set = apply(pactSheet, { classUid: uid.tidecaller, hp: { method: 'average' }, spellsPreparedSet: [uid.spell.gust] });
+    expect(set.errors).toEqual([]);
+    expect(set.sheet.build.spells!.prepared).toEqual([uid.spell.gust]); // wholesale: the old entries are gone
+    // The bladeslinger's list re-prepares on a long rest — the set is refused, nothing was applied
+    const sheet3 = V(leveledBuild(3)).sheet;
+    const refused = apply(sheet3, { classUid: uid.bladeslinger, hp: { method: 'average' }, spellsPreparedSet: [uid.spell.gust] });
+    expect(refused.errors.some((e) => e.code === 'invalid-field' && e.field === 'choices.spellsPreparedSet')).toBe(true);
+    expect(refused.sheet).toBe(sheet3);
+  });
+
   it('passing: a multiclass level-up grants no max-die level for the new class', () => {
     const sheet = V(baseBuild()).sheet;
     const result = apply(sheet, { classUid: uid.riverwarden, hp: { method: 'average' } });

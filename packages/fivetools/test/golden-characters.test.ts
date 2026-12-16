@@ -24,6 +24,7 @@ import {
   indexCharacterContent,
   planLevelUp,
   readClass,
+  readFeat,
   validateBuild,
   type CharacterContent,
 } from '../src/character/index';
@@ -400,4 +401,92 @@ describe.skipIf(!hasData)('golden characters (C1.4)', () => {
       }
     }
   });
+
+  // region C4.1: the level-up reachability walk (levels 1 to 20 for every golden character)
+
+  // 40 characters × up to 19 level-ups against the real data (the wizard's own UI evidence covers a
+  // sampled subset in the browser; this is the "rest through the endpoint tests" half of the acceptance
+  // criterion). Pure engine over the real data: about a second per ruleset, so it runs in every gate.
+  describe.skipIf(!hasData)('level-up reachability (C4.1)', () => {
+    /** Answers every choice a plan lists with its first legal option — success is the point, not taste. */
+    const autoChoices = (sheet: CharacterSheet, plan: ReturnType<typeof planLevelUp>): LevelUpChoices => {
+      const spells = (sheet.build?.spells ?? {}) as { cantrips?: string[]; known?: string[]; prepared?: string[]; invocations?: string[] };
+      // LevelUpChoices is readonly; the walk assigns its answers field by field
+      const choices: { -readonly [K in keyof LevelUpChoices]: LevelUpChoices[K] } = { classUid: plan.classUid!, hp: { method: 'average' } };
+      if (plan.subclassChoice.required && plan.subclassChoice.options.length) choices.subclassUid = plan.subclassChoice.options[0]!.uid;
+      if (plan.asiChoice) choices.asi = [{ ability: 'str', amount: 2 }];
+      if (plan.featChoice) {
+        const wanted = new Set(plan.featChoice.categories.map((c) => c.toLowerCase()));
+        const feat = world.content.feats.map(readFeat).find((f) => f.categories.some((c) => wanted.has(c.toLowerCase())));
+        if (feat) choices.feat = { uid: feat.uid, name: feat.name };
+      }
+      const maxSlot = Math.max(
+        ...(plan.spellChoice.newSlots ?? []).reduce<number[]>((levels, count, i) => (count > 0 ? [...levels, i + 1] : levels), []),
+        plan.spellChoice.pact?.slotLevel ?? 0,
+      );
+      const ofLevel = (level: number, exclude: readonly string[]): string[] =>
+        plan.spellChoice.list.filter((s) => s.level === level && !exclude.includes(s.uid)).map((s) => s.uid);
+      const take = (need: number, exclude: readonly string[]): string[] => {
+        const out: string[] = [];
+        for (let level = 0; level <= Math.max(maxSlot, 1) && out.length < need; level++) out.push(...ofLevel(level, [...exclude, ...out]).slice(0, need - out.length));
+        return out;
+      };
+      if (plan.spellChoice.cantrips != null) {
+        const need = plan.spellChoice.cantrips - (spells.cantrips?.length ?? 0);
+        if (need > 0) choices.cantrips = take(need, spells.cantrips ?? []);
+      }
+      if (plan.spellChoice.known != null) {
+        const need = plan.spellChoice.known - (spells.known?.length ?? 0);
+        if (need > 0) choices.spellsKnown = take(need, spells.known ?? []);
+      }
+      if (plan.spellChoice.prepared != null) {
+        const need = plan.spellChoice.prepared - (spells.prepared?.length ?? 0);
+        if (plan.spellChoice.preparedSet) choices.spellsPreparedSet = [...(spells.prepared ?? []), ...take(Math.max(0, need), spells.prepared ?? [])];
+        else if (need > 0) choices.spellsPrepared = take(need, spells.prepared ?? []);
+      }
+      if (plan.spellChoice.invocations != null) {
+        const need = plan.spellChoice.invocations - (spells.invocations?.length ?? 0);
+        if (need > 0) {
+          const offered = plan.features.flatMap((f) => f.offers.filter((o) => o.featureTypes.some((t) => t.toLowerCase() === 'ei')).flatMap((o) => o.options));
+          choices.invocations = offered.filter((o) => !(spells.invocations ?? []).includes(o.uid)).slice(0, need).map((o) => o.uid);
+        }
+      }
+      for (const offer of plan.features.flatMap((f) => f.offers)) {
+        if (offer.featureTypes.some((t) => t.toLowerCase() === 'pb') && offer.options.length) choices.pact = offer.options[0]!.uid;
+        if (offer.featureTypes.some((t) => t.toLowerCase().startsWith('fs')) && offer.options.length) choices.fightingStyle = offer.options[0]!.uid;
+      }
+      return choices;
+    };
+
+    for (const rulesetId of ['2014', '2024'] as const) {
+      const ruleset = rulesetOf(rulesetId);
+      it(`${rulesetId}: every golden character reaches level 20 through plan/apply`, () => {
+        const failures: string[] = [];
+        for (const golden of GOLDEN_CHARACTERS[rulesetId]) {
+          let sheet = validateBuild(golden.build, ruleset, world.content).sheet;
+          const advance = sheet.build!.classes[0]!.classUid;
+          while ((sheet.derived.level ?? 0) < 20) {
+            const plan = planLevelUp(sheet, advance, world.content, ruleset);
+            if (plan.errors.length) {
+              failures.push(`${golden.id} level ${plan.level}: plan errors ${JSON.stringify(plan.errors)}`);
+              break;
+            }
+            const result = applyLevelUp(sheet, autoChoices(sheet, plan), world.content, ruleset);
+            if (result.errors.length) {
+              failures.push(`${golden.id} level ${plan.level}: apply errors ${JSON.stringify(result.errors)}`);
+              break;
+            }
+            if (result.sheet.derived.level !== plan.level) {
+              failures.push(`${golden.id}: apply produced level ${result.sheet.derived.level}, the plan said ${plan.level}`);
+              break;
+            }
+            sheet = result.sheet;
+          }
+        }
+        expect(failures, failures.join('\n')).toEqual([]);
+      }, 240_000);
+    }
+  });
+
+  // endregion
 });

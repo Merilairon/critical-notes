@@ -389,6 +389,9 @@ export interface LevelUpChoices {
   readonly cantrips?: readonly string[];
   readonly spellsKnown?: readonly string[];
   readonly spellsPrepared?: readonly string[];
+  /** The WHOLESALE prepared list for a level-locked caster (C0.3 §7.2 `preparedSpellsChange: level`): the wizard's
+   *  spell step edits the list in place (add and remove); the merge-style `spellsPrepared` stays for restLong casters. */
+  readonly spellsPreparedSet?: readonly string[];
   readonly invocations?: readonly string[];
   readonly pact?: string;
   readonly fightingStyle?: string;
@@ -431,7 +434,13 @@ export interface LevelUpPlan {
     readonly knownFixed: number | null;
     readonly newSlots: readonly number[] | null;
     readonly pact: { readonly slots: number; readonly slotLevel: number } | null;
+    /** The pact table's invocation allowance at the new class level (a Warlock's count-driven step). */
+    readonly invocations: number | null;
     readonly timing: 'restLong' | 'level' | null;
+    /** The class's spell list (names and levels only, uids the wizard picks with) — campaign-visible through the caller's content. */
+    readonly list: readonly { uid: string; name: string; level: number }[];
+    /** True for a level-locked prepared list: the wizard's spell step sends the WHOLE new list (`spellsPreparedSet`). */
+    readonly preparedSet: boolean;
   };
   /** Multiclass entry: the prerequisite check result and the proficiencies-gained preview. */
   readonly multiclass: {

@@ -7,6 +7,7 @@ import { CampaignStore } from '../campaign.store';
 import { LiveService } from '../live/live.service';
 import { errorMessage } from '../../core/http.interceptor';
 import { CharacterBuilder } from './builder';
+import { LevelUp } from './level-up';
 import { SheetService, StaleSheetError } from './sheet.service';
 import { SheetPdf } from './sheet-pdf';
 import { TrackingBand } from './tracking-band';
@@ -52,7 +53,7 @@ const intOf = (v: string): number | null => (/^[+-]?\d+$/.test(v.trim()) ? Numbe
  */
 @Component({
   selector: 'cn-character-sheet',
-  imports: [RouterLink, CharacterBuilder, TrackingBand, SheetPdf],
+  imports: [RouterLink, CharacterBuilder, TrackingBand, SheetPdf, LevelUp],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="sr-only" role="status" aria-live="polite">{{ announcement() }}</div>
@@ -123,8 +124,7 @@ const intOf = (v: string): number | null => (/^[+-]?\d+$/.test(v.trim()) ? Numbe
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                   @if (canEdit()) {
-                    <button type="button" class="cn-btn" disabled aria-describedby="cn-levelup-later" title="The level-up wizard arrives later in this release">Level up</button>
-                    <span id="cn-levelup-later" class="text-xs text-muted">The level-up wizard arrives later in this release.</span>
+                    <button #levelUpButton type="button" class="cn-btn" (click)="openLevelUp($any($event.currentTarget))">Level up</button>
                   }
                   <button
                     #pdfButton
@@ -314,6 +314,18 @@ const intOf = (v: string): number | null => (/^[+-]?\d+$/.test(v.trim()) ? Numbe
         (failed)="onFailed($event)"
       />
     }
+    @if (levelUpOpen() && read() && options(); as opts) {
+      <cn-level-up
+        [campaignId]="store.id()!"
+        [sheet]="read()!.sheet"
+        [options]="opts"
+        [opener]="levelUpOpener"
+        (done)="levelUpOpen.set(false)"
+        (saved)="onLevelUpSaved($event)"
+        (stale)="onStale($event)"
+        (failed)="onFailed($event)"
+      />
+    }
   `,
 })
 export class CharacterSheet {
@@ -336,25 +348,33 @@ export class CharacterSheet {
   protected readonly collapsible = this.layout.phone;
   protected readonly open = signal(false);
   protected readonly pdfOpen = signal(false);
+  /** The level-up wizard is open (C4.1); only an editor can open it (D18: a viewer sees no button). */
+  protected readonly levelUpOpen = signal(false);
   /** The builder is open over this legacy page ("Build this character", task C3.2). */
   protected readonly building = signal(false);
   protected readonly gmSaved = signal(false);
   private pdfOpener: HTMLElement | null = null;
+  private levelUpOpener: HTMLElement | null = null;
   private gmDraft: string | null = null;
   private gmTimer: ReturnType<typeof setTimeout> | undefined;
   private gmSavedTimer: ReturnType<typeof setTimeout> | undefined;
 
+  /** The page's id alone: a computed, so a page-object swap that keeps the id (a peer's body edit, the
+   * editor's own save) does not re-run the load below — the sheet section stays mounted, and an open
+   * level-up wizard is never destroyed mid-flow by an unrelated page-body save. */
+  private readonly pageId = computed(() => this.page().id);
+
   constructor() {
     // Load (and reload) the sheet of the page shown; the campaign id and page id are the only dependencies
     effect(() => {
-      const id = this.page().id;
+      const id = this.pageId();
       const campaignId = this.store.id();
       if (campaignId) untracked(() => void this.load(campaignId, id));
     });
     // A peer's committed sheet or tracking write: refetch and announce diffs only, never the whole sheet
     effect(() => {
       const updated = this.live?.pageUpdated();
-      const id = this.page().id;
+      const id = this.pageId();
       const campaignId = this.store.id();
       if (!updated || updated.pageId !== id || !campaignId || this.state() !== 'ready') return;
       untracked(() => void this.refresh(campaignId, id, true));
@@ -507,6 +527,19 @@ export class CharacterSheet {
   protected openPdf(button: HTMLElement) {
     this.pdfOpener = button;
     this.pdfOpen.set(true);
+  }
+
+  /** "Level up" (C4.1, D12): the wizard dialog opens with the fresh sheet's revision. */
+  protected openLevelUp(button: HTMLElement) {
+    this.levelUpOpener = button;
+    this.levelUpOpen.set(true);
+  }
+
+  /** A level-up landed: adopt the answer, announce it, and let the page's live stream tell other viewers. */
+  protected onLevelUpSaved(sheet: SheetDto) {
+    this.alert.set('');
+    this.read.update((r) => (r && r.sheet.pageId === sheet.pageId ? { ...r, sheet } : r));
+    this.announce(`Level ${Number(rec(sheet.derived)['level']) || ''} reached.`);
   }
 
   /** The band's own write landed: adopt the answer and announce the sentence (empty-then-set, so identical sentences re-announce). */

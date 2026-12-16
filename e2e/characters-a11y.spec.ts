@@ -98,3 +98,33 @@ for (const theme of THEMES) {
     });
   }
 }
+
+// The level-up wizard (C4.1): the dialog states axe must see — the entry phase, a choice step, the
+// summary. One theme per state keeps the run short; the keyboard flow itself is e2e/characters-levelup.spec.ts.
+for (const theme of THEMES) {
+  test(`axe: the level-up wizard's entry and steps, ${theme} theme — 0 violations`, async ({ page }) => {
+    const fresh = await themedPage(page, theme, VIEWPORTS[0]);
+    try {
+      await openSheet(fresh, `/c/${cid}/p/${charId}`);
+      await fresh.locator('cn-character-sheet').getByRole('button', { name: 'Level up' }).click();
+      const dialog = fresh.getByRole('dialog', { name: /Level up/ });
+      await expect(dialog).toContainText('Choose how this character advances.');
+      await expect(fresh.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^(?!.*dark)/);
+      let results = await new AxeBuilder({ page: fresh }).include('cn-level-up').analyze();
+      expect(results.violations, results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`).join('\n')).toEqual([]);
+      // The loaded state: a subclass level (Wizard 1→2) exercises the radio step, the spell step and the summary
+      await dialog.getByRole('radio', { name: 'Advance in Wizard' }).click();
+      await expect(dialog).toContainText('Step 1 of 5 · What changes');
+      for (const label of ['Subclass', 'Spells', 'Hit points', 'Summary']) {
+        await dialog.getByRole('button', { name: new RegExp(`Next: ${label}`) }).click();
+      }
+      await expect(dialog).toContainText('Step 5 of 5 · Summary');
+      results = await new AxeBuilder({ page: fresh }).include('cn-level-up').analyze();
+      expect(results.violations, results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`).join('\n')).toEqual([]);
+      await fresh.keyboard.press('Escape'); // the draft is kept (D10) — harmless: this page is not reused
+      await expect(dialog).toHaveCount(0);
+    } finally {
+      await fresh.close();
+    }
+  });
+}

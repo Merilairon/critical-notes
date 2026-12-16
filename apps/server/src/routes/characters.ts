@@ -150,6 +150,8 @@ const levelUpChoicesInput = z.object({
   cantrips: z.array(z.string().max(300)).max(20).optional(),
   spellsKnown: z.array(z.string().max(300)).max(100).optional(),
   spellsPrepared: z.array(z.string().max(300)).max(100).optional(),
+  /** The wholesale prepared list of a level-locked caster (the engine refuses it for a restLong caster). */
+  spellsPreparedSet: z.array(z.string().max(300)).max(100).optional(),
   invocations: z.array(z.string().max(300)).max(20).optional(),
   pact: z.string().max(300).optional(),
   fightingStyle: z.string().max(100).optional(),

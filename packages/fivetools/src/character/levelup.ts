@@ -13,7 +13,9 @@
  */
 import type { Ruleset } from '../ruleset/index';
 import type { CharacterContent } from './content';
+import { classSpellList } from './content';
 import { readClass } from './class';
+import { readSpell } from './spell-item';
 import { int, isStr, key } from './parse';
 import type { ClassOptions, LevelPlan } from './types';
 import { validateBuild } from './validate';
@@ -90,7 +92,7 @@ const emptyPlan = (errors: readonly BuildError[], warnings: readonly SheetWarnin
   subclassChoice: { required: false, options: [] },
   asiChoice: false,
   featChoice: null,
-  spellChoice: { classUid: null, cantrips: null, known: null, prepared: null, knownFixed: null, newSlots: null, pact: null, timing: null },
+  spellChoice: { classUid: null, cantrips: null, known: null, prepared: null, knownFixed: null, newSlots: null, pact: null, invocations: null, timing: null, list: [], preparedSet: false },
   multiclass: null,
   markers: [],
 });
@@ -190,7 +192,7 @@ export function planLevelUp(sheet: CharacterSheet, classUid: string, content: Ch
   const info = options.spellcasting;
   const at = (table: readonly number[] | null, cl: number): number | null =>
     table && cl >= 1 && cl <= table.length ? table[cl - 1]! : null;
-  const timing = info.prepared?.change ?? (info.known ? 'level' : ruleset.character.defaultPreparedChange);
+  const timing = preparedTiming(options, ruleset);
   let knownFixed: number | null = null;
   if (info.knownFixed) knownFixed = info.knownFixed.slice(0, classLevel).reduce((sum, v) => sum + (v ?? 0), 0);
   let prepared: number | null = null;
@@ -220,7 +222,17 @@ export function planLevelUp(sheet: CharacterSheet, classUid: string, content: Ch
     knownFixed,
     newSlots: plan.spellcasting?.slots ?? null,
     pact: pactRow ? { slots: pactRow.slots, slotLevel: pactRow.slotLevel } : null,
+    // The pact table's invocation allowance at the new class level (the count-driven invocation step)
+    invocations: info.pactTable?.[classLevel - 1]?.invocations ?? null,
     timing,
+    // The wizard's pick lists (D16): the class's own spells with their levels, names only — never rules text
+    list: classSpellList(options.name, options.source, content).map((spell) => ({
+      uid: spell.uid,
+      name: spell.name,
+      level: readSpell(spell).level ?? 0,
+    })),
+    // A level-locked prepared list changes wholesale inside the wizard's spell step (spellsPreparedSet)
+    preparedSet: timing === 'level' && prepared != null,
   };
   const featChoice = plan.featOffers.length
     ? { required: true, categories: [...new Set(plan.featOffers.flatMap((o) => o.categories))] }
@@ -267,6 +279,10 @@ function applyScores(abilities: Record<string, number>, picks: readonly { abilit
 const mergeSpellList = (list: readonly string[] | undefined, add: readonly string[] | undefined): string[] => [
   ...new Set([...(Array.isArray(list) ? list : []), ...(Array.isArray(add) ? add.filter(isStr) : [])]),
 ];
+
+/** When a caster's prepared list may change: from its data, else the class model, else the ruleset default. */
+const preparedTiming = (options: ClassOptions, ruleset: Ruleset): 'restLong' | 'level' | null =>
+  options.spellcasting.prepared?.change ?? (options.spellcasting.known ? 'level' : ruleset.character.defaultPreparedChange);
 
 /**
  * Merges the choices into the build and re-derives the sheet. The level-up log gains its entry
@@ -322,6 +338,11 @@ export function applyLevelUp(sheet: CharacterSheet, choices: LevelUpChoices, con
   if (method === 'manual' && (value == null || value < 1 || (faces != null && value > faces + 5))) {
     errors.push({ code: 'out-of-range', message: `the manual hp gain ${String(hp?.value)} is out of range`, field: 'choices.hp.value' });
   }
+  // The wholesale prepared list of a level-locked caster (the wizard's spell step edits it in place): the
+  // timing gates it — a restLong caster's list never changes here, so the answer is an error, not a silent write.
+  if (raw.spellsPreparedSet != null && preparedTiming(options, ruleset) !== 'level') {
+    errors.push({ code: 'invalid-field', message: `${options.name}'s prepared list changes on a long rest; a level-up can only add to it`, field: 'choices.spellsPreparedSet' });
+  }
   if (errors.length) return { sheet, errors, warnings };
 
   // Merge the choices into a new build (the build is the stored truth; the derived is recomputed).
@@ -361,6 +382,8 @@ export function applyLevelUp(sheet: CharacterSheet, choices: LevelUpChoices, con
   if (raw.cantrips != null) spells.cantrips = mergeSpellList(spells.cantrips, raw.cantrips);
   if (raw.spellsKnown != null) spells.known = mergeSpellList(spells.known, raw.spellsKnown);
   if (raw.spellsPrepared != null) spells.prepared = mergeSpellList(spells.prepared, raw.spellsPrepared);
+  // The gate ran above: a level-locked caster's whole list is replaced (the wizard's step edits in place)
+  if (raw.spellsPreparedSet != null) spells.prepared = [...new Set(raw.spellsPreparedSet.filter(isStr))];
   if (raw.invocations != null) spells.invocations = mergeSpellList(spells.invocations, raw.invocations);
   if (raw.pact != null && isStr(raw.pact)) spells.pact = raw.pact;
   if (raw.fightingStyle != null && isStr(raw.fightingStyle)) spells.fightingStyle = raw.fightingStyle;

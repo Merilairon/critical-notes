@@ -98,10 +98,9 @@ test('the sheet renders for a sheet-backed character', async () => {
   await expect(sheet.getByText('Fire Bolt')).toBeVisible();
   // Every derived number shows the rule behind it as title text
   await expect(sheet.locator('[title*="modifier"]')).not.toHaveCount(0);
-  // The GM sees the GM notes; the disabled Level up button carries its honest reason
+  // The GM sees the GM notes; the Level up entry is live for an editor (C4.1, D12)
   await expect(sheet.getByRole('heading', { name: 'GM notes' })).toBeVisible();
-  await expect(sheet.getByRole('button', { name: 'Level up' })).toBeDisabled();
-  await expect(sheet.getByText('The level-up wizard arrives later in this release.')).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Level up' })).toBeEnabled();
   // Equipment is a view over the inventory (C0.4 §4): an empty one says so, and the inventory is linked
   await expect(sheet.getByRole('link', { name: 'inventory' })).toBeVisible();
   await expect(sheet.getByText('Nothing yet.')).toBeVisible();

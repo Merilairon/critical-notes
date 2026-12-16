@@ -114,6 +114,29 @@ export class SheetService {
   }
 
   /**
+   * The level-up plan (C4.1): the server computes it over the campaign's visible content, so every list
+   * it offers (subclasses, the class's spells, invocations, pacts) is policy-safe by construction.
+   */
+  async levelUpPreview(campaignId: string, pageId: string, classUid: string): Promise<unknown> {
+    const res = await firstValueFrom(
+      this.http.post<{ plan: unknown }>(`${this.base(campaignId)}/pages/${encodeURIComponent(pageId)}/level-up/preview`, { classUid }),
+    );
+    return res.plan;
+  }
+
+  /** One level-up (C4.1): the wizard's confirmed choices; a 409 carries the current sheet (the choices are kept, never replayed). */
+  async levelUp(campaignId: string, pageId: string, revision: number, choices: unknown): Promise<SheetDto> {
+    try {
+      const res = await firstValueFrom(
+        this.http.post<{ sheet: SheetDto }>(`${this.base(campaignId)}/pages/${encodeURIComponent(pageId)}/level-up`, { revision, choices }),
+      );
+      return res.sheet;
+    } catch (err) {
+      throw staleOrRethrow(err);
+    }
+  }
+
+  /**
    * The PDF download (C5.3's route, built in parallel): one `fetch` so the response is a file, not Angular JSON.
    * Throws with the server's readable message on any failure (permission, rate limit, a clamped-empty `pages` value).
    */

@@ -244,14 +244,25 @@ describe('CharacterSheet ready state', () => {
     expect(el2.querySelector('cn-tracking-band')!.textContent).toContain('Only the owner or the GM may change this during play');
   });
 
-  it('says the honest reason on the disabled Level up button', async () => {
+  it('opens the level-up wizard for an editor (C4.1), not for a viewer (D18)', async () => {
     const { fixture, el, http } = mount(true, true);
     await flushReady(http);
     await settle();
     fixture.detectChanges();
     const levelUp = [...el.querySelectorAll('button')].find((b) => b.textContent!.includes('Level up'))!;
-    expect(levelUp.disabled).toBe(true);
-    expect(el.textContent).toContain('The level-up wizard arrives later in this release.');
+    expect(levelUp.disabled).toBe(false);
+    levelUp.click();
+    await settle();
+    fixture.detectChanges();
+    // The wizard dialog opens with the entry phase (the plan has not been asked for yet)
+    expect(el.querySelector('cn-level-up')).not.toBeNull();
+    expect(el.textContent).toContain('Choose how this character advances.');
+    TestBed.resetTestingModule();
+    const viewer = mount(false, false);
+    await flushReady(viewer.http);
+    await settle();
+    viewer.fixture.detectChanges();
+    expect([...viewer.el.querySelectorAll('button')].some((b) => b.textContent!.includes('Level up'))).toBe(false);
   });
 });
 
