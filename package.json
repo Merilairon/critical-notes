@@ -25,6 +25,7 @@
     "data:update": "bash scripts/data-update.sh"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
     "@modelcontextprotocol/client": "2.3.1",
     "@playwright/test": "1.63.0",

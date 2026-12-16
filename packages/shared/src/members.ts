@@ -7,8 +7,10 @@ export interface MemberDto {
   displayName: string;
   role: CampaignRole;
   joinedAt: number;
-  /** Player characters assigned to this member. */
+  /** Player characters assigned to this member (projected to what the viewer can see). */
   characters: { pageId: string; title: string }[];
+  /** How many characters the member has, before the projection — the D9 cap's basis, so the player's counter agrees with the server. */
+  characterCount?: number;
 }
 
 export const updateMemberInput = z.object({ role: z.enum(['codm', 'player']) });

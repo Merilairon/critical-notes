@@ -10,7 +10,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { expect, test, type Browser, type BrowserContext, type Locator } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { PLAYER_STATE } from './env';
 import { api, baseUrl, confirmDialog, PHONE_DEVICE, sharedPage } from './support';
 import { expectNoSidewaysScroll, smallFields, smallTargets } from './phone-checks';
@@ -88,6 +88,20 @@ async function assignStandardArray(builder: Locator, scores: [string, string][])
   }
 }
 
+/**
+ * Keyboard-only selection (C3.2's "keyboard-only completion"): arrows a focused native select until
+ * the wanted label is chosen — no mouse, no `selectOption`. Reads the live selection between presses.
+ */
+async function chooseByKeyboard(page: Page, select: Locator, label: string) {
+  await select.focus();
+  for (let i = 0; i < 30; i++) {
+    const current = await select.evaluate((el: HTMLSelectElement) => el.selectedOptions[0]?.textContent ?? '');
+    if (current === label) return;
+    await page.keyboard.press('ArrowDown');
+  }
+  throw new Error(`the keyboard never reached "${label}"`);
+}
+
 test.afterAll(async () => playerContext?.close());
 
 test('seed: a 2024 campaign with a player, a 2014 campaign with a legacy character', async ({ browser }) => {
@@ -163,7 +177,9 @@ test('the 2024 happy path: a level-1 Fighter through the whole stepper, saved to
   // The persisted-warning summary (D9) and the honest entry that rode the build
   await expect(sheet.getByText(/^△ \d+ warnings/)).toBeVisible();
   await expect(sheet.getByRole('heading', { name: 'Rule warnings' })).toBeVisible();
-  await expect(sheet.getByText('1 skill choices not made')).toBeVisible();
+  // The message rides the bottom list AND the Skills heading's △ chip (its screen-reader text), so .first()
+  await expect(sheet.getByText('1 skill choices not made').first()).toBeVisible();
+  await expect(sheet.locator('h3', { hasText: 'Skills' }).locator('.cn-badge-plain[title="1 skill choices not made"]')).toBeVisible();
 });
 
 test('the keyboard and focus contract: a step change moves focus to the heading and announces it, the panel focuses fields', async () => {
@@ -185,6 +201,56 @@ test('the keyboard and focus contract: a step change moves focus to the heading 
   await builder.getByRole('button', { name: 'Discard draft' }).click();
   await confirmDialog(shared.page, 'Discard');
   expect(await shared.page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('cn-bld-')))).toEqual([]);
+});
+
+test('keyboard-only completion: a whole build through arrows, Space, Enter and typing — never a mouse', async () => {
+  const { page } = shared;
+  const builder = await openBuilder(cid24);
+  await expect(builder.getByRole('heading', { name: 'Step 1 of 5 — Class' })).toBeVisible();
+
+  // The class: a focused select, driven with ArrowDown until Fighter is the chosen option
+  await chooseByKeyboard(page, builder.getByLabel('Class'), 'Fighter');
+  await expect(builder.getByText('Hit die d10')).toBeVisible();
+  await builder.getByRole('button', { name: /Next: Origin/ }).focus();
+  await page.keyboard.press('Enter');
+  await expect(builder.getByRole('heading', { name: 'Step 2 of 5 — Origin' })).toBeFocused();
+
+  // The origin rides as warnings (warn-only, D11): straight on to the scores
+  await builder.getByRole('button', { name: /Next: Ability scores/ }).focus();
+  await page.keyboard.press('Enter');
+  await expect(builder.getByRole('heading', { name: 'Step 3 of 5 — Ability scores' })).toBeFocused();
+  await builder.getByLabel('Standard array').focus();
+  await page.keyboard.press('Space');
+  for (const [ability, score] of [
+    ['Strength', '15'],
+    ['Dexterity', '14'],
+    ['Constitution', '13'],
+    ['Intelligence', '8'],
+    ['Wisdom', '10'],
+    ['Charisma', '12'],
+  ] as [string, string][]) {
+    await chooseByKeyboard(page, builder.getByLabel(ability), score);
+  }
+  await expect(builder.getByText(/Totals:/)).toContainText('Strength 15');
+
+  // Alignment and the name: focused inputs, filled by typing
+  await builder.getByRole('button', { name: /Next: Alignment/ }).focus();
+  await page.keyboard.press('Enter');
+  await builder.getByLabel('Alignment (typed — the engine does not check it)').focus();
+  await page.keyboard.type('a keyboard outlook');
+  await builder.getByRole('button', { name: /Next: Details/ }).focus();
+  await page.keyboard.press('Enter');
+  await builder.getByLabel('Name').focus();
+  await page.keyboard.type('Key the Unmouseable');
+
+  // Save with Enter, and the sheet of the new page arrives
+  const save = builder.getByRole('button', { name: 'Save character' });
+  await save.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Character created')).toBeVisible();
+  await page.waitForURL(new RegExp(`/c/${cid24}/p/`));
+  const sheet = page.locator('cn-character-sheet');
+  await expect(sheet.getByRole('heading', { name: /Fighter 1/ })).toBeVisible();
 });
 
 test('the warn-only save: a rule-breaking pick saves and the sheet carries the chip', async () => {
@@ -214,7 +280,7 @@ test('the warn-only save: a rule-breaking pick saves and the sheet carries the c
   // The save succeeded and the warning persisted to the sheet (D9: it stays on the sheet)
   const sheet = page.locator('cn-character-sheet');
   await expect(sheet.getByRole('heading', { name: 'Fighter 1 · Acolyte · Human' })).toBeVisible();
-  await expect(sheet.getByText(/27-point budget/)).toBeVisible();
+  await expect(sheet.getByText(/27-point budget/).first()).toBeVisible();
 });
 
 test('the 2014 path: species first, the merged subrace picker, equipment lines and rolled gold', async () => {
@@ -223,7 +289,7 @@ test('the 2014 path: species first, the merged subrace picker, equipment lines a
   await expect(builder.getByRole('heading', { level: 1 })).toHaveText('New character · 2014 ruleset');
   // The 2014 step list (D1): species first, and the subrace folded into the picker (D10)
   const rail = builder.getByRole('navigation', { name: 'Steps' });
-  for (const label of ['1 Species', '2 Class', '3 Ability scores', '4 Background', '5 Equipment', '6 Details']) {
+  for (const label of ['1 Species', '2 Class', '3 Ability scores', '4 Background', '5 Equipment', '6 Alignment', '7 Details']) {
     await expect(rail).toContainText(label);
   }
   const species = builder.getByLabel('Species');
@@ -263,6 +329,9 @@ test('the 2014 path: species first, the merged subrace picker, equipment lines a
   await builder.getByRole('button', { name: 'Roll gold' }).click();
   const gold = builder.getByLabel('Gold in gold pieces');
   await expect(gold).not.toBeEmpty();
+  // The alignment step exists in 2014 too (C0.3 §1): typed free text, never checked (tier B)
+  await builder.getByRole('button', { name: /Next: Alignment/ }).click();
+  await builder.getByLabel('Alignment (typed — the engine does not check it)').fill('a test outlook');
   await builder.getByRole('button', { name: /Next: Details/ }).click();
   await builder.getByLabel('Name').fill('Tim the Old-Fashioned');
   await builder.getByRole('button', { name: 'Save character' }).click();
@@ -314,7 +383,7 @@ test("the player path: D9's switch and cap govern the entry, and a player create
   await player.goto(`/c/${cid24}/party`);
   // The entry is visible while the campaign allows it, with the cap counter
   await expect(player.getByRole('button', { name: '+ Character', exact: true })).toBeVisible();
-  await expect(player.getByText('0 of 3 characters built')).toBeVisible();
+  await expect(player.getByText('0 of 3 characters')).toBeVisible();
   await player.getByRole('button', { name: '+ Character', exact: true }).click();
   await player.waitForURL(`**/c/${cid24}/character/new`);
   const builder = player.locator('cn-character-builder');
@@ -343,7 +412,7 @@ test("the player path: D9's switch and cap govern the entry, and a player create
 
   // The counter moved; the switch off removes the entry (D9: players see it only while allowed)
   await player.goto(`/c/${cid24}/party`);
-  await expect(player.getByText('1 of 3 characters built')).toBeVisible();
+  await expect(player.getByText('1 of 3 characters')).toBeVisible();
   await api(shared.page, 'PATCH', `/api/campaigns/${cid24}`, { playersCanCreateCharacters: false });
   await player.goto(`/c/${cid24}/party`);
   await expect(player.getByRole('button', { name: '+ Character', exact: true })).toHaveCount(0);
@@ -376,6 +445,7 @@ test("the legacy adoption: \"Build this character\" seeds the stepper from the o
   await expect(builder.getByLabel('Strength')).toHaveValue('15');
   await builder.getByRole('button', { name: /Next: Background/ }).click();
   await builder.getByRole('button', { name: /Next: Equipment/ }).click();
+  await builder.getByRole('button', { name: /Next: Alignment/ }).click();
   await builder.getByRole('button', { name: /Next: Details/ }).click();
   await builder.getByRole('button', { name: 'Save character sheet' }).click();
   // The sheet replaced the legacy block in place, and the facet's tracking numbers never moved
@@ -400,7 +470,7 @@ test('the phone stepper: 390 and 320 px (D22: the counter, dots, Back/Next in fl
     const builder = phone.locator('cn-character-builder');
     await expect(builder.getByRole('heading', { level: 1 })).toBeVisible();
     // The collapsed rail: "Step k of n", the dots, and the Steps button
-    await expect(builder.getByText(/^Step 1 of 6 · Species$/)).toBeVisible();
+    await expect(builder.getByText(/^Step 1 of 7 · Species$/)).toBeVisible();
     await expect(builder.getByRole('button', { name: /^Steps/ })).toBeVisible();
     // The rule-check panel is the block under the step title, collapsed to its counts line
     const panel = builder.locator('cn-rule-check-panel');
@@ -410,7 +480,7 @@ test('the phone stepper: 390 and 320 px (D22: the counter, dots, Back/Next in fl
     // Back/Next sit in the flow (D22): no fixed bottom bar — the buttons scroll with the step
     await expect(builder.getByRole('button', { name: /^Back/ })).toBeVisible();
     await builder.getByRole('button', { name: /Next: Class/ }).click();
-    await expect(builder.getByText(/^Step 2 of 6 · Class$/)).toBeVisible();
+    await expect(builder.getByText(/^Step 2 of 7 · Class$/)).toBeVisible();
     // No sideways scroll, every control at least 44 px, every field 16 px and 44 px tall (phone-layout §9)
     await expectNoSidewaysScroll(phone, `builder ${where}`);
     expect(await smallTargets(phone), `targets ${where}`).toEqual([]);

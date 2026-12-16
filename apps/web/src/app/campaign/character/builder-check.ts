@@ -7,18 +7,7 @@
  * the saved sheet, and never disable a control.
  */
 import { validateBuild, type BuildError, type CharacterBuild, type CharacterContent, type CharacterSheet, type Ruleset, type SheetWarning } from '@cn/fivetools';
-
-/** The reader marker codes (tier C): these render as `◇` "not checked" entries, everything else warns. */
-const MARKER_CODES = new Set([
-  'unresolved-ref',
-  'unknown-shape',
-  'feature-internal',
-  'species-trait',
-  'background-feature',
-  'weapon-mastery',
-  'special-equipment',
-  'unparsed-choice',
-]);
+import { MARKER_CODES } from './warning-grammar';
 
 export interface CheckEntry {
   /** The message, one line, names and numbers only. */

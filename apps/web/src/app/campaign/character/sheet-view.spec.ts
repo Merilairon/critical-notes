@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  abilityChips,
   abilityRows,
+  abilitiesHeadingChips,
   classLine,
   describeTrackingChanges,
   digestLine,
@@ -8,6 +10,7 @@ import {
   hasSpells,
   pdfPageOptions,
   saveRows,
+  sectionChips,
   skillRows,
   slotCells,
   spellName,
@@ -91,6 +94,57 @@ describe('warningViews and warningsSummary', () => {
   it('summarises for the header line', () => {
     expect(warningsSummary(sheet().derived)).toBe('1 warning · 1 not checked');
     expect(warningsSummary({})).toBe('');
+  });
+  it('uses the builder grammar, so a marker stays a marker on the saved sheet (D9)', () => {
+    const derived = {
+      warnings: [
+        { code: 'weapon-mastery', message: 'a mastery entry is not checked', field: 'features' },
+        { code: 'species-trait', message: 'a trait effect is not checked', field: 'features' },
+      ],
+    };
+    const { warnings, notChecked } = warningViews(derived);
+    expect(warnings).toEqual([]);
+    expect(notChecked.map((w) => w.message)).toEqual(['a mastery entry is not checked', 'a trait effect is not checked']);
+  });
+});
+
+describe('section chips (§6.1: the finding sits on its field)', () => {
+  const derived = {
+    warnings: [
+      { code: 'creation-step-missing', message: 'no species chosen', field: 'speciesUid' },
+      { code: 'skill-choices-missing', message: '2 skill choices not made', field: 'skills' },
+      { code: 'special-equipment', message: 'a typed item is not checked', field: 'equipment[0].uid' },
+      { code: 'method-violation', message: 'the base scores spend 30 points', field: 'baseAbilities' },
+      { code: 'ability-score-missing', message: 'con is not set, so hp cannot be computed', field: 'baseAbilities.con' },
+      { code: 'hp-method-missing', message: 'level 3 has no hp method choice', field: 'hpMethod' },
+      { code: 'creation-step-missing', message: 'no species chosen again', field: null },
+    ],
+  };
+  it('groups the findings of each section onto its heading', () => {
+    expect(sectionChips(derived, 'identity').map((w) => w.message)).toEqual(['no species chosen']);
+    expect(sectionChips(derived, 'skills').map((w) => w.message)).toEqual(['2 skill choices not made']);
+    expect(sectionChips(derived, 'equipment').map((w) => w.notChecked)).toEqual([true]);
+    expect(sectionChips(derived, 'spells')).toEqual([]);
+  });
+  it('puts an ability-score finding on its ability cell, the rest on the Abilities heading', () => {
+    expect(abilityChips(derived, 'con').map((w) => w.message)).toEqual(['con is not set, so hp cannot be computed']);
+    expect(abilityChips(derived, 'str')).toEqual([]);
+    expect(abilitiesHeadingChips(derived).map((w) => w.message)).toEqual(['the base scores spend 30 points']);
+  });
+  it('leaves findings without a section (hp, ac) to the complete bottom list only', () => {
+    const all = [...warningViews(derived).warnings, ...warningViews(derived).notChecked];
+    const chipped = [
+      ...sectionChips(derived, 'identity'),
+      ...sectionChips(derived, 'skills'),
+      ...sectionChips(derived, 'equipment'),
+      ...abilityChips(derived, 'con'),
+      ...abilitiesHeadingChips(derived),
+    ];
+    const messages = new Set(chipped.map((w) => w.message));
+    expect(all.filter((w) => !messages.has(w.message)).map((w) => w.message)).toEqual([
+      'level 3 has no hp method choice',
+      'no species chosen again',
+    ]);
   });
 });
 

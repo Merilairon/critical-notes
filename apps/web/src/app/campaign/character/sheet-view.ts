@@ -8,6 +8,7 @@
  * abstraction.
  */
 import { abilityModifier, getRuleset, signedNumber, SKILL_TO_ABILITY, type RulesetId } from '@cn/fivetools';
+import { MARKER_CODES } from './warning-grammar';
 
 /** The sheet as the API returns it (the server's `CharacterSheetDto`; `build` and `derived` are read tolerantly). */
 export interface SheetDto {
@@ -82,9 +83,6 @@ export function digestLine(facet: Record<string, unknown> | null | undefined): s
 
 // region warnings (D9: they persist; D11: warn only — a warning is never a refusal)
 
-/** Marker codes of typed tier C values: "not checked" (◇), everything else is a △ warning. */
-const NOT_CHECKED_CODES = new Set(['special-equipment']);
-
 export interface SheetWarningView {
   message: string;
   field: string | null;
@@ -95,12 +93,53 @@ export interface SheetWarningView {
 export function warningViews(derived: unknown): { warnings: SheetWarningView[]; notChecked: SheetWarningView[] } {
   const out: SheetWarningView[] = list(rec(derived)['warnings']).map((w) => {
     const r = rec(w);
-    return { message: str(r['message']), field: str(r['field']) || null, notChecked: NOT_CHECKED_CODES.has(str(r['code'])) };
+    return { message: str(r['message']), field: str(r['field']) || null, notChecked: MARKER_CODES.has(str(r['code'])) };
   });
   return {
     warnings: out.filter((w) => w.message && !w.notChecked),
     notChecked: out.filter((w) => w.message && w.notChecked),
   };
+}
+
+/** The field roots each sheet section owns: a finding whose `field` starts with one of these renders its chip there (§6.1). */
+const SECTION_FIELDS: Record<string, readonly string[]> = {
+  identity: ['classes', 'speciesUid', 'backgroundUid'],
+  skills: ['skills', 'expertise'],
+  proficiencies: ['languages', 'tools'],
+  features: ['features', 'feats'],
+  spells: ['spells'],
+  equipment: ['equipment', 'equipmentChoice'],
+};
+
+/** The △/◇ chips of one section's heading: the persisted findings whose field belongs to that section (§6.1 — the chip sits on its field, exactly as in the builder; the bottom "Rule warnings" list stays the complete record). */
+export function sectionChips(derived: unknown, section: 'identity' | 'skills' | 'proficiencies' | 'features' | 'spells' | 'equipment'): SheetWarningView[] {
+  const heads = (SECTION_FIELDS[section] ?? []).map((h) => h.toLowerCase());
+  const matches = (field: string): boolean => {
+    const f = field.toLowerCase();
+    return heads.some((h) => f === h || f.startsWith(`${h}.`) || f.startsWith(`${h}[`));
+  };
+  const all = warningViews(derived);
+  return [...all.warnings, ...all.notChecked].filter((w) => w.field !== null && matches(w.field));
+}
+
+/** The △/◇ chips of one ability cell: the findings aimed at that ability's score (`baseAbilities.con`). */
+export function abilityChips(derived: unknown, key: string): SheetWarningView[] {
+  const heads = [`baseabilities.${key}`, `abilities.${key}`];
+  const matches = (field: string): boolean => heads.includes(field.toLowerCase());
+  const all = warningViews(derived);
+  return [...all.warnings, ...all.notChecked].filter((w) => w.field !== null && matches(w.field));
+}
+
+/** The △/◇ chips of the Abilities heading: the section's findings that are not aimed at one ability score. */
+export function abilitiesHeadingChips(derived: unknown): SheetWarningView[] {
+  const heads = ['baseabilities', 'abilities', 'abilitypicks'];
+  const perAbility = /^(?:base)?abilities\.(?:str|dex|con|int|wis|cha)$/;
+  const matches = (field: string): boolean => {
+    const f = field.toLowerCase();
+    return heads.some((h) => f === h || f.startsWith(`${h}[`) || f.startsWith(`${h}.`)) && !perAbility.test(f);
+  };
+  const all = warningViews(derived);
+  return [...all.warnings, ...all.notChecked].filter((w) => w.field !== null && matches(w.field));
 }
 
 /** The warnings summary line beside the PDF button: `2 warnings · 1 not checked`, or ''. */

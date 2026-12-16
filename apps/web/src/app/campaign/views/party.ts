@@ -21,7 +21,7 @@ import { typedPages, type TypedPage } from './typed-pages';
         >+ Character</button>
       }
       @if (!store.isGm()) {
-        <span class="text-sm text-muted">{{ builtCount() }} of 3 characters built</span>
+        <span class="text-sm text-muted">{{ builtCount() }} of 3 characters</span>
       }
     </div>
     <div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -65,10 +65,11 @@ export class Party {
   protected readonly data = typedPages('pc');
   /** D9 = (b): a GM always; a player for themselves while the campaign's switch is on. */
   protected readonly canCreate = computed(() => this.store.isGm() || !!this.store.campaign()?.playersCanCreateCharacters);
-  /** The player's built-so-far count against D9's cap (the server enforces it; the counter informs). */
+  /** The player's character count against D9's cap (the server enforces it; this counter informs — `characterCount` is the server's own basis, so the two cannot disagree). */
   protected readonly builtCount = computed(() => {
     const me = this.store.myId();
-    return me ? (this.store.members().find((m) => m.userId === me)?.characters.length ?? 0) : 0;
+    const mine = me ? this.store.members().find((m) => m.userId === me) : undefined;
+    return mine ? (mine.characterCount ?? mine.characters.length) : 0;
   });
   protected num = (p: TypedPage, k: string) => (p.facet?.[k] as number | string | null | undefined) ?? null;
   protected classLine(pc: TypedPage): string {

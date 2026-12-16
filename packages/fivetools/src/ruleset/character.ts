@@ -229,7 +229,7 @@ const makeMulticlassCasterLevel =
 // region 2014 (PHB)
 
 export const classicCharacterRules: CharacterRules = {
-  creationSteps: ['species', 'class', 'abilities', 'background', 'equipment', 'details'],
+  creationSteps: ['species', 'class', 'abilities', 'background', 'equipment', 'alignment', 'details'],
   standardArray: STANDARD_ARRAY,
   pointBuy: { budget: 27, min: 8, max: 15, costs: POINT_BUY_COSTS },
   scoreCap: 20,

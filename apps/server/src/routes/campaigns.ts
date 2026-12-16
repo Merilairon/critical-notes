@@ -519,12 +519,16 @@ export function campaignRoutes(deps: {
 
   // region Members and invites
 
-  /** Players see who is in the campaign, and only the characters they can see. */
+  /** Players see who is in the campaign, and only the characters they can see. `characterCount` is the D9 cap's basis — unprojected, so the party counter can never disagree with the server's enforcement (a count, never a hidden title). */
   const membersFor = (c: Parameters<typeof seen>[0]) => {
     const { campaignId, viewer, visible } = seen(c);
     const members = campaigns.members(campaignId, viewer.userId);
-    if (viewer.gm) return members;
-    return members.map((m) => ({ ...m, characters: m.characters.filter((ch) => visible.has(ch.pageId)) }));
+    if (viewer.gm) return members.map((m) => ({ ...m, characterCount: m.characters.length }));
+    return members.map((m) => ({
+      ...m,
+      characters: m.characters.filter((ch) => visible.has(ch.pageId)),
+      characterCount: m.characters.length,
+    }));
   };
   app.get('/:campaignId/members', (c) => c.json({ members: membersFor(c) }));
 

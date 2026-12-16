@@ -26,7 +26,8 @@ type Busy = 'successes' | 'failures' | 'exhaustion' | 'conditions' | 'concentrat
       aria-label="Play tracking"
       [attr.aria-describedby]="!canEdit() ? uid + '-reason' : null"
     >
-      <h3 class="mb-2 text-xs font-semibold tracking-wide text-muted uppercase">Play tracking</h3>
+      <!-- An h2: it follows the page title's h1 directly, so an h3 would skip a level (axe heading-order) -->
+      <h2 class="mb-2 text-xs font-semibold tracking-wide text-muted uppercase">Play tracking</h2>
       <div class="flex flex-col gap-x-6 gap-y-2 sm:gap-y-1">
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1" role="group" [attr.aria-label]="'Death saves of ' + name()">
           <span class="w-20 shrink-0 text-muted">Death saves</span>

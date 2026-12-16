@@ -32,6 +32,8 @@ const SHEET: SheetDto = {
     slots: [2, 0, 0, 0, 0, 0, 0, 0, 0],
     spellcasting: [{ classUid: 'class:wizard|phb', ability: 'int', saveDC: 13, attackBonus: 5 }],
     features: [{ name: 'A Test Feature', level: 1 }],
+    armorProficiencies: ['a test armour group'],
+    weaponProficiencies: ['a test weapon group'],
     tools: ['a test kit'],
     languages: ['common'],
     warnings: [
@@ -200,6 +202,18 @@ describe('CharacterSheet ready state', () => {
     const warning = [...el.querySelectorAll('li')].find((li) => li.textContent!.includes('no species chosen'))!;
     expect(warning.getAttribute('title')).toContain('could not vouch');
     expect(el.textContent).toContain('a typed item is not checked');
+    // The proficiencies line prints the PL-1 grouping the PDF prints: armour, weapons, tools, languages
+    const proficiencies = [...el.querySelectorAll('h3')].find((h) => h.textContent!.includes('Proficiencies'))!.parentElement!;
+    expect(proficiencies.textContent).toContain('a test armour group · a test weapon group · a test kit · common');
+    // §6.1: each finding renders its △/◇ chip on its field, with the explanation as title text
+    const chips = [...el.querySelectorAll('.cn-badge-plain')];
+    expect(chips.length).toBeGreaterThanOrEqual(2);
+    const identityChip = chips.find((c) => c.getAttribute('title') === 'no species chosen')!;
+    expect(identityChip.textContent).toContain('△');
+    const equipmentChip = chips.find((c) => c.getAttribute('title') === 'a typed item is not checked')!;
+    expect(equipmentChip.textContent).toContain('◇');
+    // The chip carries its message to screen readers too
+    expect(identityChip.textContent).toContain('no species chosen');
   });
 
   it('shows the drift warning when the read reports it', async () => {

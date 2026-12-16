@@ -5,10 +5,10 @@ const ent = (kind: string, uid: string, name: string): ResolvedEntity =>
   ({ kind, prop: kind, identity: uid, uid, name, source: 'phb', data: {}, raw: {}, file: null }) as unknown as ResolvedEntity;
 
 describe('planSteps (D1: the step list is data from the ruleset)', () => {
-  it('2014: species first, six steps, one per engine step', () => {
+  it('2014: species first, seven steps, one per engine step (alignment included, C0.3 §1)', () => {
     const steps = planSteps('2014');
-    expect(steps.map((s) => s.id)).toEqual(['species', 'class', 'abilities', 'background', 'equipment', 'details']);
-    expect(steps.map((s) => s.label)).toEqual(['Species', 'Class', 'Ability scores', 'Background', 'Equipment', 'Details']);
+    expect(steps.map((s) => s.id)).toEqual(['species', 'class', 'abilities', 'background', 'equipment', 'alignment', 'details']);
+    expect(steps.map((s) => s.label)).toEqual(['Species', 'Class', 'Ability scores', 'Background', 'Equipment', 'Alignment', 'Details']);
     expect(steps.every((s) => s.engine.length === 1)).toBe(true);
   });
 

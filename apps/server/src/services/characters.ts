@@ -378,7 +378,9 @@ export class CharacterService {
         conditions: sheet.conditions,
         exhaustion: sheet.exhaustion,
         concentration: sheet.concentration,
-        gmNotes: sheet.gmNotes ?? '',
+        // Always empty: the PDF never carries GM notes, whoever exports (the renderer ignores the
+        // field; hardening so the documented input contract holds for a GM export too).
+        gmNotes: '',
       },
     };
   }

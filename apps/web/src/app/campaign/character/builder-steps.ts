@@ -488,7 +488,7 @@ export class BldLanguages {
   readonly changed = output<Partial<BuilderChoices>>();
 }
 
-/** The 2024 alignment step: typed free text the build records as a by-hand note (tier B, D7). */
+/** The alignment step of both rulesets: typed free text the build records as a by-hand note (tier B, D7). */
 @Component({
   selector: 'cn-bld-alignment',
   changeDetection: ChangeDetectionStrategy.OnPush,

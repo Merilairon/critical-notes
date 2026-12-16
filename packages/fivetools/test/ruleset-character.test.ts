@@ -383,7 +383,7 @@ describe('prepared spells', () => {
 
 describe('per-ruleset constants', () => {
   it('creation step order', () => {
-    expect(classic.creationSteps).toEqual(['species', 'class', 'abilities', 'background', 'equipment', 'details']);
+    expect(classic.creationSteps).toEqual(['species', 'class', 'abilities', 'background', 'equipment', 'alignment', 'details']);
     expect(modern.creationSteps).toEqual(['class', 'background', 'equipment', 'species', 'languages', 'abilities', 'alignment', 'details']);
   });
 

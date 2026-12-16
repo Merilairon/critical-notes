@@ -12,11 +12,14 @@ import { SheetPdf } from './sheet-pdf';
 import { TrackingBand } from './tracking-band';
 import {
   abilityRows,
+  abilityChips as abilityChipsOf,
+  abilitiesHeadingChips,
   classLine,
   digestLine,
   describeTrackingChanges,
   hasSpells,
   saveRows,
+  sectionChips,
   signed,
   skillRows,
   slotCells,
@@ -109,7 +112,12 @@ const intOf = (v: string): number | null => (/^[+-]?\d+$/.test(v.trim()) ? Numbe
               <header class="flex flex-wrap items-start justify-between gap-2">
                 <div class="min-w-0">
                   <h2 class="font-display text-lg font-bold [overflow-wrap:anywhere]">{{ headline() }}</h2>
-                  <p class="text-sm text-muted">{{ r.sheet.ruleset }} ruleset · Level {{ level() }}@if (proficiencyBonus() !== null) { · Proficiency {{ signed(proficiencyBonus()!) }}}</p>
+                  <p class="text-sm text-muted">
+                    {{ r.sheet.ruleset }} ruleset · Level {{ level() }}@if (proficiencyBonus() !== null) { · Proficiency {{ signed(proficiencyBonus()!) }}}
+                    @for (w of chips('identity'); track w.message) {
+                      <span class="cn-badge-plain ml-1" [attr.title]="w.message">{{ w.notChecked ? '◇' : '△' }}<span class="sr-only"> {{ w.message }}</span></span>
+                    }
+                  </p>
                   @if (summaryLine(); as s) {<p class="mt-1 text-sm" title="Warnings the character engine could not vouch for; they stay on the sheet">△ {{ s }}</p>}
                   @if (r.drift) {<p class="mt-1 text-sm" title="The stored numbers were computed from older content data">△ The numbers differ from the current data.</p>}
                 </div>
@@ -129,7 +137,12 @@ const intOf = (v: string): number | null => (/^[+-]?\d+$/.test(v.trim()) ? Numbe
                 </div>
               </header>
 
-              <h3 class="mt-4 text-xs font-semibold tracking-wide text-muted uppercase">Abilities</h3>
+              <h3 class="mt-4 text-xs font-semibold tracking-wide text-muted uppercase">
+                Abilities
+                @for (w of abilityHeadingChips(); track w.message) {
+                  <span class="cn-badge-plain ml-1" [attr.title]="w.message">{{ w.notChecked ? '◇' : '△' }}<span class="sr-only"> {{ w.message }}</span></span>
+                }
+              </h3>
               <div class="mt-1 grid grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))] gap-2">
                 @for (a of abilities(); track a.key) {
                   <div class="rounded-lg bg-bg px-2 py-1 text-center" [attr.title]="a.why || null">
@@ -139,6 +152,9 @@ const intOf = (v: string): number | null => (/^[+-]?\d+$/.test(v.trim()) ? Numbe
                       <span class="text-muted"> ({{ signed(a.mod!) }})</span>
                     } @else {
                       <span class="text-muted">—</span>
+                    }
+                    @for (w of chipsOf(a.key); track w.message) {
+                      <span class="cn-badge-plain mt-0.5 inline-block" [attr.title]="w.message">{{ w.notChecked ? '◇' : '△' }}<span class="sr-only"> {{ w.message }}</span></span>
                     }
                   </div>
                 }
@@ -155,7 +171,12 @@ const intOf = (v: string): number | null => (/^[+-]?\d+$/.test(v.trim()) ? Numbe
                 }
               </p>
 
-              <h3 class="mt-4 text-xs font-semibold tracking-wide text-muted uppercase">Skills</h3>
+              <h3 class="mt-4 text-xs font-semibold tracking-wide text-muted uppercase">
+                Skills
+                @for (w of chips('skills'); track w.message) {
+                  <span class="cn-badge-plain ml-1" [attr.title]="w.message">{{ w.notChecked ? '◇' : '△' }}<span class="sr-only"> {{ w.message }}</span></span>
+                }
+              </h3>
               <p class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
                 @for (s of skills(); track s.name) {
                   <span [attr.title]="s.why || null">
@@ -165,7 +186,12 @@ const intOf = (v: string): number | null => (/^[+-]?\d+$/.test(v.trim()) ? Numbe
                 } @empty {<span class="text-muted">None.</span>}
               </p>
 
-              <h3 class="mt-4 text-xs font-semibold tracking-wide text-muted uppercase">Proficiencies</h3>
+              <h3 class="mt-4 text-xs font-semibold tracking-wide text-muted uppercase">
+                Proficiencies
+                @for (w of chips('proficiencies'); track w.message) {
+                  <span class="cn-badge-plain ml-1" [attr.title]="w.message">{{ w.notChecked ? '◇' : '△' }}<span class="sr-only"> {{ w.message }}</span></span>
+                }
+              </h3>
               <p class="mt-1 text-sm">
                 {{ proficiencies() || 'None recorded.' }}
               </p>
@@ -181,12 +207,22 @@ const intOf = (v: string): number | null => (/^[+-]?\d+$/.test(v.trim()) ? Numbe
                 <p class="mt-1 text-sm text-muted" title="Attack rows are derived from the character's items; the builder writes them">None yet.</p>
               }
 
-              <h3 class="mt-4 text-xs font-semibold tracking-wide text-muted uppercase">Features</h3>
+              <h3 class="mt-4 text-xs font-semibold tracking-wide text-muted uppercase">
+                Features
+                @for (w of chips('features'); track w.message) {
+                  <span class="cn-badge-plain ml-1" [attr.title]="w.message">{{ w.notChecked ? '◇' : '△' }}<span class="sr-only"> {{ w.message }}</span></span>
+                }
+              </h3>
               <p class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm">
                 @for (f of features(); track f.name) {<span>{{ f.name }}</span>} @empty {<span class="text-muted">None.</span>}
               </p>
 
-              <h3 class="mt-4 text-xs font-semibold tracking-wide text-muted uppercase">Spells</h3>
+              <h3 class="mt-4 text-xs font-semibold tracking-wide text-muted uppercase">
+                Spells
+                @for (w of chips('spells'); track w.message) {
+                  <span class="cn-badge-plain ml-1" [attr.title]="w.message">{{ w.notChecked ? '◇' : '△' }}<span class="sr-only"> {{ w.message }}</span></span>
+                }
+              </h3>
               @if (spellcasting().length || hasSpells(r.sheet)) {
                 <div class="mt-1 text-sm">
                   @for (c of spellcasting(); track c.classUid) {
@@ -204,7 +240,12 @@ const intOf = (v: string): number | null => (/^[+-]?\d+$/.test(v.trim()) ? Numbe
                 <p class="mt-1 text-sm text-muted">No spells — this character is not a spellcaster.</p>
               }
 
-              <h3 class="mt-4 text-xs font-semibold tracking-wide text-muted uppercase">Equipment</h3>
+              <h3 class="mt-4 text-xs font-semibold tracking-wide text-muted uppercase">
+                Equipment
+                @for (w of chips('equipment'); track w.message) {
+                  <span class="cn-badge-plain ml-1" [attr.title]="w.message">{{ w.notChecked ? '◇' : '△' }}<span class="sr-only"> {{ w.message }}</span></span>
+                }
+              </h3>
               <p class="mt-1 text-xs text-muted">
                 A view over the character's
                 <a class="cn-link touch:inline-flex touch:min-h-[44px] touch:items-center" [routerLink]="['/c', store.id(), 'inventory']">inventory</a> — change it there.
@@ -380,7 +421,15 @@ export class CharacterSheet {
   );
   protected readonly proficiencies = computed(() => {
     const d = this.read() ? rec(this.read()!.sheet.derived) : {};
-    return [...list(d['tools']).map(str), ...list(d['languages']).map(str)].filter(Boolean).join(' · ');
+    // The PL-1 grouping the PDF prints (§4.6): armour, weapons, tools, languages — one line, both views.
+    return [
+      ...list(d['armorProficiencies']).map(str),
+      ...list(d['weaponProficiencies']).map(str),
+      ...list(d['tools']).map(str),
+      ...list(d['languages']).map(str),
+    ]
+      .filter(Boolean)
+      .join(' · ');
   });
   protected readonly spellLists = computed(() => {
     const r = this.read();
@@ -418,6 +467,21 @@ export class CharacterSheet {
   protected hasSpells = hasSpells;
   protected ordinal = (n: number): string => (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`);
   protected str = str;
+
+  /** The △/◇ chips of a section heading (§6.1): the persisted findings whose field belongs to the section. */
+  protected chips(section: 'identity' | 'skills' | 'proficiencies' | 'features' | 'spells' | 'equipment') {
+    return this.read() ? sectionChips(this.read()!.sheet.derived, section) : [];
+  }
+
+  /** The chips of one ability cell (§6.1): the findings aimed at that ability's score. */
+  protected chipsOf(key: string) {
+    return this.read() ? abilityChipsOf(this.read()!.sheet.derived, key) : [];
+  }
+
+  /** The chips of the Abilities heading: the section's findings that are not aimed at one ability score. */
+  protected abilityHeadingChips() {
+    return this.read() ? abilitiesHeadingChips(this.read()!.sheet.derived) : [];
+  }
 
   protected castingLabel(c: { classUid: string; ability: string; saveDC: number | null; attackBonus: number | null }): string {
     const name = this.options()?.classes.find((o) => o.uid === c.classUid)?.name ?? c.classUid;
