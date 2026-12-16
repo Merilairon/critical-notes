@@ -3,6 +3,7 @@ export * from './auth';
 export * from './campaign';
 export * from './pages';
 export * from './facets';
+export * from './character-sheet';
 export * from './properties';
 export * from './homebrew';
 export * from './templates';

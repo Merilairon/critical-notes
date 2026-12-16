@@ -49,6 +49,8 @@ export const campaigns = pgTable('campaigns', {
   /** '2014' | '2024' — immutable except through the "migrate edition" flow. */
   ruleset: text('ruleset').notNull(),
   crossEdition: boolean('cross_edition').notNull().default(false),
+  /** D9: players may create characters for themselves (the GM can switch this off); the ≤ 3 per player per campaign cap is enforced in code (C2.2). */
+  playersCanCreateCharacters: boolean('players_can_create_characters').notNull().default(true),
   houseRules: jsonb('house_rules'),
   coverImage: text('cover_image'),
   status: text('status').notNull().default('active'),
@@ -211,6 +213,42 @@ export const itemFacets = pgTable('item_facets', {
   pageId: facetPageId(),
   itemUid: text('item_uid'),
   itemHomebrewEntityId: text('item_homebrew_entity_id'),
+});
+
+// endregion
+
+// region Character sheets (release 1.5, docs/design/character-sheet.md §2)
+
+/**
+ * The stored character sheet, one row per PC page. Nullable in both directions: a legacy character has no row,
+ * and a row is never deleted while the page exists (it follows the page into trash and back, like a facet row —
+ * hence the cascade). `character_facets` stays the tracker's contract; the sheet writes it, it never grows
+ * sheet-only fields. The zod bounds of every column live in `@cn/shared` (`character-sheet.ts`).
+ */
+export const characterSheets = pgTable('character_sheets', {
+  pageId: facetPageId(),
+  /** '2014' | '2024' — recorded at creation; never changed by a campaign edition switch. */
+  ruleset: text('ruleset').notNull(),
+  /** The JSON schema version of `build` and `derived` (`@cn/shared` `SHEET_VERSION`; starts at 1). */
+  sheetVersion: integer('sheet_version').notNull().default(1),
+  /** The choices the validator consumes: ability method and scores, species/background, class entries, picks, spells, HP method. */
+  build: jsonb('build').notNull(),
+  /** The computed snapshot for that `build` (numbers, lists, warnings, markers); stored for stable PDF/history, replaced on every write. */
+  derived: jsonb('derived').notNull(),
+  /** One entry per level-up: level, class, the choices made, HP result, the revision it produced (feeds the C4.2 undo). */
+  levelUpLog: jsonb('level_up_log').notNull().default(sql`'[]'::jsonb`),
+  /** D14: `{ successes: 0–3, failures: 0–3 }` bounded counters. */
+  deathSaves: jsonb('death_saves').notNull().default(sql`'{"successes":0,"failures":0}'::jsonb`),
+  /** D14: max 20 uniform `{ uid, note? }` entries; the uid is validated in code against the ruleset's condition entities, like facet validation. */
+  conditions: jsonb('conditions').notNull().default(sql`'[]'::jsonb`),
+  /** D14: 0–10; the ruleset's `exhaustionModel` cap (6 or 10) is enforced in code, not by the column. */
+  exhaustion: integer('exhaustion').notNull().default(0),
+  /** D14: what the character concentrates on, or empty. */
+  concentration: text('concentration').notNull().default(''),
+  /** GM-only free text; projected away from every player-facing sheet response (the visibility sentinel). */
+  gmNotes: text('gm_notes').notNull().default(''),
+  /** The page revision this row was written at; the stale-write check (409) compares it with the client's. */
+  revision: integer('revision').notNull().default(1),
 });
 
 // endregion
@@ -444,6 +482,8 @@ export const pageRevisions = pgTable(
     type: text('type').notNull(),
     body: jsonb('body'),
     details: jsonb('details'),
+    /** The character sheet payload at this revision (C0.4 §3): set only for `pc` pages with a sheet row. */
+    sheetPayload: jsonb('sheet_payload'),
     properties: jsonb('properties').notNull(),
     authorUserId: text('author_user_id').references(() => users.id, { onDelete: 'set null' }),
     /** web | player | mcp | system (system: the baseline row and the start-up upgrade of built-in templates) */
