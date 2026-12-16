@@ -964,14 +964,14 @@ A character is built under **one ruleset**, recorded on the sheet, and keeps it.
 
 ### 6c.4 Epic C3: Sheet and builder UI
 
-### [ ] Task C3.1: Character sheet view
+### [x] Task C3.1: Character sheet view
 **Owner**: Frontend Developer · **QA**: Evidence Collector, Accessibility Auditor
 **Description**: The structured sheet on the PC page, built to `docs/design/character-builder-ui.md`: abilities, saves, skills, proficiencies, attacks, features, spells with slots, equipment from the inventory, personality and notes, and the play-tracking fields of D14 (death saves, conditions, exhaustion, concentration); read-only for others, editable for the owner and GM as designed; derived values shown with the rule that produced them on hover or focus (so a player can see why the number is what it is). Phone layout per the M6 guidance. Existing page body and blocks stay below it.
 **Acceptance Criteria**: browser check at 1280, 390 and 320 px in both themes; axe 0 violations; a legacy character without a sheet still shows its old form and a "Build this character" prompt; unit specs next to the components; no `innerHTML`
 **Files**: `apps/web/src/app/campaign/` (new `character/` folder), `page-editor.html`
 **Depends on**: C2.2 · **Design**: C0.5
 
-### [ ] Task C3.2: Character builder
+### [x] Task C3.2: Character builder
 **Owner**: Frontend Developer · **QA**: Evidence Collector, Accessibility Auditor
 **Description**: The stepper from the design, for both rulesets: only legal options are offered, the rule-check panel updates live from the shared validator, a draft can be saved and resumed, GM override is available to game masters only and visible afterwards, the server's answer is shown inline when it disagrees. Offers sources by D12.
 **Acceptance Criteria**: a level-1 character of each core class can be completed in each ruleset in the browser; an illegal choice is impossible for a player and flagged for a GM; keyboard-only completion; screen-reader names and live announcements for rule-check changes; 390 px layout; focus handling as in the Trash and History panels (no focus lost to BODY)
@@ -1011,7 +1011,7 @@ A character is built under **one ruleset**, recorded on the sheet, and keeps it.
 **Files**: new `apps/server/src/pdf/` (or `packages/`, per C0.4), fonts, `THIRD_PARTY_NOTICES.md`
 **Depends on**: C0.6, C2.1, D10
 
-### [ ] Task C5.3: Export endpoint and button
+### [x] Task C5.3: Export endpoint and button
 **Owner**: Backend Architect (endpoint), Frontend Developer (button and options) · **QA**: API Tester, Application Security Engineer, Evidence Collector
 **Description**: `GET /api/campaigns/:cid/pages/:pid/sheet.pdf?size=a4|letter` with the same read permission as the sheet (a player gets only their own and visible characters; a GM any), the player projection applied before rendering, a sanitised file name, `Content-Disposition: attachment`, `Cache-Control: no-store`, an audit line, a rate limit and a time limit on rendering, not on the MCP allowlist. Button "Download PDF" on the sheet with a page-size choice remembered per browser.
 **Acceptance Criteria**: permission matrix as in C2.2; a sentinel in a GM-only field, in the page body and in a DM-only block never appears in the response bytes (the test renders without stream compression so the check is real); the route is in the sentinel crawl; names with quotes, newlines, emoji and right-to-left text give a valid PDF and a safe header; renders of 20 sheets in parallel do not block other requests for more than 200 ms (event-loop check as in the I2.3 benchmark)
