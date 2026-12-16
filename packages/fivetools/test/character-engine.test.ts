@@ -1,0 +1,1048 @@
+/**
+ * C1.3 engine tests: `validateBuild`, `planLevelUp`, `applyLevelUp` against the synthetic dataset
+ * (fixtures/character-engine.ts — choices and numbers only, no rules text). Every C0.3 rule
+ * (docs/design/character-rules.md §1–§13, §14.3) has a passing and a failing test; under D11
+ * warn-only a "failing" test means: the violation is detected and reported as a warning/marker,
+ * and the derived numbers stay honest. The real-clone coverage (real classes' grant lists, the C-8
+ * offers) lives in character-engine-real-data.test.ts.
+ *
+ * Rule coverage map (C0.3 § → the describe blocks below):
+ *   §1 creation order / required choices .... 'creation steps'
+ *   §2 ability methods and caps .............. 'abilities: methods'
+ *   §3 species and background effects ....... 'species and background'
+ *   §4 proficiencies, expertise, saves ....... 'proficiencies and skills'
+ *   §5 hit points ........................... 'hit points'
+ *   §6 proficiency bonus ..................... 'proficiency bonus'
+ *   §7 spellcasting ......................... 'spellcasting'
+ *   §8 feats, ASI, epic boon ................. 'feats and ability score improvements'
+ *   §9 subclass levels ....................... 'subclass'
+ *   §10 multiclassing, non-stacking (C-10) ... 'multiclassing'
+ *   §11 starting equipment ................... 'equipment'
+ *   §12 level-up checklist ................... 'level-up: plan', 'level-up: apply'
+ *   §13 derived vs chosen .................... 'derived vs chosen'
+ *   §14.3 markers ........................... 'totality and markers'
+ *   QA pass 1 additions ..................... 'QA pass 1: character levels, grants and shapes'
+ *     (blocker 1: class→character level mapping for ASI/feat detection; blocker 2: the 2024
+ *      background's ability increases; feat levels, fighting style/invocations/pact offers, tool
+ *      allowance sources, the lone-AC-formula marker, missing-choice symmetry, the prepared-change
+ *      advice, ASI pick shapes, the subclass-overwrite refusal, the abilities consistency warning,
+ *      third-caster rounding and the species origin-feat check)
+ */
+import { beforeAll, describe, expect, it } from 'vitest';
+import { buildDataset } from '../src/dataset/build';
+import {
+  applyLevelUp,
+  indexCharacterContent,
+  planLevelUp,
+  validateBuild,
+  type CharacterBuild,
+  type CharacterContent,
+  type CharacterSheet,
+} from '../src/character/index';
+import { RULESET_2014, RULESET_2024, type Ruleset } from '../src/ruleset/index';
+import { engineFiles, uid } from './fixtures/character-engine';
+
+let content: CharacterContent;
+
+beforeAll(() => {
+  content = indexCharacterContent(buildDataset(engineFiles).entities);
+});
+
+/** The standard array placed for a Bladeslinger; the species adds cha +2 (2014 ruleset). */
+const stdBase = { str: 13, dex: 14, con: 15, int: 12, wis: 10, cha: 8 };
+
+/** A legal level-1 Bladeslinger (the passing baseline every rule group deviates from). */
+const baseBuild = (overrides: Partial<CharacterBuild> = {}): CharacterBuild => ({
+  abilityMethod: 'standard',
+  baseAbilities: stdBase,
+  speciesUid: uid.species,
+  backgroundUid: uid.background,
+  classes: [{ classUid: uid.bladeslinger, level: 1 }],
+  skills: ['acrobatics', 'stealth', 'insight'],
+  languages: ['common', 'giant', 'ignan'],
+  equipment: [{ uid: uid.item.shortblade }],
+  equipmentChoice: { lines: { '0': 'a' } },
+  spells: { cantrips: [uid.spell.gust, uid.spell.spark], known: [], prepared: [uid.spell.riverLance, uid.spell.flare] },
+  ...overrides,
+});
+
+/** A legal level-N Bladeslinger with average HP after level 1 and the subclass at 3. */
+const leveledBuild = (level: number, overrides: Partial<CharacterBuild> = {}): CharacterBuild =>
+  baseBuild({
+    abilities: { str: 13, dex: 14, con: 15, int: 12 + (level >= 4 ? 2 : 0), wis: 10, cha: 10 },
+    abilityPicks: level >= 4 ? [{ ability: 'int', amount: 2, level: 4 }] : [],
+    classes: [{ classUid: uid.bladeslinger, level, subclassUid: level >= 3 ? uid.stormSubclass : undefined, order: 0 }],
+    hpMethod: Array.from({ length: Math.max(0, level - 1) }, (_, i) => ({ level: i + 2, method: 'average' as const })),
+    ...(level >= 3 ? { spells: { known: [], prepared: [] } } : {}),
+    ...overrides,
+  });
+
+const V = (build: CharacterBuild, ruleset: Ruleset = RULESET_2014) => validateBuild(build, ruleset, content);
+const codes = (result: { warnings: readonly { code: string }[] }) => result.warnings.map((w) => w.code);
+const has = (result: { warnings: readonly { code: string }[] }, code: string) => result.warnings.some((w) => w.code === code);
+const hasError = (result: { errors: readonly { code: string }[] }, code: string) => result.errors.some((e) => e.code === code);
+
+describe('creation steps (§1)', () => {
+  it('passing: the baseline build validates with no errors and no rule warnings beyond the by-hand markers', () => {
+    const result = V(baseBuild());
+    expect(result.errors).toEqual([]);
+    expect(result.warnings.map((w) => w.code).sort()).toEqual(['background-feature', 'feature-internal', 'species-trait']);
+  });
+
+  it('failing: no species and no background are visible warnings, never refusals', () => {
+    const result = V(baseBuild({ speciesUid: null, backgroundUid: null }));
+    expect(result.errors).toEqual([]);
+    expect(has(result, 'creation-step-missing')).toBe(true);
+    expect(result.sheet.derived.speed).toBeNull();
+  });
+});
+
+describe('abilities: methods (§2)', () => {
+  it('passing: the standard array and a legal point buy check clean', () => {
+    expect(V(baseBuild()).warnings.some((w) => w.code === 'method-violation')).toBe(false);
+    const pointBuy = V(
+      baseBuild({ abilityMethod: 'pointBuy', baseAbilities: { str: 13, dex: 13, con: 13, int: 12, wis: 12, cha: 12 } }),
+    );
+    expect(pointBuy.warnings.some((w) => w.code === 'method-violation')).toBe(false);
+  });
+
+  it('failing: a base set that is not the standard array warns; a point buy over budget warns', () => {
+    const notArray = V(baseBuild({ baseAbilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } }));
+    expect(has(notArray, 'method-violation')).toBe(true);
+    const overBudget = V(
+      baseBuild({ abilityMethod: 'pointBuy', baseAbilities: { str: 15, dex: 15, con: 15, int: 14, wis: 14, cha: 8 } }),
+    );
+    expect(has(overBudget, 'method-violation')).toBe(true);
+    const outOfRange = V(
+      baseBuild({ abilityMethod: 'pointBuy', baseAbilities: { str: 16, dex: 14, con: 13, int: 12, wis: 10, cha: 8 } }),
+    );
+    expect(outOfRange.warnings.some((w) => w.code === 'method-violation' && w.field === 'baseAbilities.str')).toBe(true);
+  });
+
+  it('passing: the 2014 species increase applies on top of the base scores', () => {
+    const result = V(baseBuild());
+    expect(result.sheet.derived.abilities).toEqual({ str: 13, dex: 14, con: 15, int: 12, wis: 10, cha: 10 });
+  });
+
+  it('failing: the same build under the 2024 ruleset applies no species increase (the flag decides)', () => {
+    const result = V(baseBuild(), RULESET_2024);
+    expect(result.sheet.derived.abilities.cha).toBe(8);
+  });
+
+  it('passing: the 2024 background increases land where the player placed them', () => {
+    const build = baseBuild({
+      abilityMethod: 'standard',
+      backgroundUid: uid.backgroundX,
+      abilityPicks: [
+        { ability: 'str', amount: 2 },
+        { ability: 'wis', amount: 1 },
+      ],
+      feats: [{ uid: uid.featRiverGrasp, level: 1 }],
+    });
+    const result = V(build, RULESET_2024);
+    expect(result.errors).toEqual([]);
+    expect(result.sheet.derived.abilities.str).toBe(15);
+    expect(result.sheet.derived.abilities.wis).toBe(11);
+  });
+
+  it('failing: a score above the cap warns; a method without recorded base scores says so honestly', () => {
+    const overCap = V(baseBuild({ abilities: { str: 22, dex: 14, con: 15, int: 12, wis: 10, cha: 10 } }));
+    expect(has(overCap, 'score-cap')).toBe(true);
+    const unchecked = V(baseBuild({ baseAbilities: undefined, abilities: { str: 13, dex: 14, con: 15, int: 12, wis: 10, cha: 10 } }));
+    expect(has(unchecked, 'method-unchecked')).toBe(true);
+  });
+
+  it('failing: malformed scores are errors, never warnings or throws', () => {
+    const result = V(baseBuild({ abilities: { str: 0, dex: 14, con: 15, int: 12, wis: 10, cha: 10 } }));
+    expect(hasError(result, 'out-of-range')).toBe(true);
+  });
+});
+
+describe('species and background (§3)', () => {
+  it('passing: size, speed, darkvision and the origin feat grant all derive', () => {
+    const result = V(baseBuild());
+    expect(result.sheet.derived.speed).toBe(30);
+    expect(result.sheet.derived.darkvision).toBe(60);
+    expect(result.sheet.derived.size).toEqual(['M']);
+    expect([...result.sheet.derived.languages].sort()).toEqual(['common', 'giant', 'ignan']);
+    // the species' innate spell is a read-only grant
+    expect(result.sheet.derived.grantedSpells).toEqual([{ name: 'ember mark', from: 'species', kind: 'innate' }]);
+  });
+
+  it('failing: language picks beyond the grants warn (and the 2024 free choice applies once)', () => {
+    const over = V(baseBuild({ languages: ['common', 'giant', 'ignan', 'giant'] }));
+    expect(has(over, 'language-over')).toBe(true);
+    const unknown = V(baseBuild({ languages: ['common', 'giant', 'ignan', 'deep speech'] }));
+    expect(has(unknown, 'language-unknown')).toBe(true);
+    // 2024: the background's free choices cover two picks exactly once
+    const modern = V(
+      baseBuild({
+        backgroundUid: uid.backgroundX,
+        feats: [{ uid: uid.featRiverGrasp, level: 1 }],
+        languages: ['common', 'giant', 'ignan'],
+      }),
+      RULESET_2024,
+    );
+    expect(modern.warnings.some((w) => w.code === 'language-over')).toBe(false);
+  });
+
+  it('failing: the 2024 origin feat the background grants must be on the build', () => {
+    const without = V(baseBuild({ backgroundUid: uid.backgroundX }), RULESET_2024);
+    expect(has(without, 'creation-step-missing')).toBe(true);
+    const withFeat = V(baseBuild({ backgroundUid: uid.backgroundX, feats: [{ uid: uid.featRiverGrasp, level: 1 }] }), RULESET_2024);
+    expect(withFeat.warnings.some((w) => w.code === 'creation-step-missing' && w.field === 'feats')).toBe(false);
+  });
+});
+
+describe('proficiencies and skills (§4)', () => {
+  it('passing: saves come from the first class; skill totals use the skills data ability', () => {
+    const result = V(baseBuild());
+    expect(result.sheet.derived.saves).toEqual({ str: 1, dex: 4, con: 2, int: 3, wis: 0, cha: 0 });
+    expect(result.sheet.derived.skills).toEqual({ acrobatics: 4, stealth: 4, insight: 2, perception: 2, athletics: 3 });
+    expect(result.sheet.derived.passivePerception).toBe(12);
+  });
+
+  it('passing: expertise doubles and half-proficiency adds half the bonus', () => {
+    const result = V(baseBuild({ expertise: ['stealth'], halfProficiency: ['deception'] }));
+    expect(result.sheet.derived.skills.stealth).toBe(6);
+    expect(result.sheet.derived.skills.deception).toBe(1);
+  });
+
+  it('failing: a skill no grant offers warns; an unknown skill is an error; expertise without proficiency warns', () => {
+    const over = V(baseBuild({ skills: ['acrobatics', 'stealth', 'insight', 'athletics2', 'deception', 'perception'] }));
+    expect(has(over, 'skill-offer')).toBe(true);
+    const unknown = V(baseBuild({ skills: ['acrobatics', 'stealth', 'history'] }));
+    expect(hasError(unknown, 'unknown-skill')).toBe(true);
+    const badExpertise = V(baseBuild({ expertise: ['deception'] }));
+    expect(has(badExpertise, 'expertise-without-proficiency')).toBe(true);
+  });
+
+  it('failing: only the first class grants save proficiencies (a multiclass build keeps the first class saves)', () => {
+    const result = V(
+      baseBuild({
+        abilities: { str: 13, dex: 14, con: 15, int: 12, wis: 13, cha: 8 },
+        classes: [
+          { classUid: uid.bladeslinger, level: 1, order: 0 },
+          { classUid: uid.riverwarden, level: 1, order: 1 },
+        ],
+      }),
+    );
+    // Riverwarden's saves (wis/cha) are NOT added; both stay unproficient (cha 8 → -1)
+    expect(result.sheet.derived.saves.wis).toBe(1);
+    expect(result.sheet.derived.saves.cha).toBe(-1);
+  });
+});
+
+describe('hit points (§5)', () => {
+  it('passing: level 1 takes the maximum die; the average method adds die/2 + 1 + Con per level', () => {
+    const result = V(leveledBuild(5));
+    expect(result.sheet.derived.hpMax).toBe(44); // (10+2) + 4 × (5+1+2)
+    expect(result.sheet.derived.hitDice).toEqual([{ faces: 10, count: 5 }]);
+  });
+
+  it('passing: a rolled level honours the minimum-1 rule; the manual method records the gain', () => {
+    const low = V(
+      baseBuild({
+        abilities: { str: 13, dex: 14, con: 8, int: 12, wis: 10, cha: 10 },
+        classes: [{ classUid: uid.bladeslinger, level: 2 }],
+        hpMethod: [{ level: 2, method: 'roll', hp: 1 }],
+      }),
+    );
+    expect(low.sheet.derived.hpMax).toBe(10); // (10-1) + max(1, 1-1)
+    const manual = V(leveledBuild(3, { hpMethod: [{ level: 2, method: 'manual', hp: 6 }, { level: 3, method: 'manual', hp: 6 }] }));
+    expect(manual.sheet.derived.hpMax).toBe(24); // 12 + 6 + 6
+  });
+
+  it('passing: a Con change recomputes every level retroactively', () => {
+    expect(V(leveledBuild(5)).sheet.derived.hpMax).toBe(44);
+    const raised = leveledBuild(5, { abilities: { str: 13, dex: 14, con: 16, int: 14, wis: 10, cha: 8 } });
+    expect(V(raised).sheet.derived.hpMax).toBe(49); // (10+3) + 4 × (5+1+3)
+  });
+
+  it('failing: a level with no stored method contributes nothing and warns', () => {
+    const result = V(leveledBuild(3, { hpMethod: [{ level: 3, method: 'average' }] }));
+    expect(has(result, 'hp-method-missing')).toBe(true);
+    expect(result.sheet.derived.hpMax).toBe(20); // 12 + 8, level 2 contributes nothing
+  });
+
+  it('failing: out-of-range hp entries are errors', () => {
+    const badRoll = V(leveledBuild(2, { hpMethod: [{ level: 2, method: 'roll', hp: 99 }] }));
+    expect(hasError(badRoll, 'out-of-range')).toBe(true);
+    const beyond = V(baseBuild({ hpMethod: [{ level: 9, method: 'average' }] }));
+    expect(hasError(beyond, 'out-of-range')).toBe(true);
+    const atOne = V(baseBuild({ hpMethod: [{ level: 1, method: 'average' }] }));
+    expect(hasError(atOne, 'out-of-range')).toBe(true);
+  });
+
+  it('passing: multiclass levels use the new class die (the block order), never a second max-die level', () => {
+    const result = V(
+      baseBuild({
+        abilities: { str: 13, dex: 14, con: 15, int: 12, wis: 13, cha: 8 },
+        classes: [
+          { classUid: uid.bladeslinger, level: 2, order: 0 },
+          { classUid: uid.riverwarden, level: 1, order: 1 },
+        ],
+        hpMethod: [{ level: 2, method: 'average' }, { level: 3, method: 'average' }],
+      }),
+    );
+    expect([...result.sheet.derived.hitDice].sort((a, b) => a.faces - b.faces)).toEqual([{ faces: 8, count: 1 }, { faces: 10, count: 2 }]);
+    expect(result.sheet.derived.hpMax).toBe(12 + 8 + 7); // level 3: d8 average 4+1+2 — no max die
+  });
+});
+
+describe('proficiency bonus (§6)', () => {
+  it('passing: the bonus follows the total character level, not a class level', () => {
+    expect(V(leveledBuild(5)).sheet.derived.proficiencyBonus).toBe(3);
+    const mc = V(
+      baseBuild({
+        abilities: { str: 13, dex: 14, con: 15, int: 12, wis: 13, cha: 8 },
+        classes: [
+          { classUid: uid.bladeslinger, level: 2, order: 0 },
+          { classUid: uid.riverwarden, level: 3, order: 1 },
+        ],
+        hpMethod: [
+          { level: 2, method: 'average' },
+          { level: 3, method: 'average' },
+          { level: 4, method: 'average' },
+          { level: 5, method: 'average' },
+        ],
+      }),
+    );
+    expect(mc.sheet.derived.level).toBe(5);
+    expect(mc.sheet.derived.proficiencyBonus).toBe(3);
+  });
+
+  it('failing: a build above level 20 is an error, not a clamp', () => {
+    const result = V(
+      baseBuild({
+        classes: [
+          { classUid: uid.bladeslinger, level: 20, order: 0 },
+          { classUid: uid.riverwarden, level: 1, order: 1 },
+        ],
+      }),
+    );
+    expect(hasError(result, 'level-cap')).toBe(true);
+  });
+});
+
+describe('spellcasting (§7)', () => {
+  it('passing: a lone caster keeps its own table; the pact class keeps its own slots', () => {
+    const five = V(leveledBuild(5));
+    expect(five.sheet.derived.slots).toEqual([4, 3, 2]);
+    expect(five.sheet.derived.spellcasting[0]).toMatchObject({ ability: 'int', saveDC: 13, attackBonus: 5, cantrips: 3, prepared: 7, preparedChange: 'restLong' });
+    const pact = V(
+      baseBuild({
+        abilities: { str: 8, dex: 13, con: 14, int: 12, wis: 10, cha: 16 },
+        classes: [{ classUid: uid.tidecaller, level: 5 }],
+        hpMethod: [{ level: 2, method: 'average' }, { level: 3, method: 'average' }, { level: 4, method: 'average' }, { level: 5, method: 'average' }],
+      }),
+    );
+    expect(pact.sheet.derived.pact).toEqual({ slots: 2, slotLevel: 3 });
+    expect(pact.sheet.derived.spellcasting[0]).toMatchObject({ cantrips: 3, prepared: 4, preparedChange: 'level' });
+    expect(pact.sheet.derived.slots).toEqual([]);
+  });
+
+  it('passing: multiclass slots use the combined table with the ruleset rounding (2014 down, 2024 up)', () => {
+    const mc = (ruleset: Ruleset) =>
+      V(
+        baseBuild({
+          abilities: { str: 13, dex: 14, con: 15, int: 13, wis: 14, cha: 8 },
+          classes: [
+            { classUid: uid.bladeslinger, level: 5, order: 0 },
+            { classUid: uid.riverwarden, level: 5, order: 1 },
+          ],
+          hpMethod: Array.from({ length: 9 }, (_, i) => ({ level: i + 2, method: 'average' as const })),
+        }),
+        ruleset,
+      );
+    expect(mc(RULESET_2014).sheet.derived.slots).toEqual([4, 3, 3, 1]); // caster level 5 + floor(5/2) = 7
+    expect(mc(RULESET_2024).sheet.derived.slots).toEqual([4, 3, 3, 2]); // caster level 5 + ceil(5/2) = 8
+  });
+
+  it('passing: a half caster alone has no slots at class level 1 (its own table governs)', () => {
+    const result = V(
+      baseBuild({
+        abilities: { str: 13, dex: 14, con: 15, int: 12, wis: 14, cha: 8 },
+        classes: [{ classUid: uid.riverwarden, level: 1 }],
+      }),
+    );
+    expect(result.sheet.derived.slots).toEqual([0, 0, 0, 0, 0]);
+    expect(result.sheet.derived.spellcasting[0]).toMatchObject({ prepared: 2, preparedChange: 'restLong' });
+  });
+
+  it('passing: chosen spells within the counts validate clean', () => {
+    const result = V(baseBuild({ spells: { cantrips: [uid.spell.gust, uid.spell.spark], known: [], prepared: [uid.spell.riverLance, uid.spell.flare] } }));
+    expect(result.errors).toEqual([]);
+    expect(result.warnings.some((w) => w.code.startsWith('spell-') || w.code === 'cantrip-over')).toBe(false);
+  });
+
+  it('failing: over-count, off-list and slot-less picks warn; unknown spell uids are errors', () => {
+    const over = V(baseBuild({ spells: { cantrips: [uid.spell.gust, uid.spell.spark, uid.spell.mistVeil, uid.spell.riverLance] } }));
+    expect(has(over, 'cantrip-over')).toBe(true); // 4 chosen, 3 granted
+    const offList = V(baseBuild({ spells: { prepared: [uid.spell.tidalWard] } }));
+    expect(has(offList, 'spell-not-on-list')).toBe(true); // a Riverwarden spell
+    const tooHigh = V(baseBuild({ spells: { prepared: [uid.spell.deepSigil] } }));
+    expect(has(tooHigh, 'spell-level-unavailable')).toBe(true); // level 3 spell, 1st-level slots
+    const unknown = V(baseBuild({ spells: { prepared: ['spell:ghost|tst'] } }));
+    expect(hasError(unknown, 'unknown-uid')).toBe(true);
+  });
+
+  it('failing: prepared below count warns with the timing that governs the fix (C-12)', () => {
+    // Bladeslinger: prepared formula, change restLong (2014 default) — re-prepare on a long rest
+    const restLong = V(baseBuild({ abilities: { str: 13, dex: 14, con: 15, int: 16, wis: 10, cha: 10 } }));
+    expect(has(restLong, 'spell-prepared-missing')).toBe(true);
+    expect(restLong.warnings.find((w) => w.code === 'spell-prepared-missing')!.message).toContain('long rest');
+    // Tidecaller: level-locked list — the fix waits for the next level-up
+    const levelLocked = V(
+      baseBuild({
+        abilities: { str: 8, dex: 13, con: 14, int: 12, wis: 10, cha: 16 },
+        classes: [{ classUid: uid.tidecaller, level: 1 }],
+        spells: { known: [], prepared: [], cantrips: [] },
+      }),
+    );
+    expect(levelLocked.warnings.find((w) => w.code === 'spell-prepared-missing')!.message).toContain('level-up');
+  });
+});
+
+describe('feats and ability score improvements (§8)', () => {
+  it('passing: a level-4 ASI recorded as score picks is satisfied', () => {
+    const result = V(leveledBuild(4));
+    expect(has(result, 'asi-unrecorded')).toBe(false);
+  });
+
+  it('failing: an ASI level reached with no pick warns (2014), and a feat level too (2024)', () => {
+    const missing2014 = V(
+      leveledBuild(4, { abilityPicks: [], abilities: { str: 13, dex: 14, con: 15, int: 12, wis: 10, cha: 8 } }),
+    );
+    expect(has(missing2014, 'asi-unrecorded')).toBe(true);
+    const missing2024 = V(
+      leveledBuild(4, { abilityPicks: [], abilities: { str: 13, dex: 14, con: 15, int: 12, wis: 10, cha: 8 } }),
+      RULESET_2024,
+    );
+    expect(has(missing2024, 'asi-unrecorded')).toBe(true);
+    // 2024: the ASI feat with its recorded score picks satisfies the level
+    const withFeat = V(
+      leveledBuild(4, { feats: [{ uid: uid.featAsi, level: 4, scores: [{ ability: 'dex', amount: 2 }] }] }),
+      RULESET_2024,
+    );
+    expect(withFeat.warnings.some((w) => w.code === 'asi-unrecorded')).toBe(false);
+  });
+
+  it('failing: the 2024 epic-boon level without an EB feat warns', () => {
+    const build = (feats: CharacterBuild['feats']) =>
+      V(
+        baseBuild({
+          abilities: { str: 13, dex: 14, con: 15, int: 18, wis: 10, cha: 10 },
+          classes: [{ classUid: uid.bladeslinger, level: 19, subclassUid: uid.stormSubclass }],
+          feats,
+          hpMethod: Array.from({ length: 18 }, (_, i) => ({ level: i + 2, method: 'average' as const })),
+        }),
+        RULESET_2024,
+      );
+    expect(has(build(undefined), 'epic-boon-unrecorded')).toBe(true);
+    expect(has(build([{ uid: uid.featStormBoon, level: 19 }]), 'epic-boon-unrecorded')).toBe(false);
+  });
+
+  it('failing: an unmet feat prerequisite warns (level and ability both checked)', () => {
+    const lowLevel = V(baseBuild({ feats: [{ uid: uid.featQuickStudy, level: 1 }] }));
+    expect(has(lowLevel, 'feat-prerequisite')).toBe(true); // requires level 4
+    const lowScore = V(
+      baseBuild({
+        abilities: { str: 13, dex: 8, con: 15, int: 12, wis: 10, cha: 10 },
+        feats: [{ uid: uid.featTwinStepX, level: 4 }],
+      }),
+    );
+    expect(has(lowScore, 'feat-prerequisite')).toBe(true); // requires dex 13
+  });
+
+  it('passing: a met prerequisite validates clean (level and ability)', () => {
+    const met = V(leveledBuild(4, { feats: [{ uid: uid.featQuickStudy, level: 4 }] }));
+    expect(has(met, 'feat-prerequisite')).toBe(false); // requires level 4, taken at level 4
+    const metAbility = V(
+      leveledBuild(4, { feats: [{ uid: uid.featTwinStepX, level: 4 }] }),
+    ); // dex 14 ≥ 13
+    expect(has(metAbility, 'feat-prerequisite')).toBe(false);
+  });
+
+  it('failing: a non-repeatable feat taken twice warns; a repeatable one does not', () => {
+    const twice = V(baseBuild({ feats: [{ uid: uid.featQuickStudy, level: 4 }, { uid: uid.featQuickStudy, level: 8 }] }));
+    expect(has(twice, 'feat-repeat')).toBe(true);
+    const asiTwice = V(
+      baseBuild({
+        feats: [{ uid: uid.featAsi, level: 4 }, { uid: uid.featAsi, level: 8 }],
+      }),
+      RULESET_2024,
+    );
+    expect(has(asiTwice, 'feat-repeat')).toBe(false);
+  });
+
+  it('failing: an origin feat taken above level 1 warns', () => {
+    const late = V(baseBuild({ feats: [{ uid: uid.featRiverGrasp, level: 3 }] }), RULESET_2024);
+    expect(has(late, 'origin-feat-level')).toBe(true);
+    const atOne = V(baseBuild({ feats: [{ uid: uid.featRiverGrasp, level: 1 }] }), RULESET_2024);
+    expect(has(atOne, 'origin-feat-level')).toBe(false);
+  });
+});
+
+describe('subclass (§9)', () => {
+  it('passing: the subclass chosen at its level grants the subclass features', () => {
+    const result = V(leveledBuild(3));
+    expect(has(result, 'subclass-missing')).toBe(false);
+    expect(result.sheet.derived.features.map((f) => f.name)).toContain('Storm Arts');
+    expect(result.sheet.derived.grantedSpells).toEqual([
+      { name: 'river lance', from: 'subclass', kind: 'prepared' },
+      { name: 'ember mark', from: 'species', kind: 'innate' },
+    ]);
+  });
+
+  it('failing: level 3 reached with no subclass warns; a subclass before its level warns', () => {
+    const missing = V(leveledBuild(3, { classes: [{ classUid: uid.bladeslinger, level: 3, order: 0 }] }));
+    expect(has(missing, 'subclass-missing')).toBe(true);
+    const early = V(baseBuild({ classes: [{ classUid: uid.bladeslinger, level: 1, subclassUid: uid.stormSubclass }] }));
+    expect(has(early, 'subclass-early')).toBe(true);
+  });
+
+  it('failing: an unknown subclass uid and a subclass of another class are errors', () => {
+    const unknown = V(baseBuild({ classes: [{ classUid: uid.bladeslinger, level: 1, subclassUid: 'subclass:ghost|tst|x|tst' }] }));
+    expect(hasError(unknown, 'unknown-uid')).toBe(true);
+    const wrongClass = V(baseBuild({ classes: [{ classUid: uid.bladeslinger, level: 3, subclassUid: uid.fordSubclass }] }));
+    expect(hasError(wrongClass, 'subclass-mismatch')).toBe(true);
+  });
+});
+
+describe('multiclassing (§10)', () => {
+  const mcBuild = (rulesetAbilities: Record<string, number>) =>
+    baseBuild({
+      abilities: rulesetAbilities,
+      classes: [
+        { classUid: uid.bladeslinger, level: 1, order: 0 },
+        { classUid: uid.riverwarden, level: 1, order: 1 },
+      ],
+    });
+
+  it('failing: an unmet 2014 prerequisite (class requirements) warns; met is clean', () => {
+    const unmet = V(mcBuild({ str: 13, dex: 14, con: 15, int: 12, wis: 10, cha: 8 }));
+    expect(has(unmet, 'multiclass-prerequisite')).toBe(true);
+    const met = V(mcBuild({ str: 13, dex: 14, con: 15, int: 12, wis: 13, cha: 8 }));
+    expect(has(met, 'multiclass-prerequisite')).toBe(false);
+  });
+
+  it('failing: the 2024 primary-ability rule checks the new class and every current class', () => {
+    // wis 10 fails Riverwarden (new class primary) under the any-of rule
+    const unmet = V(mcBuild({ str: 13, dex: 14, con: 15, int: 12, wis: 10, cha: 8 }), RULESET_2024);
+    expect(has(unmet, 'multiclass-prerequisite')).toBe(true);
+    // wis 13 passes the new class but int 12 fails the current one (Bladeslinger primary int)
+    const currentFails = V(mcBuild({ str: 13, dex: 14, con: 15, int: 12, wis: 13, cha: 8 }), RULESET_2024);
+    expect(has(currentFails, 'multiclass-prerequisite')).toBe(true);
+    const met = V(mcBuild({ str: 13, dex: 14, con: 15, int: 13, wis: 13, cha: 8 }), RULESET_2024);
+    expect(has(met, 'multiclass-prerequisite')).toBe(false);
+  });
+
+  it('failing: two sources of Extra Attack warn (C-10: it does not stack)', () => {
+    const result = V(
+      baseBuild({
+        abilities: { str: 13, dex: 14, con: 15, int: 13, wis: 14, cha: 8 },
+        classes: [
+          { classUid: uid.bladeslinger, level: 5, subclassUid: uid.stormSubclass, order: 0 },
+          { classUid: uid.riverwarden, level: 5, subclassUid: uid.fordSubclass, order: 1 },
+        ],
+        hpMethod: Array.from({ length: 9 }, (_, i) => ({ level: i + 2, method: 'average' as const })),
+        abilityPicks: [{ ability: 'int', amount: 2, level: 4 }],
+      }),
+    );
+    expect(has(result, 'extra-attack-stack')).toBe(true);
+    expect(result.warnings.find((w) => w.code === 'extra-attack-stack')!.message).toContain('does not stack');
+  });
+
+  it('failing: an armor item next to an unarmored-defense formula warns (C-10 / checklist 7: one AC formula)', () => {
+    const build = baseBuild({
+      abilities: { str: 13, dex: 14, con: 15, int: 12, wis: 14, cha: 8 },
+      classes: [{ classUid: uid.riverwarden, level: 1 }],
+      equipment: [{ uid: uid.item.riverplate }],
+      equipmentChoice: { kit: 'A' },
+    });
+    const result = V(build);
+    expect(result.sheet.derived.ac).toBe(16); // item AC is derived
+    expect(has(result, 'ac-formula-stack')).toBe(true);
+    // without the armor the unarmored value derives; a lone formula is an honest "not checked" note
+    const bare = V({ ...build, equipment: [] });
+    expect(bare.sheet.derived.ac).toBe(12); // 10 + dex
+    expect(has(bare, 'ac-formula-stack')).toBe(false);
+    expect(has(bare, 'ac-formula')).toBe(true); // checklist 7 / Q4: the formula is not computed
+  });
+});
+
+describe('equipment (§11)', () => {
+  it('passing: the 2014 line picks and the gold alternative validate clean', () => {
+    const lines = V(baseBuild({ equipmentChoice: { lines: { '0': 'b' } } }));
+    expect(has(lines, 'equipment-line-missing')).toBe(false);
+    const gold = V(baseBuild({ equipmentChoice: { lines: {}, gold: 40 } }));
+    expect(gold.warnings.some((w) => w.code === 'equipment-line-missing')).toBe(false);
+  });
+
+  it('failing: a missing line, an unknown letter and gold without an alternative warn', () => {
+    const missing = V(baseBuild({ equipmentChoice: {} }));
+    expect(has(missing, 'equipment-line-missing')).toBe(true);
+    const unknown = V(baseBuild({ equipmentChoice: { lines: { '0': 'z' } } }));
+    expect(has(unknown, 'equipment-line-unknown')).toBe(true);
+    const modernGold = V(
+      baseBuild({
+        classes: [{ classUid: uid.riverwarden, level: 1 }],
+        equipment: [{ uid: uid.item.riverplate }],
+        equipmentChoice: { kit: 'A', gold: 50 },
+      }),
+    );
+    expect(has(modernGold, 'equipment-gold-unavailable')).toBe(true);
+  });
+
+  it('passing/failing: the 2024 kit choice (A validates, C does not)', () => {
+    const kit = (label: string | undefined) =>
+      V(baseBuild({ classes: [{ classUid: uid.riverwarden, level: 1 }], equipment: [], equipmentChoice: { kit: label } }));
+    expect(has(kit('A'), 'equipment-kit-missing')).toBe(false);
+    expect(has(kit(undefined), 'equipment-kit-missing')).toBe(true);
+    expect(has(kit('C'), 'equipment-kit-unknown')).toBe(true);
+  });
+
+  it('failing: a special (non-item) entry warns as not-checked (C-11); an unknown item uid is an error', () => {
+    const special = V(baseBuild({ equipment: [{ name: 'a coil of river reeds' }] }));
+    expect(has(special, 'special-equipment')).toBe(true);
+    const unknown = V(baseBuild({ equipment: [{ uid: 'item:ghost|tst' }] }));
+    expect(hasError(unknown, 'unknown-uid')).toBe(true);
+  });
+});
+
+describe('level-up: plan (§12)', () => {
+  const sheetOf = (build: CharacterBuild): CharacterSheet => V(build).sheet;
+
+  it('passing: a quiet level lists only the HP choice (the plan is complete at every level)', () => {
+    const plan = planLevelUp(sheetOf(baseBuild()), uid.bladeslinger, content, RULESET_2014);
+    expect(plan.errors).toEqual([]);
+    expect(plan.level).toBe(2);
+    expect(plan.classLevel).toBe(2);
+    expect(plan.hitDieFaces).toBe(10);
+    expect(plan.hpMethodRequired).toBe(true);
+    expect(plan.features).toEqual([]);
+    expect(plan.subclassChoice.required).toBe(false);
+    expect(plan.asiChoice).toBe(false);
+    expect(plan.spellChoice.prepared).toBe(3); // formula at level 2
+    expect(plan.spellChoice.newSlots).toEqual([3]);
+  });
+
+  it('passing: level 3 requires the subclass; level 4 the ASI (2014) or a feat (2024)', () => {
+    const at3 = planLevelUp(sheetOf(leveledBuild(2)), uid.bladeslinger, content, RULESET_2014);
+    expect(at3.subclassChoice.required).toBe(true);
+    expect(at3.subclassChoice.options.map((o) => o.uid)).toEqual([uid.stormSubclass]);
+    expect(at3.features.map((f) => f.name)).toEqual(['Blade Path']);
+    const at4 = planLevelUp(sheetOf(leveledBuild(3)), uid.bladeslinger, content, RULESET_2014);
+    expect(at4.asiChoice).toBe(true);
+    expect(at4.featChoice).toBeNull();
+    const at4modern = planLevelUp(sheetOf(leveledBuild(3)), uid.bladeslinger, content, RULESET_2024);
+    expect(at4modern.asiChoice).toBe(false);
+    expect(at4modern.featChoice).toEqual({ required: true, categories: ['G'] });
+  });
+
+  it('passing: a pact class plans its own slot level and the level-locked timing', () => {
+    const pactSheet = sheetOf(
+      baseBuild({
+        abilities: { str: 8, dex: 13, con: 14, int: 12, wis: 10, cha: 16 },
+        classes: [{ classUid: uid.tidecaller, level: 4 }],
+        hpMethod: [{ level: 2, method: 'average' }, { level: 3, method: 'average' }, { level: 4, method: 'average' }],
+      }),
+    );
+    const plan = planLevelUp(pactSheet, uid.tidecaller, content, RULESET_2014);
+    expect(plan.spellChoice.pact).toEqual({ slots: 2, slotLevel: 3 });
+    expect(plan.spellChoice.timing).toBe('level');
+    expect(plan.spellChoice.cantrips).toBe(3);
+  });
+
+  it('passing/failing: a multiclass entry previews the prerequisites and the proficiencies gained', () => {
+    const sheet = sheetOf(baseBuild({ abilities: { str: 13, dex: 14, con: 15, int: 12, wis: 13, cha: 8 } }));
+    const plan = planLevelUp(sheet, uid.riverwarden, content, RULESET_2014);
+    expect(plan.isNewClass).toBe(true);
+    expect(plan.classLevel).toBe(1);
+    expect(plan.multiclass).not.toBeNull();
+    expect(plan.multiclass!.met).toBe(true);
+    expect(plan.multiclass!.requirements).toEqual([{ ability: 'wis', score: 13 }]);
+    expect(plan.multiclass!.proficienciesGained!.armor.medium).toBe(true);
+    expect(plan.multiclass!.proficienciesGained!.saves).toEqual([]);
+    const unmetSheet = sheetOf(baseBuild());
+    const unmet = planLevelUp(unmetSheet, uid.riverwarden, content, RULESET_2014);
+    expect(unmet.multiclass!.met).toBe(false);
+    expect(unmet.warnings.some((w) => w.code === 'multiclass-prerequisite')).toBe(true);
+  });
+
+  it('failing: malformed plans return errors, never throws', () => {
+    const unknown = planLevelUp(sheetOf(baseBuild()), 'class:ghost|tst', content, RULESET_2014);
+    expect(unknown.errors.some((e) => e.code === 'unknown-uid')).toBe(true);
+    const garbage = planLevelUp({} as CharacterSheet, uid.bladeslinger, content, RULESET_2014);
+    expect(garbage.errors.length).toBeGreaterThan(0);
+    const maxed = planLevelUp(
+      sheetOf(baseBuild({ classes: [{ classUid: uid.bladeslinger, level: 20 }] })),
+      uid.bladeslinger,
+      content,
+      RULESET_2014,
+    );
+    expect(maxed.errors.some((e) => e.code === 'level-cap')).toBe(true);
+  });
+});
+
+const apply = (sheet: CharacterSheet, choices: Parameters<typeof applyLevelUp>[1], ruleset: Ruleset = RULESET_2014) =>
+  applyLevelUp(sheet, choices, content, ruleset);
+
+describe('level-up: apply (§12)', () => {
+
+  it('passing: an average level-up writes the HP, the log entry and the new derived numbers', () => {
+    const sheet = V(baseBuild()).sheet;
+    const result = apply(sheet, { classUid: uid.bladeslinger, hp: { method: 'average' } });
+    expect(result.errors).toEqual([]);
+    expect(result.sheet.build.classes[0]!.level).toBe(2);
+    expect(result.sheet.derived.hpMax).toBe(20); // 12 + (5+1+2)
+    expect(result.sheet.derived.slots).toEqual([3]);
+    expect(result.sheet.levelUpLog).toEqual([
+      { level: 2, classUid: uid.bladeslinger, hp: 8, method: 'average', choices: { subclassUid: undefined, featUid: undefined, hpValue: undefined } },
+    ]);
+  });
+
+  it('passing: a rolled level-up applies the minimum-1 rule', () => {
+    const sheet = V(
+      baseBuild({ abilities: { str: 13, dex: 14, con: 8, int: 12, wis: 10, cha: 10 } }),
+    ).sheet;
+    const result = apply(sheet, { classUid: uid.bladeslinger, hp: { method: 'roll', value: 1 } });
+    expect(result.sheet.derived.hpMax).toBe(10); // (10-1) + max(1, 1-1)
+    expect(result.sheet.levelUpLog[0]!.hp).toBe(1);
+  });
+
+  it('passing: a subclass level-up records the choice; the plan cannot be satisfied without it warns', () => {
+    const sheet = V(leveledBuild(2)).sheet;
+    const withChoice = apply(sheet, { classUid: uid.bladeslinger, hp: { method: 'average' }, subclassUid: uid.stormSubclass });
+    expect(withChoice.sheet.build.classes[0]!.subclassUid).toBe(uid.stormSubclass);
+    expect(withChoice.warnings.some((w) => w.code === 'subclass-missing')).toBe(false);
+    const without = apply(sheet, { classUid: uid.bladeslinger, hp: { method: 'average' } });
+    expect(without.warnings.some((w) => w.code === 'subclass-missing')).toBe(true);
+  });
+
+  it('passing: the 2014 ASI choice applies the picks; the 2024 feat choice records the feat and its scores', () => {
+    const sheet3 = V(leveledBuild(3)).sheet;
+    const asi = apply(sheet3, { classUid: uid.bladeslinger, hp: { method: 'average' }, asi: [{ ability: 'int', amount: 2 }] });
+    expect(asi.warnings.some((w) => w.code === 'asi-unrecorded')).toBe(false);
+    expect(asi.sheet.derived.abilities.int).toBe(14);
+    const sheet3modern = V(leveledBuild(3), RULESET_2024).sheet;
+    const feat = apply(
+      sheet3modern,
+      { classUid: uid.bladeslinger, hp: { method: 'average' }, feat: { uid: uid.featAsi, scores: [{ ability: 'dex', amount: 2 }] } },
+      RULESET_2024,
+    );
+    expect(feat.sheet.build.feats![0]).toMatchObject({ uid: uid.featAsi, level: 4 });
+    expect(feat.sheet.derived.abilities.dex).toBe(16);
+    expect(feat.warnings.some((w) => w.code === 'asi-unrecorded')).toBe(false);
+  });
+
+  it('passing: a multiclass level-up grants no max-die level for the new class', () => {
+    const sheet = V(baseBuild()).sheet;
+    const result = apply(sheet, { classUid: uid.riverwarden, hp: { method: 'average' } });
+    expect(result.errors).toEqual([]);
+    expect(result.sheet.build.classes).toHaveLength(2);
+    expect(result.sheet.derived.hpMax).toBe(19); // 12 + (4+1+2): the d8 average, not 8+2
+    expect(result.sheet.derived.hitDice).toEqual([
+      { faces: 10, count: 1 },
+      { faces: 8, count: 1 },
+    ]);
+  });
+
+  it('passing: a legacy illegal (warn-only) sheet levels up and the report says what is wrong', () => {
+    const illegal = V(baseBuild({ spells: { cantrips: [uid.spell.gust, uid.spell.spark, uid.spell.mistVeil, uid.spell.riverLance] } })).sheet;
+    expect(illegal.derived.warnings.some((w) => w.code === 'cantrip-over')).toBe(true);
+    const leveled = apply(illegal, { classUid: uid.bladeslinger, hp: { method: 'average' } });
+    expect(leveled.errors).toEqual([]);
+    expect(leveled.sheet.derived.level).toBe(2);
+    expect(leveled.warnings.some((w) => w.code === 'cantrip-over')).toBe(true);
+  });
+
+  it('failing: invalid choices return errors and leave the sheet unchanged — never a throw', () => {
+    const sheet = V(baseBuild()).sheet;
+    const badRoll = apply(sheet, { classUid: uid.bladeslinger, hp: { method: 'roll', value: 99 } });
+    expect(badRoll.errors.some((e) => e.code === 'out-of-range')).toBe(true);
+    expect(badRoll.sheet).toBe(sheet);
+    const noHp = apply(sheet, { classUid: uid.bladeslinger } as never);
+    expect(noHp.errors.some((e) => e.code === 'invalid-field')).toBe(true);
+    const unknownClass = apply(sheet, { classUid: 'class:ghost|tst', hp: { method: 'average' } });
+    expect(unknownClass.errors.some((e) => e.code === 'unknown-uid')).toBe(true);
+    expect(() => apply(sheet, null as never)).not.toThrow();
+    expect(() => apply(null as never, { classUid: uid.bladeslinger, hp: { method: 'average' } })).not.toThrow();
+  });
+});
+
+describe('derived vs chosen (§13)', () => {
+  it('passing: the final scores the build records win; the derived numbers are always recomputed', () => {
+    const result = V(
+      baseBuild({
+        baseAbilities: stdBase,
+        abilities: { str: 20, dex: 14, con: 15, int: 12, wis: 10, cha: 10 },
+      }),
+    );
+    expect(result.sheet.derived.abilities.str).toBe(20);
+    expect(result.sheet.derived.saves.str).toBe(5);
+    // the same build re-validated gives the same numbers (nothing typed is trusted)
+    expect(V(result.sheet.build).sheet.derived).toEqual(result.sheet.derived);
+  });
+
+  it('failing: numbers the input does not determine are honest gaps, never guesses', () => {
+    const result = V(baseBuild({ abilities: {} }));
+    expect(result.sheet.derived.abilities).toEqual({});
+    expect(result.sheet.derived.hpMax).toBeNull();
+    expect(has(result, 'ability-score-missing')).toBe(true);
+  });
+});
+
+describe('totality and markers (§14.3, C1.3 acceptance)', () => {
+  it('garbage builds return errors and an empty derivation, never a throw', () => {
+    for (const garbage of [null, undefined, 5, 'x', {}, { classes: 'nope' }, { classes: [null, 5, { classUid: 7 }] }]) {
+      const build = garbage as unknown as CharacterBuild;
+      expect(() => validateBuild(build, RULESET_2014, content)).not.toThrow();
+      const result = validateBuild(build, RULESET_2014, content);
+      expect(result.errors.length).toBeGreaterThan(0);
+      expect(result.sheet.derived).toBeTruthy();
+      expect(Array.isArray(result.warnings)).toBe(true);
+    }
+  });
+
+  it('carries the readers tier B/C markers onto the sheet (C-4, C-5, C-6, C-11)', () => {
+    const result = V(baseBuild());
+    const set = new Set(codes(result));
+    expect(set.has('feature-internal')).toBe(true); // C-4
+    expect(set.has('species-trait')).toBe(true); // C-5
+    expect(set.has('background-feature')).toBe(true); // C-6
+    const special = V(baseBuild({ equipment: [{ name: 'a coil of river reeds' }] }));
+    expect(has(special, 'special-equipment')).toBe(true); // C-11
+  });
+
+  it('the warnings on the derived snapshot are exactly the returned warnings', () => {
+    const result = V(baseBuild());
+    expect(result.sheet.derived.warnings).toEqual(result.warnings);
+  });
+
+  it('build by-hand entries stay visible on the sheet', () => {
+    const result = V(baseBuild({ byHand: [{ key: 'favored terrain', note: 'pick one' }] }));
+    expect(has(result, 'by-hand')).toBe(true);
+  });
+});
+
+describe('QA pass 1: character levels, grants and shapes', () => {
+  // Blocker 1: a class's ASI lands at its CHARACTER level (Riverwarden 1 first, Bladeslinger 4:
+  // class level 4 is character level 5), and picks are recorded at character level.
+  const mcAsiBuild = (picks: { ability: string; amount: number; level?: number }[]) =>
+    baseBuild({
+      abilities: { str: 13, dex: 14, con: 15, int: 13, wis: 13, cha: 8 },
+      abilityPicks: picks,
+      classes: [
+        { classUid: uid.riverwarden, level: 1, order: 0 },
+        { classUid: uid.bladeslinger, level: 4, subclassUid: uid.stormSubclass, order: 1 },
+      ],
+      hpMethod: [
+        { level: 2, method: 'average' },
+        { level: 3, method: 'average' },
+        { level: 4, method: 'average' },
+        { level: 5, method: 'average' },
+      ],
+      equipment: [],
+      equipmentChoice: { kit: 'A' },
+    });
+
+  it('passing: a multiclass ASI recorded at its character level satisfies the class level', () => {
+    const result = V(mcAsiBuild([{ ability: 'int', amount: 2, level: 5 }]));
+    expect(result.errors).toEqual([]);
+    expect(has(result, 'asi-unrecorded')).toBe(false);
+    expect(has(result, 'asi-shape')).toBe(false);
+  });
+
+  it('failing: the ASI is missing warns at the character level, and a class-level pick does not satisfy it', () => {
+    const missing = V(mcAsiBuild([]));
+    expect(has(missing, 'asi-unrecorded')).toBe(true);
+    expect(missing.warnings.find((w) => w.code === 'asi-unrecorded')!.message).toContain('character level 5');
+    // the old bug: a pick keyed at class level 4 satisfied the check; it must not
+    const wrongKey = V(mcAsiBuild([{ ability: 'int', amount: 2, level: 4 }]));
+    expect(has(wrongKey, 'asi-unrecorded')).toBe(true);
+  });
+
+  // Blocker 2: the 2024 background's ability increases are a recorded player choice.
+  const bgAbilityBuild = (picks: { ability: string; amount: number }[]) =>
+    baseBuild({
+      backgroundUid: uid.backgroundX,
+      abilityPicks: picks,
+      feats: [{ uid: uid.featRiverGrasp, level: 1 }],
+    });
+
+  it('passing: the background increases land where the player placed them', () => {
+    const result = V(bgAbilityBuild([{ ability: 'str', amount: 2 }, { ability: 'wis', amount: 1 }]), RULESET_2024);
+    expect(result.warnings.some((w) => w.code.startsWith('background-ability'))).toBe(false);
+    expect(result.sheet.derived.abilities.str).toBe(15);
+  });
+
+  it('failing: unrecorded background increases warn, and a wrong shape warns', () => {
+    const missing = V(bgAbilityBuild([]), RULESET_2024);
+    expect(has(missing, 'background-ability-missing')).toBe(true);
+    const wrongShape = V(bgAbilityBuild([{ ability: 'str', amount: 2 }, { ability: 'wis', amount: 2 }]), RULESET_2024);
+    expect(has(wrongShape, 'background-ability-shape')).toBe(true);
+    // the check is the 2024 feature; the 2014 ruleset does not validate background increases
+    expect(has(V(bgAbilityBuild([]), RULESET_2014), 'background-ability-missing')).toBe(false);
+  });
+
+  // Should-fix 3: a feat recorded where no feat is granted is not silently accepted.
+  it('failing/passing: a feat at a level that grants no feat warns, in both rulesets', () => {
+    const unexpected2014 = V(leveledBuild(4, { feats: [{ uid: uid.featQuickStudy, level: 3 }] }));
+    expect(has(unexpected2014, 'feat-unexpected-level')).toBe(true);
+    const expected2014 = V(leveledBuild(4, { feats: [{ uid: uid.featQuickStudy, level: 4 }] }));
+    expect(has(expected2014, 'feat-unexpected-level')).toBe(false);
+    const unexpected2024 = V(leveledBuild(4, { feats: [{ uid: uid.featAsi, level: 3 }] }), RULESET_2024);
+    expect(has(unexpected2024, 'feat-unexpected-level')).toBe(true);
+    const expected2024 = V(leveledBuild(4, { feats: [{ uid: uid.featAsi, level: 4 }] }), RULESET_2024);
+    expect(has(expected2024, 'feat-unexpected-level')).toBe(false);
+  });
+
+  // Should-fix 4: fighting style, invocations and the pact are checked against their offers.
+  it('failing: a fighting style no gained feature offers warns', () => {
+    const styled = V(
+      baseBuild({
+        spells: {
+          cantrips: [uid.spell.gust, uid.spell.spark],
+          known: [],
+          prepared: [uid.spell.riverLance, uid.spell.flare],
+          fightingStyle: 'tempest cut',
+        },
+      }),
+    );
+    expect(has(styled, 'fighting-style-unoffered')).toBe(true);
+  });
+
+  it('failing/passing: invocations beyond the pact table warn; a pact no feature offers warns', () => {
+    const pactBuild = (spells: Record<string, unknown>) =>
+      baseBuild({
+        abilities: { str: 8, dex: 13, con: 14, int: 12, wis: 10, cha: 16 },
+        classes: [{ classUid: uid.tidecaller, level: 1 }],
+        spells: { known: [], prepared: [], cantrips: [], ...spells },
+      });
+    const over = V(pactBuild({ invocations: Array.from({ length: 9 }, (_, i) => `optionalfeature:deep whisper ${i}|tst`) }));
+    expect(has(over, 'invocation-over')).toBe(true); // the pact table grants 1 at level 1
+    expect(has(V(pactBuild({ invocations: ['optionalfeature:deep whisper|tst'] })), 'invocation-over')).toBe(false);
+    expect(has(V(pactBuild({ pact: 'pact of the depths' })), 'pact-unoffered')).toBe(true);
+  });
+
+  // Should-fix 5: tool allowance counts the species and the multiclass gains too.
+  it('failing: tools beyond the grants warn; the multiclass gains widen the allowance', () => {
+    const over = V(baseBuild({ tools: ['chisel', 'hammer', 'awl', 'drill'] }));
+    expect(has(over, 'tool-over')).toBe(true); // class 1 + background 1 + species 1
+    const mc = V(
+      baseBuild({
+        abilities: { str: 13, dex: 14, con: 15, int: 13, wis: 13, cha: 8 },
+        classes: [
+          { classUid: uid.bladeslinger, level: 1, order: 0 },
+          { classUid: uid.emberwright, level: 1, order: 1 },
+        ],
+        tools: ['lyre', 'chisel'],
+      }),
+    );
+    // without the multiclass tool gains 'lyre' would find no instrument pool and warn
+    expect(has(mc, 'tool-over')).toBe(false);
+  });
+
+  // Should-fix 7: missing-choice detection is symmetric (offered pools must be filled).
+  it('failing: unchosen skill and language grants warn', () => {
+    const fewSkills = V(baseBuild({ skills: ['acrobatics'] }));
+    expect(has(fewSkills, 'skill-choices-missing')).toBe(true);
+    const fewLanguages = V(baseBuild({ languages: ['common'] }));
+    expect(has(fewLanguages, 'language-choices-missing')).toBe(true);
+  });
+
+  // Should-fix 8: the prepared advice follows the affected casters' own change timing.
+  it('failing: a restLong caster under the 2024 ruleset is told to re-prepare on a long rest', () => {
+    const result = V(
+      baseBuild({
+        abilities: { str: 13, dex: 14, con: 15, int: 12, wis: 14, cha: 8 },
+        classes: [{ classUid: uid.riverwarden, level: 1 }],
+        equipment: [],
+        equipmentChoice: { kit: 'A' },
+        spells: { known: [], prepared: [], cantrips: [] },
+      }),
+      RULESET_2024,
+    );
+    const warning = result.warnings.find((w) => w.code === 'spell-prepared-missing');
+    expect(warning).toBeTruthy();
+    expect(warning!.message).toContain('long rest'); // not "only on level-up": the class data says restLong
+  });
+
+  // Should-fix 9: ASI pick shapes — the 2014 +2/+1+1 shape and the feat's own budget.
+  it('failing/passing: the 2014 ASI shape is +2 or +1 and +1', () => {
+    const good11 = V(
+      leveledBuild(4, {
+        abilityPicks: [
+          { ability: 'str', amount: 1, level: 4 },
+          { ability: 'dex', amount: 1, level: 4 },
+        ],
+        abilities: { str: 14, dex: 15, con: 15, int: 12, wis: 10, cha: 10 },
+      }),
+    );
+    expect(has(good11, 'asi-shape')).toBe(false);
+    const bad = V(
+      leveledBuild(4, {
+        abilityPicks: [
+          { ability: 'str', amount: 2, level: 4 },
+          { ability: 'dex', amount: 1, level: 4 },
+        ],
+        abilities: { str: 15, dex: 15, con: 15, int: 12, wis: 10, cha: 10 },
+      }),
+    );
+    expect(has(bad, 'asi-shape')).toBe(true);
+    expect(has(V(leveledBuild(4)), 'asi-shape')).toBe(false); // a single +2
+  });
+
+  it("failing: score picks beyond a feat's own budget warn (three +2 from one ASI)", () => {
+    const result = V(
+      leveledBuild(4, {
+        feats: [{ uid: uid.featAsi, level: 4, scores: [{ ability: 'dex', amount: 2 }, { ability: 'con', amount: 2 }] }],
+      }),
+      RULESET_2024,
+    );
+    expect(has(result, 'asi-shape')).toBe(true); // the ASI feat's budget is 2 points
+  });
+
+  // Should-fix 10: a level-up never overwrites a stored subclass.
+  it('failing: a level-up cannot change an already-chosen subclass', () => {
+    const sheet = V(leveledBuild(3)).sheet; // the Storm subclass at character level 3
+    const change = apply(sheet, { classUid: uid.bladeslinger, hp: { method: 'average' }, subclassUid: 'subclass:bladeslinger|tst|gale|tst' });
+    expect(change.errors.some((e) => e.code === 'subclass-already-chosen')).toBe(true);
+    expect(change.sheet).toBe(sheet); // nothing applied
+    const same = apply(sheet, { classUid: uid.bladeslinger, hp: { method: 'average' }, subclassUid: uid.stormSubclass });
+    expect(same.errors).toEqual([]); // re-confirming the stored subclass is fine
+  });
+
+  // Should-fix 11: the stored scores win, but a divergence from base + grants + picks warns.
+  it('passing/failing: stored abilities that disagree with base + grants + picks warn (stored wins)', () => {
+    expect(has(V(leveledBuild(4)), 'abilities-inconsistent')).toBe(false); // the fixture records them consistently
+    const diverged = V(leveledBuild(4, { abilities: { str: 13, dex: 14, con: 15, int: 14, wis: 10, cha: 8 } }));
+    expect(has(diverged, 'abilities-inconsistent')).toBe(true);
+    expect(diverged.sheet.derived.abilities.cha).toBe(8); // the stored score wins
+  });
+
+  // Coverage-map notes: a third caster's rounding, and the species origin-feat check.
+  it("passing: a third caster's levels round down in both rulesets on the combined table", () => {
+    const third = baseBuild({
+      abilities: { str: 13, dex: 14, con: 15, int: 13, wis: 13, cha: 8 },
+      classes: [
+        { classUid: uid.bladeslinger, level: 6, subclassUid: uid.stormSubclass, order: 0 },
+        { classUid: uid.emberwright, level: 7, order: 1 },
+      ],
+      hpMethod: Array.from({ length: 12 }, (_, i) => ({ level: i + 2, method: 'average' as const })),
+      abilityPicks: [{ ability: 'int', amount: 2, level: 4 }],
+    });
+    expect(V(third).sheet.derived.slots).toEqual([4, 3, 3, 2]); // caster level 6 + floor(7/3) = 8
+    expect(V(third, RULESET_2024).sheet.derived.slots).toEqual([4, 3, 3, 2]); // thirds round down in both
+  });
+
+  it('passing/failing: a species that offers an origin feat expects it on the build', () => {
+    const kin = baseBuild({ speciesUid: uid.kindlekin });
+    const without = V(kin, RULESET_2024);
+    expect(without.warnings.some((w) => w.code === 'creation-step-missing' && w.field === 'feats')).toBe(true);
+    const withFeat = V(baseBuild({ speciesUid: uid.kindlekin, feats: [{ uid: uid.featRiverGrasp, level: 1 }] }), RULESET_2024);
+    expect(withFeat.warnings.some((w) => w.code === 'creation-step-missing' && w.field === 'feats')).toBe(false);
+  });
+});

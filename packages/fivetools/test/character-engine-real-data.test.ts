@@ -1,0 +1,249 @@
+/**
+ * C1.3 engine tests against the real 5etools clone (skipped without it, as the e2e suite is): the
+ * real classes' grant lists, the C-8 offer map through `planLevelUp`, and the reference numbers of
+ * docs/design/character-rules.md §16/§17 the engine must reproduce (R14-12, R24-07, R24-11,
+ * R24-18). Choices and numbers only — no rules text (§4 data rule).
+ */
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { buildDataset, buildSourceRegistry, mergeSourceMeta } from '../src/index';
+import {
+  applyLevelUp,
+  indexCharacterContent,
+  planLevelUp,
+  validateBuild,
+  type CharacterBuild,
+  type CharacterContent,
+  type CharacterSheet,
+} from '../src/character/index';
+import { extractParserSourceMeta, listDataFiles, loadEditionListsFromPackage, readDataFiles, readParserJs, sourceMetaFromIndexes } from '../src/node/index';
+import { RULESET_2014, RULESET_2024 } from '../src/ruleset/index';
+
+const src = resolve(__dirname, '../../..', process.env.FIVETOOLS_SRC_PATH ?? '5etools-data/5etools-src');
+const hasData = existsSync(resolve(src, 'data', 'books.json'));
+
+describe.skipIf(!hasData)('the build validator against the real clone', () => {
+  let content: CharacterContent;
+
+  beforeAll(async () => {
+    const { files } = await readDataFiles(await listDataFiles(src));
+    const { entities } = buildDataset(files);
+    const books = files.find((f) => f.path === 'books.json')?.json;
+    const adventures = files.find((f) => f.path === 'adventures.json')?.json;
+    const parser = await readParserJs(src);
+    const meta = mergeSourceMeta(sourceMetaFromIndexes(books, adventures), parser ? extractParserSourceMeta(parser) : new Map());
+    const { sources } = buildSourceRegistry({ usedSources: new Set(entities.map((e) => e.source)), meta, lists: loadEditionListsFromPackage() });
+    expect(sources.length).toBeGreaterThan(0);
+    content = indexCharacterContent(entities);
+  }, 240_000);
+
+  const sheetOf = (build: CharacterBuild, ruleset: typeof RULESET_2014 | typeof RULESET_2024 = RULESET_2014): CharacterSheet => {
+    const result = validateBuild(build, ruleset, content);
+    expect(result.errors, JSON.stringify(result.errors)).toEqual([]);
+    return result.sheet;
+  };
+
+  it('R14-12 mirror: a level-1 2014 Wizard derives the book numbers', () => {
+    const sheet = sheetOf({
+      abilityMethod: 'standard',
+      abilities: { str: 9, dex: 14, con: 15, int: 16, wis: 13, cha: 11 },
+      speciesUid: 'race:human|phb',
+      backgroundUid: 'background:acolyte|phb',
+      classes: [{ classUid: 'class:wizard|phb', level: 1 }],
+      skills: ['arcana', 'history'],
+      languages: ['common'],
+      spells: {
+        cantrips: ['spell:fire bolt|phb', 'spell:mage hand|phb', 'spell:light|phb'],
+        known: [],
+        prepared: ['spell:magic missile|phb', 'spell:shield|phb', 'spell:sleep|phb', 'spell:detect magic|phb'],
+      },
+    });
+    expect(sheet.derived.level).toBe(1);
+    expect(sheet.derived.abilities.int).toBe(16); // the scores as the build records them
+    expect(sheet.derived.hpMax).toBe(8); // d6 + Con 15
+    expect(sheet.derived.proficiencyBonus).toBe(2);
+    expect(sheet.derived.saves).toEqual({ str: -1, dex: 2, con: 2, int: 5, wis: 3, cha: 0 });
+    expect(sheet.derived.slots).toEqual([2, 0, 0, 0, 0, 0, 0, 0, 0]); // the class table's full row
+    expect(sheet.derived.spellcasting[0]).toMatchObject({ ability: 'int', saveDC: 13, attackBonus: 5, cantrips: 3, prepared: 4, knownFixed: 6, preparedChange: 'restLong' });
+    expect(sheet.derived.passivePerception).toBe(11);
+    expect(sheet.derived.speed).toBe(30);
+  });
+
+  it('R24-07 mirror: a level-1 2024 Paladin has two 1st-level slots at class level 1', () => {
+    const sheet = sheetOf(
+      {
+        abilities: { str: 17, dex: 10, con: 14, int: 8, wis: 12, cha: 14 },
+        classes: [{ classUid: 'class:paladin|xphb', level: 1 }],
+        skills: ['athletics', 'intimidation'],
+      },
+      RULESET_2024,
+    );
+    expect(sheet.derived.hpMax).toBe(12); // d10 + Con 14
+    expect(sheet.derived.slots).toEqual([2, 0, 0, 0, 0]); // the 2024 half-caster table starts at class level 1
+    expect(sheet.derived.spellcasting[0]).toMatchObject({ ability: 'cha', saveDC: 12, attackBonus: 4, prepared: 2, preparedChange: 'restLong' });
+    expect(sheet.derived.saves).toEqual({ str: 3, dex: 0, con: 2, int: -1, wis: 3, cha: 4 }); // proficient saves: wis, cha
+  });
+
+  it('R24-11 mirror: a level-1 2024 Warlock keeps its pact slots separate', () => {
+    const sheet = sheetOf(
+      {
+        abilities: { str: 8, dex: 13, con: 14, int: 10, wis: 12, cha: 16 },
+        classes: [{ classUid: 'class:warlock|xphb', level: 1 }],
+        skills: ['deception', 'arcana'],
+      },
+      RULESET_2024,
+    );
+    expect(sheet.derived.pact).toEqual({ slots: 1, slotLevel: 1 });
+    expect(sheet.derived.slots).toEqual([]);
+    expect(sheet.derived.spellcasting[0]).toMatchObject({ cantrips: 2, prepared: 2, preparedChange: 'level' });
+  });
+
+  it('R24-18 mirror: the multiclass rounding difference on real classes (2024 up, 2014 down)', () => {
+    const build: CharacterBuild = {
+      abilities: { str: 8, dex: 17, con: 15, int: 10, wis: 12, cha: 13 },
+      classes: [
+        { classUid: 'class:ranger|xphb', level: 5, order: 0 },
+        { classUid: 'class:sorcerer|xphb', level: 4, order: 1 },
+      ],
+    };
+    expect(sheetOf(build, RULESET_2024).derived.slots).toEqual([4, 3, 3, 1]); // caster level ceil(5/2)+4 = 7
+    expect(sheetOf(build, RULESET_2014).derived.slots).toEqual([4, 3, 3]); // caster level floor(5/2)+4 = 6
+  });
+
+  it('the R14-12 Wizard mirror with an empty spellbook warns spellbook-missing', () => {
+    const result = validateBuild(
+      {
+        abilityMethod: 'standard',
+        abilities: { str: 9, dex: 14, con: 15, int: 16, wis: 13, cha: 11 },
+        speciesUid: 'race:human|phb',
+        backgroundUid: 'background:acolyte|phb',
+        classes: [{ classUid: 'class:wizard|phb', level: 1 }],
+        skills: ['arcana', 'history'],
+        languages: ['common'],
+        spells: {
+          cantrips: ['spell:fire bolt|phb', 'spell:mage hand|phb', 'spell:light|phb'],
+          known: [],
+          prepared: ['spell:magic missile|phb', 'spell:shield|phb', 'spell:sleep|phb', 'spell:detect magic|phb'],
+        },
+      },
+      RULESET_2014,
+      content,
+    );
+    expect(result.errors).toEqual([]); // an unopened spellbook is a rule warning, never an error
+    expect(result.warnings.some((w) => w.code === 'spellbook-missing')).toBe(true);
+  });
+
+  it('a 2024 ASI feat counts its score increases once: the walked level-4 wizard stays consistent', () => {
+    const base = { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 };
+    const build: CharacterBuild = {
+      abilityMethod: 'standard',
+      baseAbilities: { ...base },
+      abilities: { ...base, int: 14, wis: 11 }, // base + the Acolyte placement (int +2, wis +1)
+      backgroundUid: 'background:acolyte|xphb',
+      classes: [{ classUid: 'class:wizard|xphb', level: 3, subclassUid: 'subclass:wizard|xphb|evoker|xphb' }],
+      abilityPicks: [
+        { ability: 'int', amount: 2, level: 1 },
+        { ability: 'wis', amount: 1, level: 1 },
+      ],
+    };
+    const sheet = sheetOf(build, RULESET_2024);
+    const plan = planLevelUp(sheet, 'class:wizard|xphb', content, RULESET_2024);
+    expect(plan.level).toBe(4);
+    expect(plan.featChoice).toEqual({ required: true, categories: ['G'] }); // the 2024 ASI is a feat
+    const up = applyLevelUp(
+      sheet,
+      { classUid: 'class:wizard|xphb', hp: { method: 'average' }, feat: { uid: 'feat:ability score improvement|xphb', scores: [{ ability: 'int', amount: 2 }] } },
+      content,
+      RULESET_2024,
+    );
+    expect(up.errors, JSON.stringify(up.errors)).toEqual([]);
+    // The feat's scores live in the feat record alone; re-deriving the walked build sums each
+    // point once, so the stored scores and base + grants + picks agree (no abilities-inconsistent).
+    const rechecked = validateBuild(up.sheet.build, RULESET_2024, content);
+    expect(rechecked.errors).toEqual([]);
+    expect(rechecked.warnings.some((w) => w.code === 'abilities-inconsistent')).toBe(false);
+    expect(rechecked.warnings.some((w) => w.code === 'asi-unrecorded')).toBe(false);
+    expect(rechecked.sheet.derived.abilities.int).toBe(16); // 14 + the ASI's +2, applied to the stored scores
+  });
+
+  it("a book-legal 2024 background placement matches ONE alternative shape, never their sum", () => {
+    const base = { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 };
+    const withPlacement = (picks: { ability: string; amount: number; level?: number }[], abilities: Record<string, number>): CharacterBuild => ({
+      abilityMethod: 'standard',
+      baseAbilities: { ...base },
+      abilities: abilities as CharacterBuild['abilities'],
+      backgroundUid: 'background:acolyte|xphb',
+      classes: [{ classUid: 'class:wizard|xphb', level: 1 }],
+      abilityPicks: picks,
+    });
+    // The XPHB Acolyte's ability block carries two ALTERNATIVES: +2/+1 or +1/+1/+1 on int/wis/cha.
+    const plusTwoOne = withPlacement(
+      [
+        { ability: 'int', amount: 2, level: 1 },
+        { ability: 'wis', amount: 1, level: 1 },
+      ],
+      { ...base, int: 14, wis: 11 },
+    );
+    const r1 = validateBuild(plusTwoOne, RULESET_2024, content);
+    expect(r1.errors).toEqual([]);
+    expect(r1.warnings.some((w) => w.code === 'background-ability-missing')).toBe(false);
+    expect(r1.warnings.some((w) => w.code === 'background-ability-shape')).toBe(false);
+    // The second alternative (+1/+1/+1) is equally legal.
+    const plusThreeOnes = withPlacement(
+      [
+        { ability: 'int', amount: 1, level: 1 },
+        { ability: 'wis', amount: 1, level: 1 },
+        { ability: 'cha', amount: 1, level: 1 },
+      ],
+      { ...base, int: 13, wis: 11, cha: 9 },
+    );
+    const r2 = validateBuild(plusThreeOnes, RULESET_2024, content);
+    expect(r2.errors).toEqual([]);
+    expect(r2.warnings.some((w) => w.code.startsWith('background-ability'))).toBe(false);
+  });
+
+  it('C-7: a 2024 class with a Weapon Mastery feature carries the by-hand marker', () => {
+    const result = validateBuild(
+      { abilities: { str: 17, dex: 14, con: 14, int: 8, wis: 10, cha: 8 }, classes: [{ classUid: 'class:fighter|xphb', level: 1 }] },
+      RULESET_2024,
+      content,
+    );
+    expect(result.errors).toEqual([]);
+    expect(result.warnings.some((w) => w.code === 'weapon-mastery')).toBe(true);
+  });
+
+  it('C-8: the level-up plan offers the 2014 Warlock invocations and pact through the offer map', () => {
+    const sheet = sheetOf({
+      abilities: { str: 8, dex: 13, con: 14, int: 10, wis: 12, cha: 16 },
+      classes: [{ classUid: 'class:warlock|phb', level: 1 }],
+      skills: ['deception', 'arcana'],
+    });
+    const at2 = planLevelUp(sheet, 'class:warlock|phb', content, RULESET_2014);
+    expect(at2.errors).toEqual([]);
+    const invocations = at2.features.find((f) => f.name === 'Eldritch Invocations');
+    expect(invocations).toBeTruthy();
+    expect(invocations!.offers[0]!.featureTypes).toEqual(['EI']);
+    expect(invocations!.offers[0]!.options.length).toBeGreaterThan(0);
+    const at3 = planLevelUp({ ...sheet, build: { ...sheet.build, classes: [{ classUid: 'class:warlock|phb', level: 2 }] } }, 'class:warlock|phb', content, RULESET_2014);
+    const pact = at3.features.find((f) => f.name === 'Pact Boon');
+    expect(pact!.offers[0]!.featureTypes).toEqual(['PB']);
+    expect(pact!.offers[0]!.options.length).toBeGreaterThan(0);
+  });
+
+  it('the 2024 epic-boon level appears as a required feat choice in the plan', () => {
+    const sheet = sheetOf(
+      {
+        abilities: { str: 8, dex: 14, con: 16, int: 18, wis: 12, cha: 10 },
+        classes: [{ classUid: 'class:wizard|xphb', level: 18, subclassUid: 'subclass:wizard|xphb|evoker|xphb' }],
+        hpMethod: Array.from({ length: 17 }, (_, i) => ({ level: i + 2, method: 'average' as const })),
+      },
+      RULESET_2024,
+    );
+    const plan = planLevelUp(sheet, 'class:wizard|xphb', content, RULESET_2024);
+    expect(plan.errors).toEqual([]);
+    expect(plan.level).toBe(19);
+    expect(plan.featChoice).toEqual({ required: true, categories: ['EB'] });
+    expect(plan.asiChoice).toBe(false); // 2024: the boon replaces the ASI
+  });
+});
