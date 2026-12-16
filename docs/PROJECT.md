@@ -949,14 +949,14 @@ A character is built under **one ruleset**, recorded on the sheet, and keeps it.
 **Files**: `apps/server/src/db/schema.ts`, `schema.pg.ts`, `drizzle/`, `drizzle-pg/`, `packages/shared/src/`
 **Depends on**: C0.4, C0.7
 
-### [ ] Task C2.2: Character endpoints
+### [x] Task C2.2: Character endpoints
 **Owner**: Backend Architect · **QA**: API Tester, Application Security Engineer
 **Description**: Under `/api/campaigns/:cid`: create a character (page plus sheet in one transaction), read and update a sheet (validated by C1.3), `POST .../level-up/preview` and `.../level-up` (apply, with the current revision to refuse stale writes), `GET .../options` (what the builder may offer, from the content readers). The GM check, the player-own-character rule, the player projection (DM-only fields never returned), history revisions with the server-side `WriteContext`, an audit line without content, and writes to the `pc` facet fields in the same transaction. Tracking-state edits (D14) go through the same sheet-update route and permission rule (owner and GM) with the audit style C0.4 picked, never a second write path. Body size and field limits; a rate limit on preview.
 **Acceptance Criteria**: permission matrix tested (owner, co-DM, player on own character, player on another's, player on a hidden character, outsider, anonymous); an illegal build is refused with a readable list of errors for players and accepted with an override note for a GM; the new routes join the sentinel crawl in `visibility.test.ts` with a sentinel in a GM-only field; the stale-revision case returns 409 with the current sheet; gate green
 **Files**: new `apps/server/src/routes/characters.ts`, `services/characters.ts`, `app.ts`, `test/visibility.test.ts`
 **Depends on**: C1.3, C2.1
 
-### [ ] Task C2.3: Keep the rest of the app in step
+### [x] Task C2.3: Keep the rest of the app in step
 **Owner**: Backend Architect · **QA**: API Tester
 **Description**: The tracker (adding a character reads current HP, AC, initiative bonus from the sheet; ending combat still writes HP back), the party view, encounter difficulty (levels come from `classes`), the inventory (sheet equipment and attacks read the inventory instead of keeping a copy), campaign export/import and ownership transfer (the sheet travels with its character). Define and test what happens when a character is edited by the tracker and the sheet at once.
 **Acceptance Criteria**: each consumer has a test with a sheet-backed character and a legacy one; export then import gives an identical sheet; nothing in the player projection of the party or tracker changes (existing sentinel tests unchanged and green)
