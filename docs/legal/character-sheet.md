@@ -73,9 +73,10 @@ names and descriptions) read from the user's 5etools clone at export time.
 | SRD 5.1/5.2 text, even without a 5etools clone, under CC-BY-4.0 **with the attribution required by that license** (§5) | Using CC-BY SRD text without the attribution statement |
 | Short names of features, spells and items on the sheet, linked (in the app) to the existing reference renderer | Presenting the project or the sheet as licensed by, affiliated with or endorsed by Wizards |
 
-**Design consequence for C0.6:** the safest default is names-first — feature and spell *names* on the sheet,
-with descriptions only where the user asks for them (a "include descriptions" export option). The attribution
-footer is printed whether or not descriptions are included, so the CC-BY condition is met either way.
+**Design consequence for C0.6 (D12 answer recorded):** the owner decided at C0.7 (2026-12-16) that PDF
+**descriptions default ON**, with names-only available by turning the option off. The attribution footer is
+printed in both modes, so the CC-BY condition is met either way; the "include descriptions" question is settled
+— descriptions print by default.
 
 ## 5. What the SRD allows without the data
 
@@ -125,8 +126,8 @@ The decision the owner takes in D12 (options in PROJECT.md §8) should settle, a
 1. **Content sources on the sheet and the PDF**: the campaign's enabled sources (as the reference browser
    already works), cross-edition content only behind the campaign's existing "allow other-edition content"
    switch. Confirm, or narrow.
-2. **Descriptions on the PDF**: names-only by default with an explicit "include descriptions" option
-   (recommended in §4), or descriptions always on. Confirm the default.
+2. **Descriptions on the PDF**: **decided at D12 (2026-12-16) — descriptions default ON**; the option turns
+   them off for a names-only sheet. Recorded here because the answer differs from §4's earlier recommendation.
 3. **The attribution footer wording** (§7): accept, or supply the owner's own line.
 4. **The layout review**: that the C0.6 sign-off against §3 of this brief is sufficient, or the owner wants a
    lawyer's look before release (recommended before any public promotion of the feature; not required for a
@@ -141,4 +142,4 @@ The decision the owner takes in D12 (options in PROJECT.md §8) should settle, a
       (C5.2 acceptance criterion)
 - [ ] No rules text in fixtures, traces, screenshots or docs (standing §4 rule; checked in C5.4's doc that
       screenshots stay out of the repo)
-- [ ] The "include descriptions" default follows the D12 answer (C5.2, C5.3)
+- [ ] The descriptions default follows the D12 answer (on by default; C5.2, C5.3)

@@ -1,10 +1,10 @@
 # Character builder, level-up and sheet UI design (Task C0.5)
 
-Version 1.1, 2026-12-17. Owner: UX Architect. Implementers: Frontend Developer (C3.1, C3.2, C3.3, C4.1, C5.3). QA: UI Designer; the acceptance checks of section 14 are for the Evidence Collector; section 13 is for the Accessibility Auditor. QA pass 1 applied (a targeted pass: the 2024 step list, the PDF `pages` option, the death-save band anatomy, the spell and class-choice steps, the phone sheet treatment, the dialog pattern).
-Design only: no application code changed. Inputs: [character-rules.md](character-rules.md) v1.1 (C0.3, the rules ground truth; its §12 checklist and §14.3 choose-by-hand list drive the step lists here), [character-sheet.md](character-sheet.md) (C0.4: the data model, permissions, the tracking-state home, facet write-through; §5's revision model — `character`/`level_up`/`character_tracking` causes, light in presentation, `mayFold` folding), [character-sheet-pdf.md](character-sheet-pdf.md) (C0.6: the page plan, D6's page-3 existence rule, the `options` contract), [phone-layout.md](D1–D10 and 6.2's own-`<details>` sheet treatment: 320 px, 44 px targets, no sideways scroll, lanes, tokens), [tracker-ui.md](keyboard, live regions, focus after structural changes, death saves 4 and 10.1, acceptance-check format), the Trash and History panels (focus handling), [1.5 plan](../plans/1.5.md) §4.
+Version 1.2, 2026-12-17. Owner: UX Architect. Implementers: Frontend Developer (C3.1, C3.2, C3.3, C4.1, C5.3). QA: UI Designer; the acceptance checks of section 14 are for the Evidence Collector; section 13 is for the Accessibility Auditor. QA pass 1 applied (a targeted pass: the 2024 step list, the PDF `pages` option, the death-save band anatomy, the spell and class-choice steps, the phone sheet treatment, the dialog pattern). C0.7's decisions applied in this version: **D11 = (c) warn only** (decided 2026-12-16 — rule findings never block, the GM-override path does not exist) and **D12's PDF `descriptions` default ON** (§8).
+Design only: no application code changed. Inputs: [character-rules.md](character-rules.md) v1.1 (C0.3, the rules ground truth; its §12 checklist and §14.3 choose-by-hand list drive the step lists here), [character-sheet.md](character-sheet.md) (C0.4: the data model, permissions, the tracking-state home, facet write-through; §5's revision model — `character`/`level_up`/`character_tracking` causes, light in presentation, `mayFold` folding), [character-sheet-pdf.md](character-sheet-pdf.md) (C0.6: the page plan, D6's page-3 existence rule, the `options` contract), [phone-layout.md](D1–D10 and 6.2's own-`<details>` sheet treatment: 320 px, 44 px targets, no sideways scroll, lanes, tokens), [tracker-ui.md](keyboard, live regions, focus after structural changes, death saves 4 and 10.1, acceptance-check format), the Trash and History panels (focus handling), [1.5 plan](../plans/1.5.md) §4, and the owner's C0.7 decisions of 2026-12-16 ([PROJECT.md](../PROJECT.md) §8: D8–D12 all decided — D9 = (b) players may create for themselves; D10 = (a) the server PDF library; D11 = (c) warn only; D12 as stated, descriptions default ON). **D14 is decided** (play-tracking fields are in).
 Rules text: this doc paraphrases and copies no rules or 5etools text (PROJECT.md §4 "Data"). Copy in this doc is the app's own short wording.
 Constraints that stay: Angular standalone, signals, OnPush, zoneless, Tailwind v4.1 tokens from `styles.css` (`bg-panel`, `border-line`, `text-muted`, `text-accent`, `bg-bg`, `--control`, `--focus`), no `innerHTML`, never a hard-coded colour, light and dark through the existing tokens. New code lives in `apps/web/src/app/campaign/character/` (the 1.5 plan's folder).
-Pending decisions assumed as recommended, marked where they bite: **D9** (who creates characters — recommended: the GM, and a player for themselves, ≤ 3 per player), **D11** (rule strictness — recommended: block for players, GM override with a visible note), **D10** (PDF engine — recommended: server-side library). **D14 is decided** (play-tracking fields are in). C0.7 answers D8–D12 before any of this is built.
+All owner decisions are in ([PROJECT.md](../PROJECT.md) §8, decided 2026-12-16 at C0.7): **D9** = (b) the GM, and a player for themselves (≤ 3 per player per campaign, a GM-offable campaign setting); **D10** = (a) the server PDF library; **D11** = (c) **warn only** — rule findings never block saving or moving, and there is no GM override; **D12** as stated, with the PDF `descriptions` option defaulting **on**. The consequences this doc applies: D11 reshapes the rule-check grammar (D4, D7, D9 below) and removes every GM-override affordance; D12 sets §8's `descriptions` default. **D14 is decided** (play-tracking fields are in).
 
 ## 0. Decisions in one page
 
@@ -13,12 +13,12 @@ Pending decisions assumed as recommended, marked where they bite: **D9** (who cr
 | D1 | **The step list is data from the ruleset, not a hard-coded array.** `planCreation(ruleset)` (the engine's rendering of the C0.3 §1 order) returns the steps; 2014 starts at species, 2024 at class with origin before scores. | One builder serves both rulesets; no edition strings in the web app (§4 lint guard holds). |
 | D2 | **The plan is recomputed after every choice.** Steps change their option lists per earlier picks (the 2014 species' granted scores; the 2024 Human origin feat; the background's three-ability set; the class's skill list and its level-1 choices). | Choices depend on earlier choices (C0.3 §1); a stale step list would offer illegal options. |
 | D3 | **Every tier A/B choice is a real `<select>`/list of engine-computed options; nothing is free-typed inside a choice.** Free text appears only where the rules demand it (name, personality) or as tier C. | Tier A: "the builder offers only legal options" (§6c); typing invites illegal values the panel then has to scold. |
-| D4 | **Back/Next navigation; Next is enabled only when the current step has zero errors; visited steps are buttons in the step rail.** Warnings never gate movement. | Errors block, warnings inform (the strictness rule); a user must always be able to go back and read. |
+| D4 | **Back/Next navigation; movement is never gated by the rule check; visited steps are buttons in the step rail. Save is disabled only by a technical error (§3) — rule findings disable nothing.** | D11 = (c) warn only: a user must always be able to move, read and save; the panel's job is to inform, not to stop. |
 | D5 | **Ability scores: pick the method first, then assign.** Assignment is six per-ability selects of the values still legal for the method; point buy shows points left; rolls are one "Roll" button (shared dice, the roll is in the log) or typed results validated 3–18. | Keyboard- and touch-complete without drag-and-drop; rolls stay honest (logged, or typed and range-checked). |
-| D6 | **The rule-check panel is a sticky right rail from `lg`, an always-visible block under the step title below `lg`.** One list, grouped errors → warnings → markers, each entry a button that focuses its field. | Errors must be visible while fixing them on a 390 px phone without scrolling backwards. |
-| D7 | **Errors block (Next and Save disabled, with the reason in text); warnings (tier B choose-by-hand, non-stacking) inform; "not checked" badges (tier C) are labels, never warnings.** | The three tiers of §6c, one visible grammar: block / warn / mark. |
-| D8 | **The rule-check panel announces changes politely** ("Rule check: 2 errors, 1 warning"), never steals focus, and re-announces identical states (set empty, then set). | Live feedback for screen readers without disorienting a user mid-field (tracker 8.3 pattern). |
-| D9 | **GM override (D11 assumed (b)): at the final step a GM sees "Save with override" beside each error group; a note (≤ 200 chars) is required; the saved sheet shows a persistent "GM override" note.** Players never see the control, only the note. | The recommendation of D11; the override is an explicit recorded input, never a silent bypass (C0.4 §0.6). |
+| D6 | **The rule-check panel is a sticky right rail from `lg`, an always-visible block under the step title below `lg`.** One list, grouped technical errors → warnings → markers, each entry a button that focuses its field. | Findings must be visible while fixing them on a 390 px phone without scrolling backwards. |
+| D7 | **Rule findings are warnings — they never block saving, moving or anything else.** "Errors" remain only the technical level: malformed or unsaveable input (a payload the server's shape validation rejects, a datum the sheet cannot represent), which disables Save with the reason in text. Tier B choose-by-hand entries are warnings; "not checked" badges (tier C) are labels. | D11 = (c) warn only, decided 2026-12-16; the §6c tiers keep one grammar: the app vouches for what it computed and honestly marks what it could not — it never refuses a build on rule grounds. |
+| D8 | **The rule-check panel announces changes politely** ("Rule check: 2 warnings, 1 marker"), never steals focus, and re-announces identical states (set empty, then set). | Live feedback for screen readers without disorienting a user mid-field (tracker 8.3 pattern). |
+| D9 | **Rule warnings persist on the saved sheet.** Every warning that survives the save — a rule violation, an unmade required choice, a choose-by-hand entry — renders as a `△` warning chip on its field in the sheet view and rides the build/level-up history entry, exactly as it appeared in the builder. There is no GM override and no blocking: nothing the engine could not vouch for ever silently becomes clean. | D11 = (c) warn only: without a block and without an override, persistence is the honesty mechanism — the user (and every viewer) always sees what the engine could not vouch for. |
 | D10 | **Drafts are client-side only: one `localStorage` draft per key** (`cn-bld-<campaignId>-<userId>` for creation, `cn-bld-<pageId>` for build-from-existing and build edits, `cn-lvl-<pageId>` for a level-up), autosaved on every change, kept 30 days, cleared on save or "Discard". | Nothing on the server is half-built: no draft pages in trash, history or export; a reload loses nothing (the success measure's 15-minute build must survive one). |
 | D11 | **Save creates the PC page and the sheet in one transaction** (C2.2) and clears the draft; the facet fields are already written when the character appears. | The tracker, party view and difficulty see a complete character from the first second. |
 | D12 | **The level-up entry is a "Level up" button on the sheet** (visible to the owner and the GM; a viewer sees the level, not the button). If the PC is a combatant in a live encounter, the entry shows a warning line first. | Manual entry per C0.3 C-14; the in-combat warning is C4.2's tested case. |
@@ -27,10 +27,10 @@ Pending decisions assumed as recommended, marked where they bite: **D9** (who cr
 | D15 | **Multiclass entry: the wizard start offers "Advance in <class>" or "Add a new class"; adding runs the prerequisite check first** (the needed scores shown inline against the sheet's abilities), then the class picker and a proficiencies-gained preview; no level-1 HP of the new class. | Prerequisites fail early and readably, not at Confirm; C0.3 §10. |
 | D16 | **Spell choices are pick lists filtered to the class's list and the levels the character has slots for (cantrips are their own count-driven step with no slot filter), count-validated live;** 2014 known casters (Bard/Sorcerer/Ranger/Warlock) pick the new known spell and may replace one on level; 2024 level-locked lists are editable inside the wizard's spell step and read-only on the sheet between levels; re-preparing between levels is a sheet edit (restLong casters, both rulesets). | The counts are derived (never typed); the re-prepare and change-timing differences are the engine's, not new UI rules. |
 | D17 | **The sheet is a section on the PC page.** The legacy facet form stays for `playerName`, `hpCurrent`, `hpTemp` and `inspiration` (the tracker's fields); the sheet never writes them. "Edit build" reopens the stepper in edit mode; every save is a full re-validation and one new revision. | C0.4 §2 keeps two write paths disjoint; a build fix re-validates the whole character, so no edit can create an illegal sheet. |
-| D18 | **Who edits what:** viewers read; the owner and the GM edit build, choices and tracking; only the GM overrides and writes GM notes; `hpCurrent`/`hpTemp`/`inspiration` only through the existing form and the tracker. The server enforces; sheet fields and tracking controls render disabled with a short reason — **two exceptions render absent, not disabled: entry buttons the user can never use** (a viewer sees no "Level up" button; the level stays visible as text) **and GM-only controls** (the override control and GM notes are absent for a player). | The permission families of C0.4 §6 (D9 for creation); a disabled field teaches the rule, a hidden one leaves the user guessing — but a "Level up" button forever greyed is noise, and a disabled GM control tells a player the shape of GM tooling. |
+| D18 | **Who edits what:** viewers read; the owner and the GM edit build, choices and tracking; only the GM writes GM notes; `hpCurrent`/`hpTemp`/`inspiration` only through the existing form and the tracker. The server enforces; sheet fields and tracking controls render disabled with a short reason — **two exceptions render absent, not disabled: entry buttons the user can never use** (a viewer sees no "Level up" button; the level stays visible as text) **and GM-only controls** (GM notes are absent for a player). | The permission families of C0.4 §6, with D9 = (b) for creation; a disabled field teaches the rule, a hidden one leaves the user guessing — but a "Level up" button forever greyed is noise, and a disabled GM control tells a player the shape of GM tooling. |
 | D19 | **The tracking band (D14 fields) is visible to every reader of the PC page; its controls are enabled only for the owner and the GM.** Death saves: two labelled groups of 3 `aria-hidden` pips plus `−/+` steppers — tracker 4.1's anatomy, the steppers are the 44 px targets; conditions: chips from the ruleset's condition entities plus an add picker (≤ 20, optional note); exhaustion: a stepper against the ruleset's `exhaustionModel` cap (6 or 10); concentration: one line with Clear. | The tracker's player view shows PC pips too (tracker 10.1); one home, one permission family (C0.4 §2/§6); the band reuses the tested death-save pattern instead of inventing a second one. |
 | D20 | **Tracking and build changes reach other viewers on the campaign live stream, through the new `page-updated` event kind (C2.2 wiring; today's stream carries only page-shared/block-revealed/resync — ordinary page edits do not reach other viewers at all);** a polite live region announces diffs only; no optimistic updates — the server answer is the truth; a 409 shows the fresh values with a notice and the editor re-applies (never auto-replayed). | The tracker's philosophy (tracker D6, 10.3) reused; replaying a write after a conflict can silently overwrite a peer. |
-| D21 | **The PDF button sits in the sheet header and opens a small options popover: page size A4 / US Letter (remembered per browser), pages (a dynamic list: All, Page 1, Pages 1–2, plus the spells page only when the sheet has spells or slots), then a download with a busy state.** The choice travels as a `pages` query parameter; `descriptions` (C0.6's second option) stays at its D12 default and is not surfaced. Disabled for legacy characters with the text "Build this character first". | The page list is data (page 3 exists only for characters with spells or slots — C0.6 D6), never a static array; the only options are the renderer contract's (`size`, `pages`); remembering the size saves a pick on every sheet. |
+| D21 | **The PDF button sits in the sheet header and opens a small options popover: page size A4 / US Letter (remembered per browser), pages (a dynamic list: All, Page 1, Pages 1–2, plus the spells page only when the sheet has spells or slots), then a download with a busy state.** The choice travels as a `pages` query parameter; `descriptions` (C0.6's second option) stays at its decided default — **on** (D12, 2026-12-16) — and is not surfaced. Disabled for legacy characters with the text "Build this character first". | The page list is data (page 3 exists only for characters with spells or slots — C0.6 D6), never a static array; the only options are the renderer contract's (`size`, `pages`); remembering the size saves a pick on every sheet. |
 | D22 | **On phones the stepper collapses to "Step k of n — <title>" plus a dot row; Back/Next sit in flow after the step content, never fixed to the bottom; the rule-check block sits under the step title.** 44 px targets, `.cn-input`/`.cn-btn`, 16 px inputs, no sideways scroll. | Phone-layout D1, D4, D5, D6: below `sm` nothing new may be `fixed` at the bottom; the lanes stay as they are. |
 | D23 | **Focus: a step change moves focus to the new step's heading (`tabindex="-1"`) and announces it; the rule-check panel never moves focus; a control that disappears hands focus to the nearest surviving control; never `body`.** | The Trash/History focus pattern, applied to a wizard (PROJECT §6c.8's "focus handled like the Trash and History panels"). |
 | D24 | **Themes and state: existing tokens only; every state carries a word and a shape, colour only reinforces.** | Tracker D3 (WCAG 1.4.1); a dark theme is not a second palette to invent. |
@@ -39,12 +39,12 @@ Pending decisions assumed as recommended, marked where they bite: **D9** (who cr
 
 | Screen | Route / home | Entry points |
 |---|---|---|
-| Builder (create) | `apps/web/src/app/campaign/character/builder.ts`, `/c/:id/character/new` (GM) and `/c/:id/character/new?for=me` (a player, per D9) | "New character" on the campaign overview; the GM also picks "Build for <player>" and assigns at save (D9-dependent, §15 Q1) |
+| Builder (create) | `apps/web/src/app/campaign/character/builder.ts`, `/c/:id/character/new` (GM) and `/c/:id/character/new?for=me` (a player, per D9 = (b), decided) | "New character" on the campaign overview; the GM also picks "Build for <player>" and assigns at save; a player sees their built-so-far count ("2 of 3 characters built") against D9's cap |
 | Build from an existing (legacy) character | Same component, opened with a page id | "Build this character" on a legacy PC page (C3.3) |
 | Level-up wizard | `character/level-up.ts`, a panel on the PC page (no route change) | "Level up" on the sheet (D12) |
 | Sheet view | A section of the existing PC page (`campaign/character/sheet.ts`) | Always visible on a sheet-backed PC page; the PDF button in its header |
 
-All four share one state model: the current **plan** (steps and their engine-computed options), the current **choices** (a plain object, the draft payload), and the **rule check** (errors, warnings, markers from the local validator over `@cn/fivetools`). The browser never reads the 5etools index; options come from `GET .../options` (C2.2) and the local validator re-runs on every change of `choices` (a `computed`).
+All four share one state model: the current **plan** (steps and their engine-computed options), the current **choices** (a plain object, the draft payload), and the **rule check** (technical errors, warnings, markers from the local validator over `@cn/fivetools` — D7's grammar). The browser never reads the 5etools index; options come from `GET .../options` (C2.2) and the local validator re-runs on every change of `choices` (a `computed`).
 
 ## 2. The builder: a ruleset-driven stepper
 
@@ -123,41 +123,39 @@ No step's options are fetched or computed by the component itself; a re-plan is 
 
 ### 2.4 Final step and Save (D9, D10, D11)
 
-The details step ends with a "Save character" button, enabled when the whole draft has zero errors. For a GM building for a player, a "Player" select (the campaign's players) precedes it (D9-dependent). Saving:
+The details step ends with a "Save character" button, enabled unless the draft is unsaveable as a payload (a technical error, §3 — rule findings never disable it). For a GM building for a player, a "Player" select (the campaign's players) precedes it (D9 = (b)). Saving:
 
-1. `POST` the draft (the choices object, the ruleset id, the override note if any) to the create route (C2.2).
-2. On success: the draft key is removed, a notice says "Character created", and the app navigates to the new PC page.
-3. On a rule failure that only the server sees (the local check and the server disagree): the panel gains the server's error, tied to its field inline (§12, "rule violation"); the draft is untouched.
+1. `POST` the draft (the choices object and the ruleset id) to the create route (C2.2).
+2. On success: the draft key is removed, a notice says "Character created", and the app navigates to the new PC page. Rule warnings in the draft ride the save and stay visible on the sheet (D9).
+3. A rule finding only the server sees (the local check and the server disagree) is added as a warning tied to its field inline (§12, "rule violation"); the draft is untouched and the save stands. A payload the server's shape validation rejects is the technical-error path: the alert names the field, the draft is untouched, and the user retries.
 
 ## 3. The rule-check panel (D6–D9)
 
 ```
 +---------------------+
 | Rule check          |
-| 2 errors · 1 warning|   <- counts, words first, then colour
+| 2 warn · 1 marker   |   <- counts, words first, then colour
 | ------------------- |
-| ▲ Errors  (blocks)  |
-|  ✕ Choose 2 skills  |   <- button; Enter/Space focuses the field
-|  ✕ Point buy: 3     |
+| ▲ Warnings          |   <- never block anything (D11 warn only)
+|  △ Choose 2 skills  |   <- button; Enter/Space focuses the field
+|  △ Point buy: 3     |
 |    points unspent   |
-| ▲ Warnings          |
-|  △ Weapon mastery   |
-|    is chosen by     |
-|    hand             |   <- tier B (C0.3 §14.3 C-7)
+|  △ Needs 13 in Dex  |
+|    or Wis — a rule  |
+|    violation        |
 | Marks               |
 |  ◇ "spellbook" is   |
 |    not an item      |   <- tier C "not checked" badge lives on the
 | ------------------- |      field itself, listed here too
-| GM: [Save with     |
-|      override]      |   <- GM only, final step only, note required
+| Warnings stay on    |
+| the sheet (D9)      |
 +---------------------+
 ```
 
-- Grouping is fixed: errors, warnings, markers (D7's grammar). Each entry's glyph differs (`✕` `△` `◇`) so no state is colour alone (D24).
+- Grouping is fixed: **technical errors** (`✕`, rare: an unsaveable payload — D7's technical level), **warnings** (`△`: rule violations, unmade required choices, tier B choose-by-hand such as weapon mastery, non-stacking), **markers** (`◇`). Each entry's glyph differs so no state is colour alone (D24).
 - Every entry is a `<button>` whose action is to focus the offending field (never to fix it). If the field is on another step, the button first navigates there (that is a step change: D23 focus and announcement apply).
-- The panel is `aria-labelledby` its title; it is **not** a live region itself — the counts line is mirrored into the page's polite live region on change (D8), phrased "Rule check: 2 errors, 1 warning." and re-set (empty, then value) so identical states re-announce.
-- Warnings carry their reason in one line; they never disable anything.
-- The GM override control (D9) appears only on the final step and only for a GM, beside the error list; activating it reveals a required note field (≤ 200 chars). The saved sheet shows "GM override: <note>" as a chip in the sheet header and in the level-up/build history entry.
+- The panel is `aria-labelledby` its title; it is **not** a live region itself — the counts line is mirrored into the page's polite live region on change (D8), phrased "Rule check: 2 warnings, 1 marker." and re-set (empty, then value) so identical states re-announce.
+- Warnings carry their reason in one line; they disable nothing (D4, D7) and they never disappear on their own: every warning still true at save time persists as a `△` chip on its field in the sheet view and in the build/level-up history entry (D9) — the saved character always shows what the engine could not vouch for, after reload and to every viewer.
 
 ## 4. Drafts: save, resume, reload (D10, D11)
 
@@ -200,7 +198,7 @@ Screen 1 ("what changed at this level") lists the engine's grants — PB, featur
 | Step | Control | Rule |
 |---|---|---|
 | Hit points (always) | Average (number shown) / Roll (shared dice, result in the log) / Manual (typed) | D14; the choice is stored per level |
-| Subclass (at its level, per class) | Radio list of the class's subclasses (campaign-visible sources, tier A/B) | C0.3 §9; the panel blocks until one is picked |
+| Subclass (at its level, per class) | Radio list of the class's subclasses (campaign-visible sources, tier A/B) | C0.3 §9; the step cannot be skipped (D13), but leaving the pick empty is a warning that stays on the sheet (D9), not a block |
 | ASI / feat (at the class's ASI level) | Tabs "Increase scores" (two selects: +2/+1 or +1+1 as the ruleset allows) / "Take a feat" (feat list, prerequisites shown, ineligible ones disabled with the reason). **2014: the "Take a feat" tab renders only when the campaign switch is on** (the DM-approved optional variant, C0.3 §8; without it the step offers the score increase only). 2024 offers the feat list (ASI is a feat); the epic boon level offers only EB feats | C0.3 §8; the gate is the engine's campaign-switch answer, never a UI guess |
 | Cantrips (when the class's cantrip count grows) | Pick list of the class's cantrips, count-validated ("2 of 3"); **no slot-level filter — cantrips have no slots** | C0.3 §7.2 (`cantripProgression`) |
 | Prepared spells (restLong casters, when the prepared count grows) | Pick lists per D16: count shown as "3 of 5 prepared", add/remove buttons on each spell, slot-level filter | C0.3 §7.2; the count is derived, the picks are chosen |
@@ -232,7 +230,7 @@ Add a new class                     [x]
     throws, starting equipment    <- honest list, C0.3 §10
 ```
 
-A failed prerequisite blocks the class picker (error, inline: "Needs 13 in Dex or Wis — Dex 12, Wis 10"), and the GM override (D9) is available to a GM.
+A failed prerequisite shows inline (warning: "Needs 13 in Dex or Wis — Dex 12, Wis 10"); the pick stays possible (D11 warn only) and the warning travels with the choice onto the saved sheet (D9).
 
 **c) Subclass choice** (Wizard 2→3): what-changed names "Arcane Tradition (subclass)" → the subclass list → the subclass's own level-3 grant is listed as automatic → summary.
 
@@ -254,7 +252,7 @@ A failed prerequisite blocks the class picker (error, inline: "Needs 13 in Dex o
 +---------------------------------------------------------------+
 ```
 
-Confirm sends the level-up (with the client's current revision); success closes the wizard, writes one revision (`level_up` cause), shows the Undo toast ("Level 5 — Undo", the C4.2 path) and clears the level-up draft. A GM override, if used, is in the payload and shown afterwards on the sheet.
+Confirm sends the level-up (with the client's current revision); success closes the wizard, writes one revision (`level_up` cause), shows the Undo toast ("Level 5 — Undo", the C4.2 path) and clears the level-up draft. Rule warnings from the wizard ride the level-up log and stay visible on the sheet (D9).
 
 ## 6. The sheet view on the PC page (D17, D18, D21)
 
@@ -264,7 +262,7 @@ Confirm sends the level-up (with the client's current revision); success closes 
 +--------------------------------------------------------------------------+
 | Brenna the Brave  ·  2024 ruleset · level 5                              |
 | Rogue 5 · Urchin · Halfling                        [Level up] [PDF v]    |
-| [GM override: allowed Dex 12 for multiclass]  <- visible note, if any   |
+| [△ Needs 13 in Dex or Wis for Ranger]   <- rule warnings persist (D9)  |
 +--------------------------------------------------------------------------+
 | PLAY TRACKING (band, always visible; D14)                                 |
 | Death saves   Successes ✓ ✓ ○ [−] 2 of 3 [+]  Failures ✕ ○ ○ [−] 1 of 3 [+]|
@@ -300,10 +298,9 @@ Confirm sends the level-up (with the client's current revision); success closes 
 | Build and choices (scores, skills, spells, equipment picks) | — | ✓ | ✓ | "Edit build" (the stepper in edit mode) or level-up; never direct field typing |
 | Prepared-spell re-prepare (restLong casters, both rulesets) | — | ✓ | ✓ | a sheet edit: the spells section's "Re-prepare" button, count-validated |
 | GM notes | — | — | ✓ | the GM-only field; projected away for players |
-| GM override at save / level-up | — | — | ✓ | the rule-check panel (D9) |
 | `hpCurrent`, `hpTemp`, `inspiration`, `playerName` | — | existing form | existing form | the legacy PC form and the tracker; the sheet never writes them |
 
-The UI renders a field or tracking control the user may not use as **disabled with a short reason** ("Only the owner or the GM may change this during play"), never hidden — with exactly the two exceptions of D18: **entry buttons** (a viewer's page shows no "Level up" button; the level is visible as text) and **GM-only controls** (no override control, no GM notes for a player — absent, not greyed). The server is the authority and can still refuse — a refusal is an inline rule violation (§10.2).
+The UI renders a field or tracking control the user may not use as **disabled with a short reason** ("Only the owner or the GM may change this during play"), never hidden — with exactly the two exceptions of D18: **entry buttons** (a viewer's page shows no "Level up" button; the level is visible as text) and **GM-only controls** (no GM notes for a player — absent, not greyed). Rule warnings render as `△` chips on their fields here exactly as in the builder (D9); the server is the authority and can still refuse a write — a refusal is an inline technical error (§10.2).
 
 ### 6.3 Legacy characters (C3.3)
 
@@ -356,11 +353,11 @@ A PC page without a sheet row shows the existing PC form exactly as today, plus 
 - The popover is a small dialog (`z-60`, focus trap, Escape); "Export PDF" calls `GET .../pages/:pid/sheet.pdf?size=a4|letter&pages=<choice>` (C5.3), the browser downloads it, the button returns to normal, and a notice says "PDF exported".
 - **The `pages` parameter:** `all` (the default) or a range list of content pages — `1`, `1-2`, `3` — comma-separated or hyphenated. The server **clamps the range to the real page count of this render, continuation pages included**: each selected content page carries its own continuation pages (they are that page's overflow, C0.6 §7.3), and "All" is every page. A range that clamps to nothing (page 3 for a non-caster) is a 400 with a readable message; the client's dynamic list never sends one.
 - **The option list is dynamic from the sheet payload, never a static array:** the spells-page option appears only when the character has any spells or slots of any origin (C0.6 D6's existence rule — class casting, pact magic, or feat/species grants); a non-caster's list is All / Page 1 / Pages 1–2, and "All" exports the 2-page PDF C0.6 D6 defines. Ranges are capped at the real page count, so a 2-page character is never offered "3", and a range can name a continuation page only through the content page it continues.
-- **`descriptions` (C0.6's second renderer option, off by default, D12 decides): the popover does not surface it in 1.5** — the export uses the default and the checkbox is a later addition that changes nothing here (it would be one more row in the same popover).
+- **`descriptions` (C0.6's second renderer option): the decided default is ON** (D12, 2026-12-16 — the owner took descriptions over the C0.2 names-first recommendation, so an export prints spell/feature descriptions in the continuation sections by default). **The popover still does not surface the option in 1.5** — the export uses the default; a "turn descriptions off" checkbox is a later addition that changes nothing here (one more row in the same popover).
+- D10 was decided (a) on 2026-12-16 — the server library (pdf-lib); the button is the download as designed, and the browser-print variant is not built.
 - **Cross-doc:** the `pages` parameter is new; C5.3 must add it to the route contract and C0.6 to its `renderSheetPdf` options table (recorded in §15's cross-doc notes).
 - Failures (rate limit, render timeout, permission, a clamped-empty `pages` value) show the page alert with `errorMessage(err)`; nothing about the PDF joins the MCP allowlist.
 - The pages map to C0.6's page plan (1 identity+tracking, 2 background/traits, 3 spells); the layout itself — fonts, overflow, footer — is C0.6's, not this doc's. The tracking fields print **blank** (a PDF is a snapshot; the live values are here).
-- If D10 lands on the browser-print option (not recommended), this button becomes "Open print view" with the same popover minus the busy state — the only D10-dependent shape change (§15 Q3).
 
 ## 9. Phone layout (D22; phone-layout D1–D10)
 
@@ -383,25 +380,25 @@ All of phone-layout applies; the parts that are specific:
 | Next / Back activated | The new step renders; focus moves to its `h2` (`tabindex="-1"`); the polite live region says "Step 3 of 5: Ability scores." |
 | A step re-plan changes the list | The live region says "Step list changed: 5 steps. Now on step 3." Focus does not move. |
 | Rail step button | Navigates like Next (it is a visited step); the same focus + announcement. |
-| A field's error appears while the user is in it | Announced politely ("Point buy: 3 points unspent"); focus stays in the field; the panel updates. |
+| A field's warning appears while the user is in it | Announced politely ("Point buy: 3 points unspent"); focus stays in the field; the panel updates. |
 | Save succeeds | Announcement "Character created"; navigation; focus to the new page's `h1`/sheet heading. |
-| Save refused | The server's error appears inline on its field; focus moves to the first offending field; the panel counts update. |
+| Save refused (technical only — the payload shape, never a rule finding) | The server's error appears inline on its field; focus moves to the first offending field; the panel counts update. |
 
 Tab order equals DOM order equals visual order at every width (tracker D8): rail, step content in reading order, Back, Next, then (on `lg`) the rule-check rail last — no CSS `order`, no `flex-direction: *-reverse`.
 
-### 10.2 Rule violation, inline
+### 10.2 Rule finding, inline
 
-An error is rendered **on its field first** (`aria-invalid="true"`, the message as a labelled `<p>` referenced by `aria-describedby`) and in the panel second; the panel is a navigation aid, not the only place the truth lives. A server disagreement (the local check passed, the server's failed) uses the same inline form on the field it names — the "server's disagreement shown inline" check of the plan.
+A warning is rendered **on its field first**: the `△` chip plus the message as a labelled `<p>` referenced by `aria-describedby` — **`aria-invalid` is not set for a warning** (the input is legal to save; it is warned, not invalid; D7) and in the panel second; the panel is a navigation aid, not the only place the truth lives. A rule finding only the server sees (the local check and the server disagree) uses the same inline form on the field it names — the "server's disagreement shown inline" check of the plan; it too is a warning and the save stands. `aria-invalid` marks only technical errors (an unsaveable payload), which are the only refusals.
 
 ### 10.3 Full keyboard paths (creation and level-up)
 
-- **Creation:** Tab reaches the rail, then the step's controls in order; every choice is a `select`/radio/checkbox/button; the score selects are six `select`s; Next/Back are buttons; the override note field and Save are buttons/fields; the whole creation is completable with Tab, arrows, Space and Enter — no pointer anywhere.
+- **Creation:** Tab reaches the rail, then the step's controls in order; every choice is a `select`/radio/checkbox/button; the score selects are six `select`s; Next/Back and Save are buttons; the whole creation is completable with Tab, arrows, Space and Enter — no pointer anywhere.
 - **Level-up:** the dialog opens with focus on its heading; the radio list of advance/multiclass, the pickers, the HP method radios and Confirm are all controls; Escape closes (draft kept); focus returns to the "Level up" button.
 - **Never `body`:** when a control disappears (a re-plan removes the origin feat choice whose select held focus — switching the 2024 species away from Human; the wizard closes), focus moves to the nearest surviving control of the same step, else the step heading — the Trash/History rule, never `<body>`.
 
 ## 11. Themes (D24)
 
-Light and dark come from the existing tokens only (`bg-panel`, `bg-bg`, `border-line`, `text-muted`, `text-accent`, `--control`, `--focus`); no new colours, no hard-coded values anywhere. State words + glyphs: error `✕`, warning `△`, marker/not-checked `◇`, override chip "GM override" with `▲`, proficient `●`, expertise `◐`. Focus rings are the global `:focus-visible`; no component overrides them. No animation is required; any fade is 150 ms inside `@media (prefers-reduced-motion: no-preference)`.
+Light and dark come from the existing tokens only (`bg-panel`, `bg-bg`, `border-line`, `text-muted`, `text-accent`, `--control`, `--focus`); no new colours, no hard-coded values anywhere. State words + glyphs: technical error `✕`, warning `△` (rule findings, choose-by-hand, and the persisted warning chips on the sheet — D9), marker/not-checked `◇`, proficient `●`, expertise `◐`. Focus rings are the global `:focus-visible`; no component overrides them. No animation is required; any fade is 150 ms inside `@media (prefers-reduced-motion: no-preference)`.
 
 ## 12. Every state designed
 
@@ -410,8 +407,8 @@ Light and dark come from the existing tokens only (`bg-panel`, `bg-bg`, `border-
 | **Loading** | Builder open, sheet open | The existing skeleton treatment (a `bg-panel` block with pulse, no spinner text); the step rail renders only after the plan arrives (no half list). |
 | **Error, retry** | Options fetch, sheet fetch, save, level-up, tracking, PDF | The page's `role="alert"` region with `errorMessage(err)` and a "Try again" button (the trash pattern); the draft is untouched; focus stays on the control used. |
 | **Stale (409)** | Save, level-up, tracking, build edit | The current sheet the server returned is shown: an alert "Changed underneath — someone saved while you worked", the changed values listed inline, and a choice: "Load theirs" (discard my in-flight panel state, keep the draft choices) or "Keep mine" (re-apply onto the fresh revision once). For tracking ticks there is no "keep mine": the fresh values show, the editor re-ticks (§7). |
-| **Rule violation** | Any field, builder or wizard | Inline: `aria-invalid`, the message under the field, the panel entry; Next/Confirm disabled with the reason in text (D4, D7). |
-| **GM override** | Final step (builder), Confirm step (wizard), afterwards on the sheet | The control (GM only) + required note; afterwards a visible "GM override: <note>" chip in the sheet header, listed in the build history entry, and the overridden rule's field keeps its error text with the chip beside it — the override is visible, never a silent green. |
+| **Rule violation** | Any field, builder or wizard | The warning chip `△` + message under the field, the panel entry; nothing is disabled and **saving succeeds** (D11 warn only, D4). After the save the marker persists: the `△` chip stays on the field in the sheet view and in the build/level-up history entry (D9), and survives reload — the sheet never silently turns clean. |
+| **Persisted warning (a saved violation)** | The sheet view, any viewer | The `△` chip on its field with its one-line reason as title text, static (§6.1's badge pattern); "not checked" `◇` badges behave the same; both are listed in the sheet's warnings summary line ("2 warnings · 1 not checked") beside the PDF button. |
 | **Legacy character** | PC page without a sheet row | The old form unchanged + "Build this character" (§6.3); PDF disabled with the reason; the tracking band is absent (there is no home for it until the sheet exists — honest, not a hidden gap). |
 | **Not checked (tier C)** | Typed values: manual AC notes, `special` equipment entries, tier C trait lines | The "not checked" badge (`.cn-badge`, `◇` + the words) **on the field itself**, in the panel list, and on the sheet where the value renders — a static label with the one-line explanation as title text (§6.1; no click affordance anywhere) |
 | **Draft present** | Builder/wizard open | The "Draft from <time> restored" banner (§4); a second draft for the same key is never created (one per key). |
@@ -422,14 +419,14 @@ Light and dark come from the existing tokens only (`bg-panel`, `bg-bg`, `border-
 
 Testable claims, per screen (builder, wizard, sheet):
 
-1. **axe-core** (wcag2a, wcag2aa, wcag21aa) at 1280 and 390, light and dark, on: the builder mid-build with errors and warnings present, the wizard at the multiclass prereq failure, the sheet with a dying character (band mid-edit), the legacy page, the PDF popover: **0 violations**.
+1. **axe-core** (wcag2a, wcag2aa, wcag21aa) at 1280 and 390, light and dark, on: the builder mid-build with warnings and a marker present, the wizard at the multiclass prereq failure (a warning, not a block), the sheet with a dying character (band mid-edit), the legacy page, the PDF popover: **0 violations**.
 2. **Keyboard-only completion:** a full legal level-1 character in each ruleset, and a full level-up with a subclass choice, built with the keyboard alone (Tab, arrows, Space, Enter); the result matches the golden characters' numbers.
 3. **Live regions:** the rule-check count change is announced politely; the step change is announced; a tracking edit is announced on the editing client and on a second viewer; no announcement steals focus; identical successive states re-announce (empty-then-set).
 4. **Focus:** after every step change, dialog close, re-plan removal and save, focus is on a real element (never `body`); dialogs trap focus and return it to their opener; the global focus ring is visible on every control in both themes.
 5. **200 % text** (`documentElement.style.fontSize = '200%'`) at 390: no sideways scroll, no clipped controls, buttons wrap; the sheet's grids reflow (rem minimums, phone-layout D10).
 6. **320 px:** `scrollWidth === clientWidth` on `main` and the document for every screen of §2–§8.
 7. **Targets:** every control ≥ 44 × 44 px under touch emulation; no control under 24 px; nothing under 12 px text.
-8. **Names and state:** every control's accessible name contains its visible text (Playwright `ariaSnapshot`); `aria-invalid` on violating fields; `aria-expanded` on every collapsible (the phone sheet `<details>`, the rule-check block, the "Steps" list); no state by colour alone (the glyph checks of §11; the death-save pips are `aria-hidden`, their words are the text).
+8. **Names and state:** every control's accessible name contains its visible text (Playwright `ariaSnapshot`); warning messages linked by `aria-describedby` on their fields; `aria-invalid` only on technical errors, never on a warned field (§10.2); `aria-expanded` on every collapsible (the phone sheet `<details>`, the rule-check block, the "Steps" list); no state by colour alone (the glyph checks of §11; the death-save pips are `aria-hidden`, their words are the text).
 9. **No `innerHTML`**, all user text by interpolation; the GM-note sentinel and any DM-only option text are absent from the player's DOM and payloads (the leak check).
 
 ## 14. Acceptance checks for the Evidence Collector
@@ -441,7 +438,7 @@ Testable claims, per screen (builder, wizard, sheet):
 | Width | 1280 × 900; 390 × 844 (touch, scale 2); 320 × 640 (overflow only); 844 × 390 landscape |
 | Theme | light, dark |
 | Text | 100 % and 200 % |
-| Screens | builder: 2014 mid-build (the merged species choice), 2024 mid-build (origin feat, background scores), rule panel with 2 errors + 1 warning + 1 marker, GM override open; wizard: plain, multiclass (pass and fail), subclass, ASI/feat tabs (2014 with the campaign switch off and on), spells (count 1 short and exact), summary, 409; sheet: healthy, dying (band mid-edit), GM-override note present, legacy, PDF popover open (caster and non-caster), tracking disabled for a viewer |
+| Screens | builder: 2014 mid-build (the merged species choice), 2024 mid-build (origin feat, background scores), rule panel with 2 warnings + 1 marker and a build saved with its warnings; wizard: plain, multiclass (prereq met and unmet — the unmet one a warning), subclass, ASI/feat tabs (2014 with the campaign switch off and on), spells (count 1 short and exact), summary, 409; sheet: healthy, dying (band mid-edit), persisted warning chips present, legacy, PDF popover open (caster and non-caster), tracking disabled for a viewer |
 
 ### 14.2 Layout
 
@@ -464,7 +461,7 @@ Testable claims, per screen (builder, wizard, sheet):
 ### 14.5 Functional (C3.1–C4.1 repeat these)
 
 - Draft: start a build, make choices, reload mid-step — the banner appears, the same step and choices resume; discard clears the key; save clears it; a 30-day-old draft is dropped.
-- GM override: a GM saves a build with one error + note; the sheet shows the "GM override" chip; a player's attempt to do the same is refused with a readable error and no override control.
+- **Illegal-by-rules build saves with visible warnings (D11 warn only):** build a character with an unmet multiclass prerequisite (or 28 points spent in point buy); nothing disables — Save succeeds; the sheet shows the `△` warning chip on the field, the summary line counts it, and the history entry carries it; the chip survives a reload and a second viewer sees it too. Conversely a payload-shape rejection (planted, technical) refuses the save with a readable inline error.
 - Stale: two tabs, one tracking tick each — the loser sees the 409 notice and fresh values, no silent overwrite; a level-up 409 shows the choice of §12.
 - Legacy: the old form renders unchanged, "Build this character" prefills the legal steps, the facets survive untouched until save.
 - Not-checked: a typed tier C value shows the badge in the panel, on the field and on the sheet.
@@ -479,15 +476,15 @@ Player context on a GM-built character: `gm_notes` sentinel and DM-only option t
 
 `pnpm -s typecheck && pnpm -s lint && pnpm -s test` and `pnpm e2e` green at the desktop viewport; the sentinel tests join `visibility.test.ts`; the tracker and PC form flows unchanged (C2.3's consumer tests cover the rest).
 
-## 15. Open questions
+## 15. Questions and decisions
 
-D-dependent items only; everything else this design settles itself.
+All owner decisions landed: **D8–D12 were decided by the owner on 2026-12-16 at C0.7** ([PROJECT.md](../PROJECT.md) §8). Every question this doc had is closed; none is open.
 
-| # | Question | Depends on | What changes if the owner decides otherwise |
+| # | Question | Decision (2026-12-16, PROJECT.md §8) | Consequence here |
 |---|---|---|---|
-| Q1 | Who creates characters, and does the GM's "Build for <player>" picker (with the player assignment at save) exist? Is the ≤ 3-per-player cap shown to the player as a counter ("2 of 3 characters built")? | **D9** (C0.7) | If only the GM creates: the player entry point and the picker are dropped; the cap counter never renders. The builder itself is unchanged. |
-| Q2 | Does the GM override path exist at all, and is the strictness "block for players" or "warn only"? | **D11** (C0.7) | If (a) block-for-all: the "Save with override" control is removed everywhere; the note chip becomes dead markup never shown. If (c) warn-only: Next/Save stop being error-gated (D4 changes) and errors degrade to warnings. |
-| Q3 | Which PDF engine, and therefore is the button "Export PDF" (a download) or "Open print view" (the browser's dialog)? | **D10** (C5.1's answer, confirmed at C0.7) | §8's popover keeps its options minus the busy state; the layout questions move to `window.print`. |
-| Q4 | Does the builder offer tier B sources (the campaign's enabled non-core content) in its pickers, and how is cross-edition content labelled there? | **D12** (C0.7, content sources) | The option lists' filtering and the tier B label wording (D12's "labelled" clause); tier A/C behaviour is unaffected. |
+| Q1 | Who creates characters, and does the GM's "Build for <player>" picker exist? Is the ≤ 3-per-player cap shown as a counter? | **D9 = (b), decided**: the GM, and a player for themselves; at most 3 per player per campaign; a GM-offable campaign setting; the server enforces the cap | The player entry point and the picker are in as designed (§1, §2.4); the player's built-so-far counter renders (§1); nothing else changes. |
+| Q2 | Does the GM override path exist, and is the strictness "block for players" or "warn only"? | **D11 = (c), decided: warn only.** A build that breaks a tier A rule is never refused; it saves with visible warnings. The GM-override path is not built (nothing to override); `build.overrides` is dropped from the data model; the wizard still cannot skip a step | Applied throughout this version: D4/D7/D9 redefined (warnings never block; technical errors are the only blocks; warnings persist on the saved sheet); every GM-override affordance removed (§3, §5, §6, §12, §14). |
+| Q3 | Which PDF engine, and therefore is the button "Export PDF" or "Open print view"? | **D10 = (a), decided**: the server library (pdf-lib + fontkit, the C5.1 measurements) | The button is the download as designed (§8); the browser-print variant is not built. |
+| Q4 | Does the builder offer tier B sources in its pickers, and how is cross-edition content labelled? | **D12 = as stated, decided**: the campaign's enabled sources, cross-edition only behind the existing switch, labelled | The pickers behave as designed (§2.1: tier A core plus enabled tier B, labelled); no change. |
 
-**Cross-doc notes (not owner questions).** The `pages` export parameter of §8 does not yet exist in the other contracts: **C5.3** (`GET .../pages/:pid/sheet.pdf`) must accept `size` **and** `pages=all|<range>` with the clamping §8 defines (a clamped-empty range is a 400 with a readable message), and **C0.6** must add the `pages` row to `renderSheetPdf`'s `options` table beside `size` and `descriptions`. Nothing else in this doc extends another task's contract.
+**Cross-doc notes (not owner questions).** The `pages` export parameter of §8 does not yet exist in the other contracts: **C5.3** (`GET .../pages/:pid/sheet.pdf`) must accept `size` **and** `pages=all|<range>` with the clamping §8 defines (a clamped-empty range is a 400 with a readable message), and **C0.6** must add the `pages` row to `renderSheetPdf`'s `options` table beside `size` and `descriptions` — and record the decided `descriptions` default (**on**) in its own options table. Nothing else in this doc extends another task's contract.

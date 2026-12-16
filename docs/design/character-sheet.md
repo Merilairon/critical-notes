@@ -19,8 +19,10 @@
    guard). This doc decides where the new engine lives so the guard holds without being weakened elsewhere.
 5. **Never guess** ([character-rules.md §14.3](character-rules.md)): what the data does not describe is a
    "choose by hand" marker (tier B) or a typed "not checked" value (tier C).
-6. **GM override** (D11 pending, recommended: block for players, GM override with a visible note and a history
-   entry) is an explicit recorded input of the validator, never a silent bypass.
+6. **Warn only (D11 decided 2026-12-16).** A build that breaks a tier A rule is **never refused**: it saves
+   with visible warnings, and the "not checked"/violation markers stay on the sheet. The GM-override concept
+   does not exist under this decision (there is nothing to override) and is not built; the page history records
+   what was chosen, and the warning markers record what the engine could not vouch for.
 
 ## 1. Where the rules engine lives
 
@@ -31,7 +33,7 @@
 |---|---|---|
 | Ruleset character section (C1.1): modifiers, proficiency, saves, skills, HP, slots, DC, per-ruleset differences | `packages/fivetools/src/ruleset/character.ts` beside `encounter.ts`; exposed as `Ruleset.character` | The only place edition differences live. Extends `RulesetFeatures` where a new difference needs a flag (e.g. ASI-as-feat, epic boon level), as the spec allows |
 | Content readers (C1.2): typed options model from the 5etools data | `packages/fivetools/src/character/` (new folder) | **No I/O**: readers take already-loaded dataset objects; the server feeds them from the index. Reprints and both data shapes go through the existing `edition` module (`makePolicy`, `pickRepresentative`) and `expand` loaders |
-| Validator and level-up engine (C1.3): `validateBuild`, `planLevelUp`, `applyLevelUp` | `packages/fivetools/src/character/` | Pure: `(build, ruleset, content) → sheet, errors, warnings`. Invalid input returns errors, never throws. The GM override is an explicit input recorded in the result |
+| Validator and level-up engine (C1.3): `validateBuild`, `planLevelUp`, `applyLevelUp` | `packages/fivetools/src/character/` | Pure: `(build, ruleset, content) → sheet, errors, warnings`. Invalid input returns errors (malformed, not rule violations), never throws. Rule violations are warnings under D11 (warn only); the result records which numbers carry markers |
 | Zod schemas of the stored sheet (limits on every string and array) | `packages/shared/src/` | One schema shared by server, browser and export; `sheetVersion` for evolution (§3) |
 
 **The lint guard:** `eslint.config.js`'s edition rule ignores only `ruleset/**` and `edition/**`. The commit that
@@ -55,9 +57,9 @@ into trash and back, like a facet row).
 | `page_id` | text / uuid, PK, FK to `pages` | The PC page this sheet belongs to |
 | `ruleset` | text, `'2014' \| '2024'` | Recorded at creation; never changed by a campaign edition switch |
 | `sheet_version` | integer | The JSON schema version of `build` and `derived` (§3) |
-| `build` | jsonb/text(json) | The **choices**: ability method and scores, species/background uids, class entries (uid, subclass uid, level, order), skill/tool/language picks, feats, spell choices (known/prepared lists, pact, invocations, fighting style), equipment choices, HP method per level, choose-by-hand entries, GM overrides. Everything C1.3's validator consumes |
+| `build` | jsonb/text(json) | The **choices**: ability method and scores, species/background uids, class entries (uid, subclass uid, level, order), skill/tool/language picks, feats, spell choices (known/prepared lists, pact, invocations, fighting style), equipment choices, HP method per level, choose-by-hand entries. Everything C1.3's validator consumes |
 | `derived` | jsonb/text(json) | The **computed snapshot** the validator returned for that `build` (numbers, lists, warnings, markers). Recomputed on every read and compared; stored so the PDF, history and undo are stable and cheap |
-| `level_up_log` | jsonb/text(json) | One entry per level-up: level, class, the choices made, HP result, revision it produced, overrides. Feeds the undo (C4.2) and the level-up summary |
+| `level_up_log` | jsonb/text(json) | One entry per level-up: level, class, the choices made, HP result, revision it produced. Feeds the undo (C4.2) and the level-up summary |
 | `death_saves` | jsonb/text(json) | D14: `{ successes: 0–3, failures: 0–3 }` bounded counters |
 | `conditions` | jsonb/text(json) | D14: array (max 20) of uniform objects `{ uid, note? }` — `uid` from a fixed vocabulary (the `condition` entities of the campaign's ruleset, validated server-side like facet validation, not by the schema), `note` ≤ 200 chars |
 | `exhaustion` | integer, 0–10 | D14: level, validated against the ruleset's `exhaustionModel` (`levels6` → cap 6, `d20Penalty` → cap 10; the mapping is a constant in `ruleset/character.ts` — `exhaustionModel` carries no numeric cap today) |
@@ -171,15 +173,14 @@ source can drift.
   sheet response, and the sentinel test plants a marker in it on every new route — C2.2). The DM-only *content*
   rule of §4 applies to any rule text the sheet might embed; options payloads for players are built from
   player-visible sources only.
-- **Create/build/level-up:** D9's answer decides (recommended: the GM, and a player for themselves, ≤ 3 per
-  player per campaign with a GM off switch, cap enforced by the server — C2.1 adds the campaign setting only if
-  D9 says players may create). The design here is agnostic: the route takes a permission check function decided
-  by D9.
+- **Create/build/level-up:** decided at D9 (2026-12-16): the GM, and a player for themselves — at most 3 per
+  player per campaign, a campaign setting the GM can switch off, the cap enforced by the server (C2.1 adds the
+  campaign setting and the cap check).
 - **Play tracking (D14):** the character's owner (its player, or the GM) and the GM — the same permission family
   as the tracker's write-back, enforced by the server.
-- **Rule strictness (D11 pending, recommended: block for players, GM override recorded and visible).** An
-  illegal build is refused for a player with readable errors; a GM may save it with an override note that is
-  recorded in `build.overrides`, shown on the sheet as a visible note, and written into the history entry.
+- **Rule strictness:** decided at D11 (2026-12-16): **warn only.** No build is refused for rule violations; it
+  saves with visible warnings, the markers stay on the sheet, and the page history records what was chosen.
+  There is no GM-override path and no `build.overrides` field (§0.6).
 
 ## 7. PDF pipeline
 
@@ -216,15 +217,9 @@ design (§7). The tools inherit the caller's permission (the MCP model: same per
 | The sheet drifts from the facets | Facet write-through in the same transaction (§2); C2.3 tests every consumer with a sheet-backed and a legacy character |
 | Stale concurrent writes (two editors, tracker during level-up) | `revision` on the sheet row; a write with an old revision returns 409 with the current sheet; the facet write-through is transactional |
 
-## 10. Open questions for the owner
+## 10. Decisions recorded (C0.7 closed 2026-12-16)
 
-None new beyond what C0.7 already carries (D8–D12; D14 decided). Two D-dependent notes:
-
-- **D9** decides the create-permission function and whether the campaign setting + player cap columns exist in
-  C2.1.
-- **D11** decides whether the GM-override path exists in C1.3/C2.2 at all (recommended) — the design above
-  assumes it.
-
-The C0.1 QA round found one wording conflict inside the PRD (its §4 non-goal text vs the promoted N18/N19);
-since C0.1 froze the rest of the PRD, the owner settles it at C0.7: scope the non-goal to the tiers the engine
-does not enforce, or keep the contradiction for the PRD's next scheduled edit.
+D8–D12, D14 and D15 are decided (see PROJECT.md §8); the design above reflects them: D9's permission rule and
+player cap (§6), D10's pdf-lib engine (§7), D11's warn-only strictness with no GM-override path (§0.6, §6),
+D12's sources and descriptions-on default (§7), D15's scoped PRD non-goal. No open questions remain from this
+design.

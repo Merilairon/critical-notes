@@ -5,7 +5,7 @@
 | Task | C0.6 in [PROJECT.md §6c](../PROJECT.md); [1.5 plan §4 wave 2](../plans/1.5.md) |
 | Date | 2026-12-17; inputs: [character-sheet.md](character-sheet.md) (C0.4), [character-rules.md](character-rules.md) (C0.3), [pdf-engine-spike.md](../qa/pdf-engine-spike.md) (C5.1), [character-sheet.md (legal)](../legal/character-sheet.md) (C0.2) |
 | Owner / QA | UI Designer / Legal Compliance Checker, Game Designer |
-| Status | Design for C5.2 (renderer) and C5.3 (endpoint). No code in this task. QA pass 1 applied 2026-12-17 (verdict: acceptable as wave-2 evidence): legal sign-off granted — the §9 footer wording is frozen — and the pass's findings were applied as specification corrections. The sign-off of the Legal Compliance Checker against §12 is an acceptance criterion. |
+| Status | Design for C5.2 (renderer) and C5.3 (endpoint). No code in this task. QA pass 1 applied 2026-12-17 (verdict: acceptable as wave-2 evidence): legal sign-off granted — the §9 footer wording is frozen — and the pass's findings were applied as specification corrections. D8–D12 decided by the owner at C0.7 (2026-12-16, PROJECT.md §8): D10 confirms pdf-lib; D12 accepts the brief's position with one change — **PDF descriptions default ON** (§1, §7.5). The sign-off of the Legal Compliance Checker against §12 is an acceptance criterion. |
 | Format | Follows [tracker-ui.md](tracker-ui.md) (decisions table, box inventory) and [phone-layout.md](phone-layout.md) (decision-table style) |
 
 This document is the complete layout specification of the exported character-sheet PDF. It is an
@@ -41,7 +41,12 @@ projection already applied (`gm_notes` never reaches the PDF). `options` is:
 | Option | Values | Effect |
 |---|---|---|
 | `size` | `a4` \| `letter` | Page box, margins, flex gaps (§2). Nothing else. |
-| `descriptions` | `off` \| `on` — default **TBD (D12); names-first recommended** (C0.2 §4) | When on, descriptions print only in continuation sections (§7.5), never in page-1/2/3 boxes. |
+| `descriptions` | `on` (**default**, decided D12, 2026-12-16) \| `off` | On (the default): descriptions print in continuation sections per §7.5, never in page-1/2/3 boxes. Off: names-only — the opt-out variant. |
+
+The owner decided D8–D12 at C0.7 on 2026-12-16 ([PROJECT.md §8](../PROJECT.md)): D10 confirms the
+pdf-lib engine this document already assumes, and D12 keeps the brief's position (campaign sources,
+original layout, accepted footer wording, OFL fonts) **with one change from the recommendation — PDF
+descriptions default ON**; names-only is what the option turns OFF to.
 
 Everything on the sheet is either a payload value (chosen names, typed free text), a derived number
 (C0.3 §13 — computed by the engine, never typed), or a label from the fixed label set of §3.4 and §10.
@@ -284,7 +289,7 @@ Stack (Letter):
 
 | Box | x | y | w | h | Font | Size | Content |
 |---|---|---|---|---|---|---|---|
-| SP-1 Species traits | 0 | 0 | 256 (**520** when neither SP-2 nor SP-3 prints, i.e. 2014) | 132 | SS3R 9.5 | — | Heading = **`ruleset.terminology.race` upper-cased + " TRAITS"** — the terminology value *is* the heading ("RACE TRAITS" on 2014, "SPECIES TRAITS" on 2024), no remap (§10); trait **names** only (C0.2 §4 names-first), one per row, with size/speed/darkvision lines where the payload carries them |
+| SP-1 Species traits | 0 | 0 | 256 (**520** when neither SP-2 nor SP-3 prints, i.e. 2014) | 132 | SS3R 9.5 | — | Heading = **`ruleset.terminology.race` upper-cased + " TRAITS"** — the terminology value *is* the heading ("RACE TRAITS" on 2014, "SPECIES TRAITS" on 2024), no remap (§10); trait **names** only — in both descriptions modes (§7.5), one per row, with size/speed/darkvision lines where the payload carries them |
 | SP-2 Origin feat | 264 | 0 | 120 | 132 | SS3R 9.5 | — | **Present only when `ruleset.features.backgroundFeat` is set (2024).** Heading "ORIGIN FEAT"; feat name + source line (SS3R 8). When absent the box is not printed at all — absent, not empty (tracker-ui D2 rule) |
 | SP-3 Weapon mastery | 392 | 0 | 128 | 132 | SS3R 8.5 | — | **Present only when `ruleset.features.weaponMastery` is set (2024).** Heading "WEAPON MASTERY"; rows "weapon — mastery", from the payload's mastery picks; unpicked ("choose by hand") slots print the payload's hand marker (C0.3 C-7) |
 
@@ -393,12 +398,15 @@ Section headings, labels, the grid, the footer band and the page count M are lay
 box never grows, splits across pages, or overlaps a neighbour — the two states of every box are
 "content fits (possibly shrunk)" and "content continues by marker".
 
-### 7.5 The `descriptions: on` option (layout)
+### 7.5 Descriptions mode (default on — D12)
+
+**D12 (owner, C0.7, 2026-12-16): descriptions are the default; the `descriptions` option turns them
+off** — names-only is the opt-out variant, not the default. The layout scope is unchanged either way:
 
 **Applies to structured lists only — features & traits (FT-1's overflow content) and the spell list
-(SL-2).** Species traits (SP-1) stay names-only (C0.3 C-5: trait effects are not data), and free-text
-sections are the player's own words already. Page 1/2/3 boxes keep the names-only layout unchanged:
-descriptions render **only in continuation sections**, where each printed entry becomes:
+(SL-2).** Species traits (SP-1) stay names-only in both modes (C0.3 C-5: trait effects are not data),
+and free-text sections are the player's own words already. Page 1/2/3 boxes keep the names-only layout
+in both modes: descriptions render **only in continuation sections**, where each printed entry becomes:
 
 | Element | Spec |
 |---|---|
@@ -406,9 +414,9 @@ descriptions render **only in continuation sections**, where each printed entry 
 | Description | SS3R 8.5, leading 10, wrapped to the column width (§7.3), indented 8 pt under the name |
 | Counting | Descriptions count against the continuation budget exactly like any other text: a descriptions-on export of a 40-feature character simply has more continuation pages — the ladder of §7.1 and the section order of §7.3 are unchanged |
 
-**Budget:** the < 1 MB gate (§11) runs on **both modes** — C5.2 measures the 40-feature stress case
-with descriptions on as well as off, and the gate is enforced for both. Text-only content subsets
-cheaply (C5.1 measured 26 KB for three full pages), so the expectation is a wide margin; a
+**Budget:** the < 1 MB gate (§11) runs on **both modes** — descriptions-on is now the measured default
+and the names-only opt-out is measured alongside it; the gate is enforced for either. Text-only content
+subsets cheaply (C5.1 measured 26 KB for three full pages), so the expectation is a wide margin; a
 descriptions-on export that exceeds 1 MB fails the C5.2 gate like any other size regression.
 
 ## 8. Font-coverage fallback (the no-tofu rule)
@@ -463,8 +471,9 @@ metrics disagree, the fix is to widen the attribution zone and re-derive the pag
 arithmetic — **never to change the footer wording** (the C0.2 §7 wording is final; legal sign-off
 granted).
 
-The footer prints identically whether or not descriptions are included (D12), so the CC-BY attribution
-condition holds for the names-only default and the descriptions option alike (C0.2 §4–§5). The wording
+The footer prints identically whether or not descriptions are included (D12, decided 2026-12-16:
+descriptions on is the default, names-only the opt-out), so the CC-BY attribution
+condition holds for the descriptions-on default and the names-only variant alike (C0.2 §4–§5). The wording
 never claims the sheet is official, licensed or endorsed.
 
 ## 10. Ruleset differences (no edition string in the layout)
@@ -527,5 +536,6 @@ notices updated, no rules text in fixtures) carry forward unchanged.
 "one to three pages". This design's continuation pages supersede that phrase: the page count is what
 the payload dictates — three pages for a typical caster, two for a non-caster, and **four or more for
 the stress cases** (the 40-feature character: 3 + 1 continuation; a 200-character name adds a
-full-name block). No layout change is needed; the owner should read the C5.2 acceptance wording
-accordingly (or amend PROJECT.md at its next scheduled edit) when taking D8–D12 at C0.7.
+full-name block). No layout change is needed; the owner decided D8–D12 at C0.7 (2026-12-16), so this
+stands as a reading note for the C5.2 acceptance wording (or an amendment of PROJECT.md at its next
+scheduled edit).

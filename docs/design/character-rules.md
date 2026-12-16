@@ -17,7 +17,7 @@
 2. **The server is the authority**; the same pure functions run in the browser for live feedback. Derived numbers are computed, never typed.
 3. **The data is the option source.** Options offered to a player come from the 5etools content of the campaign's enabled sources (tier A: PHB or XPHB), through the existing `edition` visibility policy (`makePolicy`, `pickRepresentative` for reprints) and the `expand` loaders (`mergeRacesAndSubraces` for 2014 subraces, `expandVersions` for versioned entities such as Magic Initiate).
 4. **Never guess.** A choice the data does not describe becomes a "choose by hand" step with a visible warning (tier B) or a typed "not checked" value (tier C). §14.3 lists them all.
-5. **GM override** (D11): a GM can override any rule check; the sheet shows a "GM override" note and the page history records it. A player cannot save an illegal build.
+5. **Warn only** (D11, decided (c) at C0.7 on 2026-12-16): a build that breaks a tier A rule is **never refused** — it saves with visible warnings, and the violation markers stay on the sheet. The page history records the choices. There is no GM-override mechanism (nothing is refused, so there is nothing to override); the DM referees at the table, as in the tracker rules.
 6. Terminology follows the ruleset (`RulesetFeatures`/`Terminology`): 2014 says race/subrace, 2024 says species. This doc says species throughout for both.
 
 ## 1. Creation order and what each step grants
@@ -214,7 +214,7 @@ On taking level N in a class, the engine walks exactly this list; nothing can be
 | Ability modifiers; save totals (proficient saves from class data); skill totals with proficiency/expertise/half; passive scores; initiative (Dex) | Ability scores + method; species; background; class(es) and order; subclass; skills; tool/language choices; spells known/prepared; feats; equipment; HP method per level | Species trait effects; background feature; expertise skill picks; weapon mastery picks; favored enemy; feature-internal counters (rage uses, ki, superiority dice) |
 | Proficiency bonus (total level); HP from method + Con; hit dice pool | ASI/feat picks; 2014 (a)/(b) equipment lines or gold; 2024 A/B kit; HP roll results (typed or server-rolled) | Alert-style feat side effects (e.g. initiative bonus from a feat — the engine keeps the Dex value and shows a warning) |
 | Spell slots (single, multiclass, pact); cantrip/known/prepared counts; spell DC/attack; spell list availability per class | Which cantrips/spells; pact choice; invocations; fighting style | Anything from feature `entries` text |
-| Multiclass effective caster level; prereq satisfaction (2014 field / 2024 primary-ability rule) | GM overrides (recorded, visible) | AC from features like Unarmored Defense (item armor AC is derived; feature formulas are book text — a warning, [CHECK 6]) |
+| Multiclass effective caster level; prereq satisfaction (2014 field / 2024 primary-ability rule) | rule-breaking choices (saved with visible violation warnings; the history records the choices — D11 (c), §0) | AC from features like Unarmored Defense (item armor AC is derived; feature formulas are book text — a warning, [CHECK 6]) |
 
 ## 14. Rule → 5etools field map
 
@@ -356,6 +356,8 @@ Conventions: standard array 15/14/13/12/10/8, then the **background's** ability 
 Coverage of the C0.3 required examples: all 12 core classes at level 1 (R14-01…12, R24-01…12); level 5 and 20 where the kind changes (fighters/wizards in both lists); two multiclass casters per ruleset (R14-17/18, R24-17/18 — one full+full, one half-caster rounding); a pact caster (R14-11/19, R24-11/19); a character with a feat (R14-20, R24-20); a 2014 subclass at level 1 (R14-03 Cleric, R14-10 Sorcerer, R14-11 Warlock — 2024 needs none, all at 3); 2024-only mechanics exercised: background scores (all), origin feats (all), epic boon (R24-15/16), round-up multiclass rounding (R24-18), half-caster level-1 slots (R24-07/08), level-locked prepared lists (R24-02/10/19), ranger prepared-on-long-rest (R24-08/18), warlock level-1 invocation (R24-11).
 
 ## 18. Open questions for the owner
+
+**Decisions settled at C0.7 (2026-12-16; see PROJECT.md §8):** D8–D12 are decided, so the D-dependent items in this doc are no longer open — in particular **D11 (rule strictness) = (c) warn only**, which §0 principle 5 and §13 reflect: no build is refused, warnings stay on the sheet, no GM-override path is built. The questions below (Q1–Q11) are the remaining owner items and stay open as written.
 
 | # | Question | Default taken here | Decider |
 |---|---|---|---|
