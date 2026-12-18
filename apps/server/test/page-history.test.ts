@@ -623,6 +623,30 @@ describe('PageHistoryService', () => {
     expect(back.page.title).toBe('V2');
   });
 
+  it('warns when a restore would strand a character sheet (C4.2)', async () => {
+    // A note page that becomes a character with a sheet, then is restored back to its note snapshot
+    const p = await newPage({ title: 'Shapeshifter' });
+    services.pages.update(campaignId, p.id, { revision: p.revision, type: 'pc' }, ctx());
+    const asPc = (await dm.get(`${base()}/pages/${p.id}`)).body;
+    services.pages.update(
+      campaignId,
+      p.id,
+      {
+        revision: asPc.revision,
+        sheet: {
+          payload: { ruleset: '2014', sheetVersion: 1, build: {}, derived: {}, levelUpLog: [] } as never,
+          facets: { classes: [], speciesUid: null, backgroundUid: null, hpMax: null, ac: null, speed: null, abilities: null, passivePerception: null },
+        },
+      },
+      ctx({ cause: 'character' }),
+    );
+    const withSheet = (await dm.get(`${base()}/pages/${p.id}`)).body;
+    const out = history.restore(campaignId, p.id, p.revision, withSheet.revision, gm());
+    expect(out.restored).toBe(true);
+    expect(out.page.type).not.toBe('pc');
+    expect(out.warnings.join(' ')).toMatch(/character sheet/);
+  });
+
   it('restoring the live content is a no-op; a stale revision is a 409', async () => {
     const p = await newPage({ title: 'Same' });
     await edit(p.id, { title: 'Other' });

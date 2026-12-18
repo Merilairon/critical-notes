@@ -49,6 +49,17 @@ describe('SheetService', () => {
       .flush({ error: 'This character was changed by someone else', details: { current: fresh } }, { status: 409, statusText: 'Conflict' });
     await expect(done).rejects.toSatisfy((err: unknown) => err instanceof StaleSheetError && err.current === fresh && /changed by someone else/.test(err.message));
   });
+
+  it('refuses to adopt a page-shaped 409 as a sheet: current stays null so the caller refetches', async () => {
+    const { api, http } = setup();
+    // A page write racing the route answers 409 with the PAGE (pages.update's own conflict), not the sheet
+    const pageShaped = { id: 'p1', type: 'pc', title: 'Wren', revision: 12, facet: {}, body: null };
+    const done = api.undoLevelUp('c1', 'p1', 3, 7);
+    http
+      .expectOne({ method: 'POST', url: '/api/campaigns/c1/pages/p1/level-up/undo' })
+      .flush({ error: 'This page was changed by someone else', details: { current: pageShaped } }, { status: 409, statusText: 'Conflict' });
+    await expect(done).rejects.toSatisfy((err: unknown) => err instanceof StaleSheetError && err.current === null);
+  });
 });
 
 describe('contentDispositionName', () => {

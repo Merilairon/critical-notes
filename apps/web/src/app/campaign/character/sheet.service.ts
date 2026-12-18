@@ -116,12 +116,12 @@ export class SheetService {
   /**
    * The level-up plan (C4.1): the server computes it over the campaign's visible content, so every list
    * it offers (subclasses, the class's spells, invocations, pacts) is policy-safe by construction.
+   * C4.2: the answer also carries whether the character is in a running combat, for the wizard's warning.
    */
-  async levelUpPreview(campaignId: string, pageId: string, classUid: string): Promise<unknown> {
-    const res = await firstValueFrom(
-      this.http.post<{ plan: unknown }>(`${this.base(campaignId)}/pages/${encodeURIComponent(pageId)}/level-up/preview`, { classUid }),
+  async levelUpPreview(campaignId: string, pageId: string, classUid: string): Promise<{ plan: unknown; inRunningCombat: boolean }> {
+    return firstValueFrom(
+      this.http.post<{ plan: unknown; inRunningCombat: boolean }>(`${this.base(campaignId)}/pages/${encodeURIComponent(pageId)}/level-up/preview`, { classUid }),
     );
-    return res.plan;
   }
 
   /** One level-up (C4.1): the wizard's confirmed choices; a 409 carries the current sheet (the choices are kept, never replayed). */
@@ -129,6 +129,22 @@ export class SheetService {
     try {
       const res = await firstValueFrom(
         this.http.post<{ sheet: SheetDto }>(`${this.base(campaignId)}/pages/${encodeURIComponent(pageId)}/level-up`, { revision, choices }),
+      );
+      return res.sheet;
+    } catch (err) {
+      throw staleOrRethrow(err);
+    }
+  }
+
+  /**
+   * Undo of the latest level-up (C4.2): the sheet revision the client saw and the page revision of the
+   * level-up being undone (the log entry's stamp). A 409 carries the current sheet; a 400 is the server's
+   * readable refusal (no level-up, an older one, or a sheet edited after it).
+   */
+  async undoLevelUp(campaignId: string, pageId: string, revision: number, levelUpRevision: number): Promise<SheetDto> {
+    try {
+      const res = await firstValueFrom(
+        this.http.post<{ sheet: SheetDto }>(`${this.base(campaignId)}/pages/${encodeURIComponent(pageId)}/level-up/undo`, { revision, levelUpRevision }),
       );
       return res.sheet;
     } catch (err) {
@@ -172,8 +188,13 @@ export function contentDispositionName(header: string | null): string | null {
 
 function staleOrRethrow(err: unknown): unknown {
   if (err instanceof HttpErrorResponse && err.status === 409) {
-    const details = (err.error as { details?: { current?: SheetDto | null } } | null)?.details;
-    throw new StaleSheetError(details?.current ?? null, errorMessage(err));
+    const current = (err.error as { details?: { current?: unknown } } | null)?.details?.current;
+    // The sheet routes answer 409 with the current sheet, but a page write racing the route answers with
+    // the page instead (pages.update's own conflict). Only a sheet-shaped payload is adopted; anything
+    // else becomes null, and onStale refetches rather than adopting a page as a sheet.
+    const sheet =
+      current && typeof current === 'object' && 'build' in current && 'derived' in current ? (current as SheetDto) : null;
+    throw new StaleSheetError(sheet, errorMessage(err));
   }
   throw err;
 }

@@ -63,6 +63,11 @@ const draftKeyOf = (pageId: string): string => `cn-lvl-${pageId}`;
         @if (alert(); as a) {
           <p class="mt-2 rounded-lg border border-accent/50 bg-accent/5 px-3 py-2 text-sm" role="alert">{{ a }}</p>
         }
+        @if (inRunningCombat()) {
+          <p class="mt-2 rounded-lg border border-line bg-panel-2 px-3 py-2 text-sm" role="status">
+            △ This character is in a running combat. Leveling up does not pause or change it.
+          </p>
+        }
         @if (draftBanner()) {
           <p class="mt-2 text-sm text-muted">{{ draftBanner() }}</p>
         }
@@ -408,6 +413,8 @@ export class LevelUp {
 
   protected readonly phase = signal<'entry' | 'steps'>('entry');
   protected readonly plan = signal<LevelUpPlanDto | null>(null);
+  /** C4.2: the character is a combatant of a running tracker — the wizard warns, never blocks. */
+  protected readonly inRunningCombat = signal(false);
   protected readonly stepIndex = signal(0);
   protected readonly choices = signal<WizardChoices>(emptyWizardChoices(''));
   protected readonly alert = signal('');
@@ -577,7 +584,9 @@ export class LevelUp {
     this.phase.set('steps');
     try {
       const raw = await this.api.levelUpPreview(this.campaignId(), this.sheet().pageId, classUid);
-      const plan = planOf(raw);
+      const plan = planOf(raw.plan);
+      // C4.2: a running combat warns on every step — warn only, the level-up is never blocked (D11)
+      this.inRunningCombat.set(!!raw.inRunningCombat);
       if (plan.level === 0) {
         this.phase.set('entry');
         this.alert.set('That class cannot be taken here — ' + (plan.warnings[0]?.message ?? 'check the choice.'));

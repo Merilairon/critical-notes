@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked, viewChild, type ElementRef } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { InventoryDto, PageDto } from '@cn/shared';
 import { LayoutService } from '../../core/layout.service';
@@ -6,6 +6,7 @@ import { PlayApi } from '../../play/play-api';
 import { CampaignStore } from '../campaign.store';
 import { LiveService } from '../live/live.service';
 import { errorMessage } from '../../core/http.interceptor';
+import { ConfirmService } from '../../core/confirm.service';
 import { CharacterBuilder } from './builder';
 import { LevelUp } from './level-up';
 import { SheetService, StaleSheetError } from './sheet.service';
@@ -125,6 +126,9 @@ const intOf = (v: string): number | null => (/^[+-]?\d+$/.test(v.trim()) ? Numbe
                 <div class="flex flex-wrap items-center gap-2">
                   @if (canEdit()) {
                     <button #levelUpButton type="button" class="cn-btn" (click)="openLevelUp($any($event.currentTarget))">Level up</button>
+                    @if (latestLevelUp()) {
+                      <button type="button" class="cn-btn" (click)="undoLevelUp()">Undo level-up</button>
+                    }
                   }
                   <button
                     #pdfButton
@@ -336,6 +340,7 @@ export class CharacterSheet {
   private readonly live = inject(LiveService, { optional: true });
   private readonly api = inject(SheetService);
   private readonly play = inject(PlayApi);
+  private readonly confirm = inject(ConfirmService);
 
   protected readonly state = signal<State>('loading');
   protected readonly error = signal('');
@@ -355,6 +360,8 @@ export class CharacterSheet {
   protected readonly gmSaved = signal(false);
   private pdfOpener: HTMLElement | null = null;
   private levelUpOpener: HTMLElement | null = null;
+  /** The Level up button: where focus goes when an undo removed the button that held it (never to BODY). */
+  private readonly levelUpButtonRef = viewChild<ElementRef<HTMLElement>>('levelUpButton');
   private gmDraft: string | null = null;
   private gmTimer: ReturnType<typeof setTimeout> | undefined;
   private gmSavedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -382,6 +389,15 @@ export class CharacterSheet {
   }
 
   protected readonly canEdit = computed(() => this.store.canEdit(this.page()));
+  /** The latest level-up log entry as the server stamped it (C4.2): the page revision of that level-up and
+   * the level it reached. Read tolerantly — a log without the stamp yields no undo button, never a guess. */
+  protected readonly latestLevelUp = computed(() => {
+    const r = this.read();
+    if (!r) return null;
+    const latest = rec(list(r.sheet.levelUpLog).at(-1));
+    const revision = num(latest['revision']);
+    return revision === null ? null : { revision, level: num(latest['level']) };
+  });
   protected readonly digest = computed(() => digestLine(this.page().facet));
   protected readonly level = computed(() => (this.read() ? Number(rec(this.read()!.sheet.derived)['level']) || 1 : null));
   protected readonly proficiencyBonus = computed(() => (this.read() ? num(rec(this.read()!.sheet.derived)['proficiencyBonus']) : null));
@@ -540,6 +556,44 @@ export class CharacterSheet {
     this.alert.set('');
     this.read.update((r) => (r && r.sheet.pageId === sheet.pageId ? { ...r, sheet } : r));
     this.announce(`Level ${Number(rec(sheet.derived)['level']) || ''} reached.`);
+  }
+
+  /**
+   * "Undo level-up" (C4.2): the latest level-up only, after a confirmation. The server restores the sheet
+   * and the facets as a new history revision and keeps the play state; it refuses an older level-up or a
+   * sheet edited since (400, shown inline) and answers a stale revision with 409 + the current sheet.
+   */
+  protected async undoLevelUp() {
+    const campaignId = this.store.id();
+    const r = this.read();
+    const latest = this.latestLevelUp();
+    if (!campaignId || !r || !latest) return;
+    const ok = await this.confirm.ask({
+      title: 'Undo the latest level-up?',
+      message:
+        latest.level !== null
+          ? `Level ${latest.level} is undone: the sheet returns to the state before that level-up, recorded as a new history revision. Death saves, conditions, exhaustion and concentration are kept.`
+          : 'The sheet returns to the state before the latest level-up, recorded as a new history revision. Death saves, conditions, exhaustion and concentration are kept.',
+      confirmLabel: 'Undo level-up',
+    });
+    if (!ok) return;
+    // The sheet may have moved while the dialog was open: never undo a different level-up than the one confirmed.
+    if (this.read()?.sheet.revision !== r.sheet.revision || this.latestLevelUp()?.revision !== latest.revision) {
+      this.alert.set('The sheet changed while the dialog was open; nothing was undone.');
+      return;
+    }
+    try {
+      const sheet = await this.api.undoLevelUp(campaignId, r.sheet.pageId, r.sheet.revision, latest.revision);
+      this.alert.set('');
+      this.read.update((cur) => (cur && cur.sheet.pageId === sheet.pageId ? { ...cur, sheet } : cur));
+      this.announce('Level-up undone.');
+      // The confirm returned focus to the undo button, which the now-empty log removes: move it to Level up
+      // (the dialog hands focus back before it settles, so this runs after — no race).
+      this.levelUpButtonRef()?.nativeElement.focus();
+    } catch (err) {
+      if (err instanceof StaleSheetError) await this.onStale(err.current);
+      else this.alert.set(errorMessage(err));
+    }
   }
 
   /** The band's own write landed: adopt the answer and announce the sentence (empty-then-set, so identical sentences re-announce). */

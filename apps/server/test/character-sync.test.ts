@@ -329,7 +329,10 @@ describe('the sheet and the page’s type (C0.4 §2)', () => {
     const restored = await dm.post(`${base()}/pages/${placeId}/history/1/restore`, { revision: 3 });
     expect(restored.status).toBe(200);
     expect(restored.body.restored).toBe(true);
-    expect(restored.body.warnings).toEqual([]); // the channel the design names; nothing else was at risk here
+    // C4.2: the restore strands the stored sheet (the page is a location again) — the warning says so
+    expect(restored.body.warnings).toEqual([
+      'This page has a character sheet, and a history restore does not carry it: the sheet stays stored, but the page is no longer a character page',
+    ]);
     const page = await gmPage(placeId);
     expect(page.facet).not.toHaveProperty('classes'); // a location page again: the pc facet went with the type
     expect(fx.db.select().from(characterSheets).where(eq(characterSheets.pageId, placeId)).all()).toHaveLength(1); // the inert row is untouched

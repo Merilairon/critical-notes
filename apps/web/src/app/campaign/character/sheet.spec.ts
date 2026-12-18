@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { PageDto } from '@cn/shared';
 import { LayoutService } from '../../core/layout.service';
+import { ConfirmService } from '../../core/confirm.service';
 import { CampaignStore } from '../campaign.store';
 import { LiveService } from '../live/live.service';
 import { CharacterSheet } from './sheet';
@@ -263,6 +264,117 @@ describe('CharacterSheet ready state', () => {
     await settle();
     viewer.fixture.detectChanges();
     expect([...viewer.el.querySelectorAll('button')].some((b) => b.textContent!.includes('Level up'))).toBe(false);
+  });
+});
+
+describe('CharacterSheet undo level-up (C4.2)', () => {
+  /** A sheet whose latest level-up the server stamped with its page revision (they move together). */
+  const LOGGED: SheetDto = { ...SHEET, revision: 7, levelUpLog: [{ level: 2, classUid: 'class:wizard|phb', hp: 5, revision: 7 }] };
+
+  async function mountLogged(gm = true, canEdit = true, sheet: SheetDto = LOGGED) {
+    const m = mount(gm, canEdit);
+    m.http.expectOne('/api/campaigns/c1/pages/p1/sheet').flush({ sheet, drift: false });
+    await settle();
+    m.http.expectOne('/api/campaigns/c1/options').flush(OPTIONS);
+    m.http.expectOne('/api/campaigns/c1/inventory').flush(INVENTORY);
+    await settle();
+    m.fixture.detectChanges();
+    return m;
+  }
+
+  const undoButton = (el: HTMLElement) => [...el.querySelectorAll('button')].find((b) => b.textContent!.includes('Undo level-up'));
+
+  it('shows no undo button while the log is empty or unstamped, and none for a viewer', async () => {
+    const empty = await mountLogged(true, true, SHEET);
+    expect(undoButton(empty.el)).toBeUndefined();
+    TestBed.resetTestingModule();
+    const unstamped = await mountLogged(true, true, { ...SHEET, levelUpLog: [{ level: 2, classUid: 'class:wizard|phb' }] });
+    expect(undoButton(unstamped.el)).toBeUndefined();
+    TestBed.resetTestingModule();
+    const viewer = await mountLogged(false, false);
+    expect(undoButton(viewer.el)).toBeUndefined();
+    expect([...viewer.el.querySelectorAll('button')].some((b) => b.textContent!.includes('Level up'))).toBe(false);
+  });
+
+  it('undoes the latest level-up after the confirmation and adopts the answer', async () => {
+    const { fixture, el, http } = await mountLogged();
+    const ask = vi.spyOn(TestBed.inject(ConfirmService), 'ask').mockResolvedValue(true);
+    undoButton(el)!.click();
+    await settle();
+    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ confirmLabel: 'Undo level-up' }));
+    const req = http.expectOne('/api/campaigns/c1/pages/p1/level-up/undo');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ revision: 7, levelUpRevision: 7 });
+    req.flush({ sheet: { ...SHEET, revision: 8 } });
+    await settle();
+    fixture.detectChanges();
+    expect(el.querySelector('[role=alert]')).toBeNull();
+    expect(el.querySelector('[aria-live=polite]')!.textContent).toContain('Level-up undone.');
+    // The restored sheet has an empty log: the button is gone, and focus moved to Level up, not to BODY
+    expect(undoButton(el)).toBeUndefined();
+    const levelUp = [...el.querySelectorAll('button')].find((b) => b.textContent!.includes('Level up'))!;
+    expect(document.activeElement).toBe(levelUp);
+  });
+
+  it('sends nothing when the confirmation is cancelled', async () => {
+    const { el, http } = await mountLogged();
+    vi.spyOn(TestBed.inject(ConfirmService), 'ask').mockResolvedValue(false);
+    undoButton(el)!.click();
+    await settle();
+    http.expectNone('/api/campaigns/c1/pages/p1/level-up/undo');
+  });
+
+  it('undoes nothing when the sheet moved while the dialog was open', async () => {
+    const live = { pageUpdated: signal<{ pageId: string; seq: number } | null>(null) };
+    const m = mount(true, true, live);
+    m.http.expectOne('/api/campaigns/c1/pages/p1/sheet').flush({ sheet: LOGGED, drift: false });
+    await settle();
+    m.http.expectOne('/api/campaigns/c1/options').flush(OPTIONS);
+    m.http.expectOne('/api/campaigns/c1/inventory').flush(INVENTORY);
+    await settle();
+    m.fixture.detectChanges();
+    let confirm!: (ok: boolean) => void;
+    vi.spyOn(TestBed.inject(ConfirmService), 'ask').mockImplementation(() => new Promise<boolean>((resolve) => (confirm = resolve)));
+    undoButton(m.el)!.click();
+    await settle();
+    // A peer's write lands while the dialog is open: the pointer refetches the sheet at a new revision
+    live.pageUpdated.set({ pageId: 'p1', seq: 1 });
+    await settle();
+    m.http.expectOne('/api/campaigns/c1/pages/p1/sheet').flush({ sheet: { ...LOGGED, revision: 8 }, drift: false });
+    await settle();
+    m.fixture.detectChanges();
+    confirm(true);
+    await settle();
+    m.fixture.detectChanges();
+    m.http.expectNone('/api/campaigns/c1/pages/p1/level-up/undo');
+    expect(m.el.querySelector('[role=alert]')!.textContent).toContain('nothing was undone');
+  });
+
+  it('shows the server refusal inline (an older level-up, a sheet edited since)', async () => {
+    const { fixture, el, http } = await mountLogged();
+    vi.spyOn(TestBed.inject(ConfirmService), 'ask').mockResolvedValue(true);
+    undoButton(el)!.click();
+    await settle();
+    http
+      .expectOne('/api/campaigns/c1/pages/p1/level-up/undo')
+      .flush({ error: 'Only the latest level-up can be undone; a newer level-up came after this one' }, { status: 400, statusText: 'Bad Request' });
+    await settle();
+    fixture.detectChanges();
+    expect(el.querySelector('[role=alert]')!.textContent).toContain('Only the latest level-up can be undone');
+  });
+
+  it('adopts the current sheet on a stale 409 and says so', async () => {
+    const { fixture, el, http } = await mountLogged();
+    vi.spyOn(TestBed.inject(ConfirmService), 'ask').mockResolvedValue(true);
+    undoButton(el)!.click();
+    await settle();
+    http.expectOne('/api/campaigns/c1/pages/p1/level-up/undo').flush(
+      { error: 'This character was changed by someone else', details: { current: { ...SHEET, revision: 9 } } },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await settle();
+    fixture.detectChanges();
+    expect(el.querySelector('[role=alert]')!.textContent).toContain('Changed underneath');
   });
 });
 

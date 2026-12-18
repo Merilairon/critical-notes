@@ -14,7 +14,7 @@
  * `players_can_create_characters` switch is on. A player edits, levels and tracks only their own character; the
  * character service projects `gmNotes` out of every player-facing response (the visibility sentinel field).
  */
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import {
   applyLevelUp,
   getRuleset,
@@ -26,6 +26,7 @@ import {
   makeEditionContext,
   planLevelUp,
   selectableSpecies,
+  stableStringify,
   validateBuild,
   type BuildError,
   type CampaignPolicy,
@@ -45,7 +46,7 @@ import {
 const rulesetIdOf = (value: string): RulesetId => ((RULESET_IDS as readonly string[]).includes(value) ? (value as RulesetId) : RULESET_IDS[0]!);
 import { SHEET_VERSION, type CharacterSheetPayload, type SheetCondition } from '@cn/shared';
 import type { AppDb } from '../db';
-import { characterFacets, characterSheets, campaignMembers, pages } from '../db/schema';
+import { characterFacets, characterSheets, campaignMembers, pageRevisions, pages, trackers } from '../db/schema';
 import { audit } from '../lib/audit';
 import { badRequest, conflict, forbidden, notFound } from '../lib/http';
 import type { IndexDb } from '../reference/index-db';
@@ -630,6 +631,87 @@ export class CharacterService {
     // starting kit/lines) grants exactly those; an unchanged equipment list grants nothing
     this.grantEquipment(campaignId, pageId, result.sheet.build as unknown as CharacterBuild, payload.build as unknown as CharacterBuild);
     return this.dto(pageId, this.sheetRow(pageId), viewer.gm)!;
+  }
+
+  /**
+   * Undoes the LATEST level-up (C4.2): build, derived numbers and the level-up log return to the state the
+   * history stored just before that level-up, and the facet write-through follows — one `pages.update`
+   * transaction with a `character_undo` cause, a new history revision, never a rewrite. Play state is NOT
+   * rewound: death saves, conditions, exhaustion, concentration and GM notes stay as they are now (the
+   * level-up never touched them, and a tick made after it must survive the undo); `hpCurrent` is the
+   * tracker's and is never written here either. Equipment is untouched too — a level-up grants none
+   * (see `grantEquipment`), so there is nothing to take back.
+   *
+   * Refusals, each with a readable message: no level-up logged; the asked-for level-up is not the latest;
+   * the sheet was edited after that level-up (build/derived/log compared against what the `level_up`
+   * revision stored — a body edit or a tracking tick does NOT refuse, they leave those untouched); the
+   * client's revision is stale (409 with the current sheet, the same shape `levelUp` answers).
+   */
+  undoLevelUp(campaignId: string, viewer: Viewer, pageId: string, input: { revision: number; levelUpRevision: number }, ctx: WriteContext): CharacterSheetDto {
+    const page = this.pcPage(campaignId, pageId);
+    const row = this.requireSheet(campaignId, pageId);
+    if (input.revision !== row.revision) throw conflict('This character was changed by someone else', { current: this.dto(pageId, row, viewer.gm) });
+
+    const payload = payloadOf(row);
+    const log = (payload.levelUpLog ?? []) as { revision?: unknown }[];
+    const latest = log.at(-1);
+    if (!latest || typeof latest.revision !== 'number') throw badRequest('This character has no level-up to undo');
+    if (input.levelUpRevision !== latest.revision) throw badRequest('Only the latest level-up can be undone; a newer level-up came after this one');
+
+    // The sheet must still be exactly what that level-up produced. Tracking fields and GM notes are
+    // deliberately not compared: they may have changed since, and the undo keeps them (see above).
+    // stableStringify, so a rebuilt payload with a different key order is not a false "edited after".
+    const atLevelUp = this.revisionSheet(campaignId, pageId, latest.revision);
+    const sheetTerms = (p: CharacterSheetPayload) => stableStringify({ build: p.build, derived: p.derived, levelUpLog: p.levelUpLog });
+    if (!atLevelUp) throw badRequest('The state this level-up produced is not in the history; nothing was undone');
+    if (sheetTerms(atLevelUp) !== sheetTerms(payload))
+      throw badRequest('The sheet was edited after this level-up; only an untouched latest level-up can be undone');
+
+    const before = this.revisionSheetBefore(campaignId, pageId, latest.revision);
+    if (!before) throw badRequest('The state before this level-up is not in the history; nothing was undone');
+
+    const restored: CharacterSheetPayload = { ...payload, build: before.build, derived: before.derived, levelUpLog: before.levelUpLog };
+    this.deps.pages.update(campaignId, pageId, { revision: page.revision, sheet: { payload: restored, facets: facetWriteOf(engineSheetOf(restored)) } }, { ...ctx, cause: 'character_undo' });
+    return this.dto(pageId, this.sheetRow(pageId), viewer.gm)!;
+  }
+
+  /** The sheet payload a page revision stored, or null when that revision carries none. */
+  private revisionSheet(campaignId: string, pageId: string, revision: number): CharacterSheetPayload | null {
+    const r = this.db
+      .select({ sheet: pageRevisions.sheetPayload })
+      .from(pageRevisions)
+      .where(and(eq(pageRevisions.campaignId, campaignId), eq(pageRevisions.pageId, pageId), eq(pageRevisions.revision, revision)))
+      .get();
+    return (r?.sheet as CharacterSheetPayload | null | undefined) ?? null;
+  }
+
+  /** The most recent sheet payload stored BEFORE `revision` (revisions are not necessarily contiguous). */
+  private revisionSheetBefore(campaignId: string, pageId: string, revision: number): CharacterSheetPayload | null {
+    const r = this.db
+      .select({ sheet: pageRevisions.sheetPayload })
+      .from(pageRevisions)
+      .where(and(eq(pageRevisions.campaignId, campaignId), eq(pageRevisions.pageId, pageId), lt(pageRevisions.revision, revision), isNotNull(pageRevisions.sheetPayload)))
+      .orderBy(desc(pageRevisions.revision))
+      .limit(1)
+      .get();
+    return (r?.sheet as CharacterSheetPayload | null | undefined) ?? null;
+  }
+
+  /**
+   * Whether the character is a combatant of a running (active) initiative tracker — C4.2's level-up warning.
+   * A tracker is active from creation, so a drafted-but-never-run combat still counts (warn-only, D11); the
+   * flag is read when the plan loads, so a combat that ends mid-wizard clears on the next open.
+   */
+  inRunningCombat(campaignId: string, pageId: string): boolean {
+    const rows = this.db
+      .select({ state: trackers.state })
+      .from(trackers)
+      .where(and(eq(trackers.campaignId, campaignId), eq(trackers.status, 'active')))
+      .all();
+    return rows.some((r) => {
+      const state = r.state as { combatants?: { kind?: unknown; ref?: unknown }[] };
+      return (state.combatants ?? []).some((c) => c.kind === 'pc' && c.ref === pageId);
+    });
   }
 
   private requireSheet(campaignId: string, pageId: string): SheetRow {

@@ -363,6 +363,133 @@ describe('the level-up round trip', () => {
   });
 });
 
+describe('the level-up undo (C4.2)', () => {
+  const newChar = async (title: string) => {
+    const res = await dm.post(`${base()}/characters`, { title, build: build({}) });
+    expect(res.status).toBe(201);
+    return res.body.page.id as string;
+  };
+  const levelUp = async (id: string) => {
+    const revision = (await gmSheet(id))!.revision as number;
+    const res = await dm.post(`${base()}/pages/${id}/level-up`, { revision, choices: { classUid: uid.bladeslinger, hp: { method: 'average' } } });
+    expect(res.status).toBe(200);
+    return res.body.sheet as Record<string, unknown>;
+  };
+  const logOf = (sheet: Record<string, unknown>) => sheet.levelUpLog as { level: number; revision?: number }[];
+
+  it('restores the pre-level-up sheet and facets exactly, keeps play state, and writes a character_undo revision', async () => {
+    const id = await newChar('Undo Adept');
+    const before = (await gmSheet(id))!;
+    const facetBefore = (await gmPage(id)).facet;
+    const leveled = await levelUp(id);
+    expect((leveled.build as { classes: { level: number }[] }).classes[0]!.level).toBe(2);
+    const levelUpRevision = logOf(leveled).at(-1)!.revision!;
+
+    // Play state after the level-up must survive the undo: a death-save tick and the tracker's hpCurrent
+    const tick = await dm.patch(sheetPath(id), { revision: leveled.revision as number, tracking: { deathSaves: { successes: 0, failures: 1 } } });
+    expect(tick.status).toBe(200);
+    await dm.patch(`${base()}/pages/${id}`, { revision: (await gmPage(id)).revision, facet: { hpCurrent: 7 } });
+
+    const undone = await dm.post(`${base()}/pages/${id}/level-up/undo`, { revision: (await gmSheet(id))!.revision, levelUpRevision });
+    expect(undone.status).toBe(200);
+    const sheet = undone.body.sheet as Record<string, unknown>;
+    // The build, derived numbers and log are exactly the pre-level-up state
+    expect(sheet.build).toEqual(before.build);
+    expect(sheet.derived).toEqual(before.derived);
+    expect(sheet.levelUpLog).toEqual(before.levelUpLog);
+    // Play state kept as it is now, not rewound
+    expect(sheet.deathSaves).toEqual({ successes: 0, failures: 1 });
+    // The facet write-through followed: hpMax back, the tracker's hpCurrent untouched, and every other
+    // facet field exactly as it was before the level-up (classes, species, abilities, ac, speed…)
+    const page = await gmPage(id);
+    expect(page.facet).toEqual({ ...facetBefore, hpCurrent: 7 });
+    // A new history revision with the character_undo cause (never a rewrite)
+    const causes = fx.db.select().from(pageRevisions).where(eq(pageRevisions.pageId, id)).all().map((r) => r.cause);
+    expect(causes).toContain('character_undo');
+    expect(causes.filter((c) => c === 'level_up')).toHaveLength(1);
+  });
+
+  it('refuses when there is no level-up, when the asked level-up is older, and when the sheet was edited after', async () => {
+    const fresh = await newChar('Undo Fresh');
+    const none = await dm.post(`${base()}/pages/${fresh}/level-up/undo`, { revision: (await gmSheet(fresh))!.revision, levelUpRevision: 1 });
+    expect(none.status).toBe(400);
+    expect(none.body.error).toMatch(/no level-up to undo/);
+
+    const id = await newChar('Undo Twice');
+    const first = await levelUp(id);
+    const firstRevision = logOf(first).at(-1)!.revision!;
+    const second = await levelUp(id);
+    const secondRevision = logOf(second).at(-1)!.revision!;
+    expect(secondRevision).toBeGreaterThan(firstRevision);
+    // The older level-up is refused with a clear message
+    const older = await dm.post(`${base()}/pages/${id}/level-up/undo`, { revision: second.revision as number, levelUpRevision: firstRevision });
+    expect(older.status).toBe(400);
+    expect(older.body.error).toMatch(/Only the latest level-up/);
+    // The latest one still undoes
+    expect((await dm.post(`${base()}/pages/${id}/level-up/undo`, { revision: second.revision as number, levelUpRevision: secondRevision })).status).toBe(200);
+
+    const edited = await newChar('Undo Edited');
+    const leveled = await levelUp(edited);
+    const levelUpRevision = logOf(leveled).at(-1)!.revision!;
+    // A build edit after the level-up refuses the undo...
+    const currentBuild = (await gmSheet(edited))!.build as Record<string, unknown>;
+    const edit = await dm.patch(sheetPath(edited), { revision: (await gmSheet(edited))!.revision, build: { ...currentBuild, name: 'Renamed After' } });
+    expect(edit.status).toBe(200);
+    const refused = await dm.post(`${base()}/pages/${edited}/level-up/undo`, { revision: (await gmSheet(edited))!.revision, levelUpRevision });
+    expect(refused.status).toBe(400);
+    expect(refused.body.error).toMatch(/edited after this level-up/);
+  });
+
+  it('answers a stale undo with 409 and the current sheet, and keeps the permission matrix', async () => {
+    const id = await newChar('Undo Stale');
+    const leveled = await levelUp(id);
+    const levelUpRevision = logOf(leveled).at(-1)!.revision!;
+    const revision = (await gmSheet(id))!.revision as number;
+    const stale = await dm.post(`${base()}/pages/${id}/level-up/undo`, { revision: revision - 1, levelUpRevision });
+    expect(stale.status).toBe(409);
+    expect(stale.body.details.current).toMatchObject({ revision });
+    // Another player on a visible character: 403; a non-member answers 404 like a missing one
+    expect((await sam.post(`${base()}/pages/${id}/level-up/undo`, { revision, levelUpRevision })).status).toBe(403);
+    expect((await outsider.post(`${base()}/pages/${id}/level-up/undo`, { revision, levelUpRevision })).status).toBe(404);
+    // A player who is not the owner on a HIDDEN character: 404 at the visibility gate, like a missing page
+    expect((await pat.post(`${base()}/pages/${mysteryId}/level-up/undo`, { revision: 1, levelUpRevision: 1 })).status).toBe(404);
+    // The owning player may undo their own character (a fresh player: pat is at the D9 cap from earlier tests)
+    const { client: owner, userId: ownerId } = await join('player', 'undo-owner');
+    const owned = await dm.post(`${base()}/characters`, { title: 'Undo Owned', playerUserId: ownerId, build: build({}), gmNotes: GM_NOTES });
+    expect(owned.status).toBe(201);
+    const ownedId = owned.body.page.id as string;
+    const ownedLeveled = await levelUp(ownedId);
+    const ownedRevision = logOf(ownedLeveled).at(-1)!.revision!;
+    // A player's stale undo answers 409 with the current sheet — projected: the GM notes never travel
+    const ownStale = await owner.post(`${base()}/pages/${ownedId}/level-up/undo`, { revision: 1, levelUpRevision: ownedRevision });
+    expect(ownStale.status).toBe(409);
+    expect(JSON.stringify(ownStale.body)).not.toContain(GM_NOTES);
+    expect(ownStale.body.details.current.gmNotes).toBeUndefined();
+    const own = await owner.post(`${base()}/pages/${ownedId}/level-up/undo`, { revision: (await gmSheet(ownedId))!.revision, levelUpRevision: ownedRevision });
+    expect(own.status).toBe(200);
+    expect((own.body.sheet.build as { classes: { level: number }[] }).classes[0]!.level).toBe(1);
+    // The owner's answer carries no GM notes (the projection holds on the undo too)
+    expect(own.body.sheet.gmNotes).toBeUndefined();
+  });
+
+  it('flags a running combat on the preview, and clears it when the combat ends', async () => {
+    const id = await newChar('Undo Combat');
+    const quiet = await dm.post(`${base()}/pages/${id}/level-up/preview`, { classUid: uid.bladeslinger });
+    expect(quiet.status).toBe(200);
+    expect(quiet.body.inRunningCombat).toBe(false);
+    // A tracker with this character as a pc combatant is a running combat (trackers start active)
+    const tracker = await dm.post(`${base()}/trackers`, { name: 'Ambush', combatants: [{ kind: 'pc', ref: id, name: 'Undo Combat', initBonus: 2, hp: 12, hpMax: 12, ac: 15 }] });
+    expect(tracker.status).toBe(201);
+    const busy = await dm.post(`${base()}/pages/${id}/level-up/preview`, { classUid: uid.bladeslinger });
+    expect(busy.body.inRunningCombat).toBe(true);
+    // Ending the combat clears the flag
+    const ended = await dm.post(`${base()}/trackers/${tracker.body.id}/actions`, { type: 'end' });
+    expect(ended.status).toBe(200);
+    const after = await dm.post(`${base()}/pages/${id}/level-up/preview`, { classUid: uid.bladeslinger });
+    expect(after.body.inRunningCombat).toBe(false);
+  });
+});
+
 describe('the builder options', () => {
   it("offers the campaign's enabled sources only, through the edition policy", async () => {
     const res = await dm.get(`${base()}/options`);
@@ -593,5 +720,8 @@ describe('the PDF export (task C5.3)', () => {
   it('never joins the MCP allowlist: the PDF is a download, not a tool surface (C0.4 §8)', () => {
     for (const path of ['/api/campaigns/c1/pages/p1/sheet.pdf', '/api/campaigns/c1/pages/p1/sheet.pdf?size=letter', '/api/campaigns/c1/pages/p1/sheet'])
       expect(isAllowed('GET', path), path).toBe(false);
+    // C4.1/C4.2: the level-up writes are web routes too, never tools (C6.1 is the stretch that would add them)
+    for (const path of ['/api/campaigns/c1/pages/p1/level-up', '/api/campaigns/c1/pages/p1/level-up/preview', '/api/campaigns/c1/pages/p1/level-up/undo'])
+      expect(isAllowed('POST', path), path).toBe(false);
   });
 });

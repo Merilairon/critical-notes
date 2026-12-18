@@ -135,6 +135,12 @@ const sheetUpdateInput = z.object({
 
 const levelUpPreviewInput = z.object({ classUid: z.string().min(1).max(300) });
 
+/** C4.2: the sheet revision the client saw, and the page revision of the level-up being undone (the log entry's stamp). */
+const levelUpUndoInput = z.object({
+  revision: z.number().int().min(1),
+  levelUpRevision: z.number().int().min(1),
+});
+
 const levelUpChoicesInput = z.object({
   classUid: z.string().min(1).max(300),
   hp: z.object({ method: z.enum(['average', 'roll', 'manual']), value: z.number().int().min(0).max(9999).optional() }).optional(),
@@ -266,7 +272,9 @@ export function characterRoutes(deps: { campaigns: CampaignService; characters: 
     const pageId = c.req.param('pageId');
     canEditSheet(ctx, pageId);
     PREVIEW_LIMIT.hit(uid(c));
-    return c.json({ plan: characters.preview(ctx.campaignId, pageId, c.req.valid('json').classUid, ctx.policy) });
+    // C4.2: the plan rides with the running-combat flag, so the wizard can warn when a level-up starts
+    // mid-combat (warn only, never a block — D11's culture)
+    return c.json({ plan: characters.preview(ctx.campaignId, pageId, c.req.valid('json').classUid, ctx.policy), inRunningCombat: characters.inRunningCombat(ctx.campaignId, pageId) });
   });
 
   app.post('/:campaignId/pages/:pageId/level-up', sheetBodyLimit, validate('json', levelUpInput), (c) => {
@@ -275,6 +283,18 @@ export function characterRoutes(deps: { campaigns: CampaignService; characters: 
     canEditSheet(ctx, pageId);
     const sheet = characters.levelUp(ctx.campaignId, ctx.viewer, pageId, c.req.valid('json'), writeContext(c, 'level_up', !ctx.viewer.gm), ctx.policy);
     audit('character.level_up', { campaignId: ctx.campaignId, pageId, actor: uid(c) });
+    return c.json({ sheet });
+  });
+
+  // C4.2: undo of the LATEST level-up only — a new `character_undo` history revision that restores the
+  // pre-level-up build/derived/log and the facet write-through, keeping play state (tracking, GM notes)
+  // and the tracker's hpCurrent exactly as they are. The same permission as the level-up itself.
+  app.post('/:campaignId/pages/:pageId/level-up/undo', sheetBodyLimit, validate('json', levelUpUndoInput), (c) => {
+    const ctx = member(c);
+    const pageId = c.req.param('pageId');
+    canEditSheet(ctx, pageId);
+    const sheet = characters.undoLevelUp(ctx.campaignId, ctx.viewer, pageId, c.req.valid('json'), writeContext(c, 'character_undo', !ctx.viewer.gm));
+    audit('character.level_up_undone', { campaignId: ctx.campaignId, pageId, actor: uid(c) });
     return c.json({ sheet });
   });
 

@@ -26,6 +26,7 @@ export type RevisionCause =
   | 'tracker'
   | 'character'
   | 'level_up'
+  | 'character_undo'
   | 'character_tracking'
   | 'baseline';
 

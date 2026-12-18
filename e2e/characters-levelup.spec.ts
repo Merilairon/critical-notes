@@ -2,11 +2,13 @@
  * The level-up wizard (task C4.1; docs/design/character-builder-ui.md §5, D12–D16): a legal level-up through
  * the browser — exactly the steps that level needs (D13), the multiclass honesty lines and the warn-only
  * prerequisite that stays on the sheet (D15, D11), the stored HP method (D14), the 409 flow that keeps the
- * choices, the 30-day draft, keyboard-only use, and the phone treatment (phone-layout §9). The characters
- * are seeded through the API inside the test; every name here is the test's own (no rules text).
+ * choices, the 30-day draft, keyboard-only use, and the phone treatment (phone-layout §9). Task C4.2 adds the
+ * undo of the latest level-up (the sheet button, its confirmations and refusals, the stale flow) and the
+ * in-combat warning. The characters are seeded through the API inside the test; every name here is the test's
+ * own (no rules text).
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { api, baseUrl, sharedPage } from './support';
+import { api, baseUrl, confirmDialog, sharedPage } from './support';
 import { expectNoSidewaysScroll, smallFields, smallTargets } from './phone-checks';
 
 const shared = sharedPage();
@@ -364,4 +366,190 @@ test('the phone treatment: the wizard at 390 px keeps every target 44 px and nev
   await phone.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await context.close();
+});
+
+/** A sheet read that also carries the level-up log (the undo's stamp lives on its latest entry). */
+type SheetWithLog = SheetApi & { sheet: SheetApi['sheet'] & { levelUpLog: { level: number; revision?: number }[] } };
+
+/** A raw call for the refusal cases: the status and the body are the assertion, so `api`'s ok-check would throw. */
+const raw = (page: Page, method: string, path: string, data?: unknown) =>
+  page.request.fetch(path, { method, ...(data === undefined ? {} : { data }), headers: { origin: baseUrl() } });
+
+test('the undo (C4.2): a level-up undone from the sheet restores the build and the facets and keeps the play state', async () => {
+  const { page } = shared;
+  const id = (
+    await api<{ page: { id: string } }>(page, 'POST', `/api/campaigns/${cid}/characters`, { title: 'Wren', build: fighter(14) })
+  ).page.id;
+  const sheet = page.locator('cn-character-sheet');
+  await page.goto(`/c/${cid}/p/${id}`);
+  const before = await api<SheetApi>(page, 'GET', `/api/campaigns/${cid}/pages/${id}/sheet`);
+  const facetBefore = (await api<{ facet: Record<string, unknown> }>(page, 'GET', `/api/campaigns/${cid}/pages/${id}`)).facet;
+  // A quiet level-up through the wizard
+  await sheet.getByRole('button', { name: 'Level up' }).click();
+  const dialog = page.getByRole('dialog', { name: /Level up/ });
+  await dialog.getByRole('radio', { name: 'Advance in Fighter' }).click();
+  await dialog.getByRole('button', { name: 'Next: Hit points' }).click();
+  await dialog.getByRole('radio', { name: /Average/ }).click();
+  await dialog.getByRole('button', { name: 'Next: Summary' }).click();
+  await dialog.getByRole('button', { name: 'Confirm level 2' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(sheet.getByText('Fighter 2 · Soldier · Human')).toBeVisible();
+  // Play state after the level-up: a concentration line through the tracking route
+  const leveled = await api<SheetApi>(page, 'GET', `/api/campaigns/${cid}/pages/${id}/sheet`);
+  await api(page, 'PATCH', `/api/campaigns/${cid}/pages/${id}/sheet`, {
+    revision: leveled.sheet.revision,
+    tracking: { concentration: 'a held spell' },
+  });
+  // A fresh load, so the undo starts from the revision the server has now
+  await page.reload();
+  const undo = sheet.getByRole('button', { name: 'Undo level-up' });
+  await expect(undo).toBeVisible();
+  await undo.click();
+  await confirmDialog(page, 'Undo level-up', ['Level 2 is undone', 'concentration are kept']);
+  // The sheet is back at level 1 with exactly the pre-level-up build; the play state survived
+  await expect(sheet.getByText('Fighter 1 · Soldier · Human')).toBeVisible();
+  await expect(undo).toHaveCount(0); // the log is empty again: no button
+  const after = await api<SheetWithLog>(page, 'GET', `/api/campaigns/${cid}/pages/${id}/sheet`);
+  expect(after.sheet.build).toEqual(before.sheet.build);
+  expect(after.sheet.derived).toEqual(before.sheet.derived);
+  expect(after.sheet.levelUpLog).toEqual([]);
+  expect(after.sheet.concentration).toBe('a held spell');
+  // A new revision, never a rewrite; the facet write-through followed: every facet field exactly as before
+  expect(after.sheet.revision).toBeGreaterThan(leveled.sheet.revision);
+  expect((await api<{ facet: Record<string, unknown> }>(page, 'GET', `/api/campaigns/${cid}/pages/${id}`)).facet).toEqual(facetBefore);
+});
+
+test('the undo refusals (C4.2): no level-up, an older one, and a sheet edited after, all answer a readable 400', async () => {
+  const { page } = shared;
+  const make = async (title: string) =>
+    (await api<{ page: { id: string } }>(page, 'POST', `/api/campaigns/${cid}/characters`, { title, build: fighter(14) })).page.id;
+  const getSheet = (id: string) => api<SheetWithLog>(page, 'GET', `/api/campaigns/${cid}/pages/${id}/sheet`);
+  const levelUpViaApi = async (id: string) => {
+    const current = await getSheet(id);
+    // The plan says what this level needs (fighter 3 chooses a subclass); answer it from the plan itself
+    const preview = await api<{ plan: { subclassChoice: { options: { uid: string }[] } } }>(
+      page,
+      'POST',
+      `/api/campaigns/${cid}/pages/${id}/level-up/preview`,
+      { classUid: 'class:fighter|phb' },
+    );
+    const subclassUid = preview.plan.subclassChoice.options[0]?.uid;
+    const res = await api<{ sheet: SheetWithLog['sheet'] }>(page, 'POST', `/api/campaigns/${cid}/pages/${id}/level-up`, {
+      revision: current.sheet.revision,
+      choices: { classUid: 'class:fighter|phb', hp: { method: 'average' }, ...(subclassUid ? { subclassUid } : {}) },
+    });
+    return res.sheet;
+  };
+  const undo = (id: string, revision: number, levelUpRevision: number) =>
+    raw(page, 'POST', `/api/campaigns/${cid}/pages/${id}/level-up/undo`, { revision, levelUpRevision });
+
+  // No level-up at all
+  const fresh = await make('Fresh');
+  const none = await undo(fresh, (await getSheet(fresh)).sheet.revision, 1);
+  expect(none.status()).toBe(400);
+  expect((await none.json()).error).toMatch(/no level-up to undo/);
+
+  // Two level-ups: the older one is refused with a message, the latest still undoes
+  const twice = await make('Twice');
+  const first = await levelUpViaApi(twice);
+  const firstRevision = first.levelUpLog.at(-1)!.revision!;
+  const second = await levelUpViaApi(twice);
+  const secondRevision = second.levelUpLog.at(-1)!.revision!;
+  expect(secondRevision).toBeGreaterThan(firstRevision);
+  const older = await undo(twice, second.revision, firstRevision);
+  expect(older.status()).toBe(400);
+  expect((await older.json()).error).toMatch(/Only the latest level-up/);
+  expect((await undo(twice, second.revision, secondRevision)).status()).toBe(200);
+
+  // A build edit after the level-up refuses the undo
+  const edited = await make('Edited');
+  const leveled = await levelUpViaApi(edited);
+  const levelUpRevision = leveled.levelUpLog.at(-1)!.revision!;
+  const current = await getSheet(edited);
+  await api(page, 'PATCH', `/api/campaigns/${cid}/pages/${edited}/sheet`, {
+    revision: current.sheet.revision,
+    build: { ...current.sheet.build, name: 'Renamed After' },
+  });
+  const refused = await undo(edited, (await getSheet(edited)).sheet.revision, levelUpRevision);
+  expect(refused.status()).toBe(400);
+  expect((await refused.json()).error).toMatch(/edited after this level-up/);
+});
+
+test('the stale undo (C4.2): a peer edit between the dialog and the confirm undoes nothing, and the retry lands', async () => {
+  const { page } = shared;
+  const id = (
+    await api<{ page: { id: string } }>(page, 'POST', `/api/campaigns/${cid}/characters`, { title: 'Ashley', build: fighter(14) })
+  ).page.id;
+  // Level up through the API (the quiet level), then open the sheet
+  const current = await api<SheetApi>(page, 'GET', `/api/campaigns/${cid}/pages/${id}/sheet`);
+  await api(page, 'POST', `/api/campaigns/${cid}/pages/${id}/level-up`, {
+    revision: current.sheet.revision,
+    choices: { classUid: 'class:fighter|phb', hp: { method: 'average' } },
+  });
+  await page.goto(`/c/${cid}/p/${id}`);
+  const sheet = page.locator('cn-character-sheet');
+  await expect(sheet.getByText('Fighter 2 · Soldier · Human')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Undo level-up' }).click();
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toBeVisible();
+  // A peer's tracking edit lands while the dialog is open
+  const now = await api<SheetApi>(page, 'GET', `/api/campaigns/${cid}/pages/${id}/sheet`);
+  await api(page, 'PATCH', `/api/campaigns/${cid}/pages/${id}/sheet`, {
+    revision: now.sheet.revision,
+    tracking: { concentration: 'a peer spell' },
+  });
+  await dialog.getByRole('button', { name: 'Undo level-up', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  // Either the live refetch beat the click (the client refuses) or the server answered 409 — both say no
+  await expect(sheet.getByRole('alert')).toContainText(/nothing was undone|Changed underneath/);
+  await expect(sheet.getByText('Fighter 2 · Soldier · Human')).toBeVisible();
+  // The retry: a fresh dialog over the revision the server has now — lands, and the peer's edit survived
+  await sheet.getByRole('button', { name: 'Undo level-up' }).click();
+  await confirmDialog(page, 'Undo level-up');
+  await expect(sheet.getByText('Fighter 1 · Soldier · Human')).toBeVisible();
+  const after = await api<SheetApi>(page, 'GET', `/api/campaigns/${cid}/pages/${id}/sheet`);
+  expect(after.sheet.concentration).toBe('a peer spell');
+});
+
+test('the in-combat warning (C4.2): a running combat banners the wizard, warn-only, and ending it clears the banner', async () => {
+  const { page } = shared;
+  const id = (
+    await api<{ page: { id: string } }>(page, 'POST', `/api/campaigns/${cid}/characters`, { title: 'Bram', build: fighter(14) })
+  ).page.id;
+  await page.goto(`/c/${cid}/p/${id}`);
+  const sheet = page.locator('cn-character-sheet');
+  const dialog = page.getByRole('dialog', { name: /Level up/ });
+  // Cancel (a deliberate stop) clears the draft, so every open starts at the entry
+  const openWizard = async () => {
+    await sheet.getByRole('button', { name: 'Level up' }).click();
+    await dialog.getByRole('radio', { name: 'Advance in Fighter' }).click();
+    await expect(dialog).toContainText('Step 1 of 3 · What changes');
+  };
+  const closeWizard = async () => {
+    // The header's Close keeps the draft; clear it so the next open starts at the entry (the debounced
+    // draft write lands within 300 ms of the last change, so wait it out before removing the key)
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(dialog).toHaveCount(0);
+    await page.waitForTimeout(400);
+    await page.evaluate((key) => localStorage.removeItem(key), `cn-lvl-${id}`);
+  };
+  // No combat: no banner
+  await openWizard();
+  await expect(dialog.getByText(/running combat/)).toHaveCount(0);
+  await closeWizard();
+  // A tracker with this character as a pc combatant is a running combat (trackers start active)
+  const tracker = await api<{ id: string }>(page, 'POST', `/api/campaigns/${cid}/trackers`, {
+    name: 'Ambush',
+    combatants: [{ kind: 'pc', ref: id, name: 'Bram', initBonus: 2, hp: 12, hpMax: 12, ac: 15 }],
+  });
+  await openWizard();
+  await expect(dialog.getByText(/This character is in a running combat/)).toBeVisible();
+  // Warn only: the level-up still walks its steps
+  await expect(dialog).toContainText('Step 1 of 3 · What changes');
+  await closeWizard();
+  // Ending the combat clears the flag
+  await api(page, 'POST', `/api/campaigns/${cid}/trackers/${tracker.id}/actions`, { type: 'end' });
+  await openWizard();
+  await expect(dialog.getByText(/running combat/)).toHaveCount(0);
+  await closeWizard();
 });

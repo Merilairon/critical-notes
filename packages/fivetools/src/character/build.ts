@@ -355,8 +355,9 @@ export interface LevelUpLogEntry {
   readonly hp: number | null;
   readonly method?: 'average' | 'roll' | 'manual';
   readonly choices?: Readonly<Record<string, unknown>>;
-  /** Set when a C4.2 undo reverted this entry. */
-  readonly undone?: boolean;
+  /** Stamped by the server on the latest entry at write time: the page revision of that level-up (C4.2's
+   * undo asks for it; the engine never sets it). */
+  readonly revision?: number;
 }
 
 /** The sheet C1.3 produces and consumes: the build, the derived snapshot, the level-up log. */

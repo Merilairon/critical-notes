@@ -6,7 +6,7 @@
 import { and, desc, eq, isNull, lt } from 'drizzle-orm';
 import { facetTypeFor, FACET_ACCESS_FIELDS, FACET_FIELDS, type BlockDoc, type PageDto, type PageType } from '@cn/shared';
 import type { AppDb } from '../db';
-import { apiTokens, pageRevisions, pages, users } from '../db/schema';
+import { apiTokens, characterSheets, pageRevisions, pages, users } from '../db/schema';
 import { conflict, notFound } from '../lib/http';
 import type { PageService } from './pages';
 import type { PropertyService } from './properties';
@@ -128,6 +128,18 @@ export class PageHistoryService {
     const warnings: string[] = [];
     const snapType = snap.type as PageType;
     const facetType = facetTypeFor(snapType);
+
+    // C4.2: a history restore never carries the character sheet (the level-up undo owns sheet restores).
+    // Say so when the restore would strand one — a character page restored into a non-character type keeps
+    // its sheet row stored but no longer shows it, and silence there would look like data loss.
+    // The other directions are deliberate and documented here rather than warned: a non-pc snapshot
+    // restored onto a pc page strands nothing (no sheet row exists to strand), and a pc snapshot restored
+    // onto a pc page reverts the facet fields while the sheet row stays current — a known facet/sheet
+    // divergence of the restore path, owned by the sheet design (C0.4 §2), not by this warning.
+    if (current.type === 'pc' && snapType !== 'pc') {
+      const hasSheet = !!this.db.select({ pageId: characterSheets.pageId }).from(characterSheets).where(eq(characterSheets.pageId, pageId)).get();
+      if (hasSheet) warnings.push('This page has a character sheet, and a history restore does not carry it: the sheet stays stored, but the page is no longer a character page');
+    }
 
     let details: Record<string, unknown> | null = null;
     if (facetType && snap.details) {
