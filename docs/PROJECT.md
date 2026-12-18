@@ -1034,7 +1034,7 @@ A character is built under **one ruleset**, recorded on the sheet, and keeps it.
 
 ### 6c.8 Tests and documentation
 
-### [ ] Task C7.1: Character e2e tests
+### [x] Task C7.1: Character e2e tests
 **Owner**: Test Automation Engineer · **QA**: Reality Checker
 **Description**: `e2e/characters.spec.ts`: a GM builds a level-1 character in a 2014 campaign and another in a 2024 campaign; level-ups 1 to 3 including the subclass choice and a feat or ASI; a multiclass level; a player builds and levels their own character and cannot see GM-only fields; the PDF downloads (valid header, expected page count, the character name present); phone project run; adoption of a legacy character. Keep to the 8 sign-ups per minute limit (share one player account).
 **Acceptance Criteria**: passes in `pnpm e2e` and against the Docker image (`E2E_BASE`); three consecutive full runs without a flake; no screenshots or traces with rules text kept
