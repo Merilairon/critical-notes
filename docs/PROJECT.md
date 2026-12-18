@@ -996,7 +996,7 @@ A character is built under **one ruleset**, recorded on the sheet, and keeps it.
 **Acceptance Criteria**: levels 1 to 20 reachable for every golden character through the UI (a sampled subset in the browser, the rest through the endpoint tests); a level that grants nothing to choose confirms in one step; the summary equals the server's result; keyboard and screen-reader pass; 390 px
 **Depends on**: C3.1, C2.2 · **Design**: C0.5
 
-### [ ] Task C4.2: Undo a level-up and edit safety
+### [x] Task C4.2: Undo a level-up and edit safety
 **Owner**: Backend Architect (server), Frontend Developer (UI) · **QA**: API Tester, Evidence Collector
 **Description**: "Undo level-up" for the latest level-up (a new history revision, as page history does, not a rewrite); stale-sheet handling when the tracker or another browser changed HP meanwhile (409, reload, keep what the user chose); a warning when a level-up starts while the character is in a running combat.
 **Acceptance Criteria**: undo restores the previous sheet and the `pc` facet fields exactly; undo of an older level-up is refused with a clear message; the stale and combat cases are tested in the browser
