@@ -50,15 +50,15 @@ export default defineConfig({
   projects: [
     { name: 'setup', testMatch: /auth\.setup\.ts/ },
     { name: 'app', testMatch: /\.spec\.ts/, dependencies: ['setup'], use: { storageState: DM_STATE } },
-    // The phone: players.spec.ts and combat.spec.ts again, with the player's screens in an emulated phone, plus the
-    // phone checks inside players.spec.ts / combat.spec.ts. On its own server (see e2e/env.ts), so its sign-ups
+    // The phone: players.spec.ts, combat.spec.ts and characters.spec.ts again, with the player's screens in an
+    // emulated phone, plus the phone checks inside them. On its own server (see e2e/env.ts), so its sign-ups
     // do not count against the desktop run's. `pnpm e2e:phone` runs only this project.
     ...(PHONE_BASE_URL
       ? [
           { name: 'phone-setup', testMatch: /auth\.setup\.ts/, use: { baseURL: PHONE_BASE_URL }, metadata: { state: PHONE_DM_STATE } },
           {
             name: 'phone',
-            testMatch: /(players|combat)\.spec\.ts/,
+            testMatch: /(players|combat|characters)\.spec\.ts/,
             dependencies: ['phone-setup'],
             metadata: { phone: true },
             use: { ...PHONE_DEVICE, baseURL: PHONE_BASE_URL, storageState: PHONE_DM_STATE },

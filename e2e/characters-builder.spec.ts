@@ -44,6 +44,10 @@ async function playerSession(browser: Browser): Promise<BrowserContext> {
   expect(res.status(), 'register').toBe(201);
   const me = (await (await context.request.get('/api/auth/me')).json()) as { user?: { id: string } };
   expect(me.user, 'the registered player is signed in').toBeDefined();
+  // Share the account with the later character specs (characters-sheet, characters accept their own invites
+  // with it): the sign-up budget is 8 a minute and the full run's window is already tight, so the character
+  // cluster registers once, not once per file (C7.1's "share one player account")
+  await context.storageState({ path: PLAYER_STATE });
   return context;
 }
 
