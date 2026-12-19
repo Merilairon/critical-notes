@@ -9,6 +9,46 @@ Before you update, read the entries between your version and the new one, and
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-19
+
+An emergency security release: it closes every open dependency advisory and code-scanning alert that
+GitHub reported on `main`, with no product change and no database migrations. The full triage, with
+the reachability evidence for every alert, is in
+[docs/security/advisories-1.5.1.md](docs/security/advisories-1.5.1.md). The character follow-ups
+release planned as 1.5.1 renumbers to **1.5.2** (the 1.3.2/1.3.3 precedent).
+
+### Security
+
+- **Fixed issues that could affect a running instance.** None of these allowed remote code execution;
+  at worst they let a crafted homebrew document stall parsing.
+  - Four regular expressions could backtrack quadratically (CodeQL `js/polynomial-redos`, high): the
+    three `{@tag …}` readers in the character parsers (`tagText`, `tagTexts`, `tagRefs`) and the
+    `{@dc …}` rewrite in the `_copy` modifier engine. Their input is 5etools data and homebrew text,
+    so a crafted homebrew document could stall parsing. They are rewritten to run in linear time with
+    identical results on every real and edge shape (golden tables captured on the old code first);
+    the adversarial shapes CodeQL named took 329–872 ms at N=10000–20000 and now finish in under
+    50 ms at N=100000. Degenerate inputs whose old output came from backtracking change behaviour and
+    are pinned as documented changes in `packages/fivetools/test/tag-scan-redos.test.ts`.
+- **One advisory shipped in the image but was not attacker-reachable.** `semver` (moderate,
+  CVE-2026-137201 / GHSA-rfgr-cjwv-66j6): ReDoS in range parsing. The vulnerable 7.8.5 copy shipped
+  via `sharp` (a runtime server dependency, external in the bundle) and is loaded at startup, but
+  every string sharp passes to semver is its own — a hardcoded label, its own package manifest, the
+  Node version, the native libvips version — so no attacker-controlled text reached range parsing
+  (evidence in the triage doc). The Angular and Babel copies are development-only. Fixed by the
+  lockfile update to 7.8.6; every parent range accepted it, so no override was needed.
+- **Affected versions:** the semver advisory is present in every release through 1.5.0; the three
+  character-parser findings shipped in 1.5.0; the `{@dc …}` finding is present in every release
+  through 1.5.0. There is no evidence any of them was exploited. A GitHub security advisory was not
+  warranted: no attacker-controlled input reached the semver parsing, and the regex findings require
+  a crafted homebrew document imported by a game master.
+- `pnpm audit` and `pnpm audit --prod` now report no findings.
+
+### Upgrade notes
+
+1. **Back up first**, as for any update ([Updating](README.md#updating)). There are **no database
+   migrations** in this release. Update as usual: Docker `docker compose pull && docker compose up -d`;
+   without Docker, check out the tag, run `pnpm install && pnpm build`, and restart the server.
+
 ## [1.5.0] - 2026-12-19
 
 Characters: a character sheet with hand-tracked play state, a rules-following builder, a level-up wizard with
@@ -577,7 +617,8 @@ What to test:
 The changes in 1.0.0 are listed in the draft above, under "Unreleased". A release candidate publishes only the tag
 `1.0.0-rc.1`; it does not move `1.0` or `latest`.
 
-[Unreleased]: https://github.com/Merilairon/critical-notes/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/Merilairon/critical-notes/compare/v1.5.1...HEAD
+[1.5.1]: https://github.com/Merilairon/critical-notes/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/Merilairon/critical-notes/compare/v1.3.3...v1.5.0
 [1.3.3]: https://github.com/Merilairon/critical-notes/compare/v1.3.2...v1.3.3
 [1.3.2]: https://github.com/Merilairon/critical-notes/compare/v1.3.1...v1.3.2

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Release 1.0 shipped (v1.0.0, 2026-10-22); 1.1.0 to 1.2.0 shipped as post-1.0 follow-ups (not in this file); release 1.3 shipped (v1.3.0, 2026-10-26); release 1.3.1 (hardening and follow-ups, §6b) shipped (v1.3.1, 2026-11-01; GitHub security advisory GHSA-qm2w-fv23-vh3g published); release 1.3.2 (emergency security release: dependency advisories and code-scanning alerts, §6e) shipped (v1.3.2, 2026-12-15); release 1.3.3 (safer deletes, §6d, renumbered from 1.3.2) shipped (v1.3.3, 2026-12-15); release 1.5 (Characters: sheet, builder, level-up, PDF; §6c) is planned, nothing built; 1.4 and later are assigned but not yet broken down |
+| Status | Release 1.0 shipped (v1.0.0, 2026-10-22); 1.1.0 to 1.2.0 shipped as post-1.0 follow-ups (not in this file); release 1.3 shipped (v1.3.0, 2026-10-26); release 1.3.1 (hardening and follow-ups, §6b) shipped (v1.3.1, 2026-11-01; GitHub security advisory GHSA-qm2w-fv23-vh3g published); release 1.3.2 (emergency security release: dependency advisories and code-scanning alerts, §6e) shipped (v1.3.2, 2026-12-15); release 1.3.3 (safer deletes, §6d, renumbered from 1.3.2) shipped (v1.3.3, 2026-12-15); release 1.5 (Characters: sheet, builder, level-up, PDF; §6c) shipped (v1.5.0, 2026-12-19); release 1.5.1 (emergency security release: Dependabot #28 semver ReDoS and CodeQL #15–18 polynomial ReDoS, §6h) certified 2026-12-19, tag pending; release 1.5.2 (character follow-ups, §6g, renumbered from 1.5.1) planned and broken down ([plans/1.5.2.md](plans/1.5.2.md)); 1.6 commissioned (§6f, blocked on the owner's sample PDF); 1.7 to 1.16 assigned (§7) |
 | Date | 2026-10-13, updated 2026-10-26 |
 | Specification | [PRD.md](PRD.md) (what and why). This file is the task list (who and how). |
 | Engineering state | [STATUS.md](STATUS.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [PLAN.md](PLAN.md) |
@@ -21,7 +21,7 @@
 | **1.3.2** | Emergency security release | 27 open GitHub alerts (21 Dependabot, 6 CodeQL) on `main`: 2 critical, 11 high (verified against the live lists 2026-12-15, §6e.0); no product change | 6 tasks, 3 waves (§6e); shipped 2026-12-15 |
 | **1.3.3** | Safer deletes | Confirmation for the remaining destructive AI-assistant tools, and restore for deleted property definitions | 2 tasks, 2 waves (§6d); planned 2026-11-01, renumbered from 1.3.2 the same day |
 | **1.5** | Characters | N13 sheet, N18 builder, N19 level-up, N20 PDF export (2014 and 2024) | 35 tasks (33 plus 2 stretch), 10 waves (§6c); planned 2026-10-26, four carry-over tasks (F1.1 to F1.4) added 2026-11-01 |
-| **1.5.1** | Emergency security release | Dependabot #28 (semver ReDoS in range parsing, CVE-2026-137201) and CodeQL #15–18 (polynomial ReDoS in the character/copy parsers); no product change, no migration | 4 tasks plus the gate (§6h); planned 2026-12-19 |
+| **1.5.1** | Emergency security release | Dependabot #28 (semver ReDoS in range parsing, CVE-2026-137201) and CodeQL #15–18 (polynomial ReDoS in the character/copy parsers); no product change, no migration | 4 tasks plus the gate (§6h); certified 2026-12-19, tag pending |
 | **1.5.2** | Character follow-ups | C3.4 rests and resources, C6.1 MCP tools for characters, and the four follow-ups filed from 1.5 (§6g) | Planned and broken down 2026-12-19 ([execution plan](plans/1.5.2.md), §6g) |
 | **1.6** | Character-sheet PDF layout revision | Layout re-done against the owner's sample PDF; the C5.2 renderer and C5.3 route contracts inherited (§6f) | Commissioned 2026-12-16; blocked on the owner's sample PDF (§6f) |
 | **1.7** | Stay in sync | N2, N4, I4, I5, I10 | Assigned, broken down when scheduled (§7); moved from 1.4 on 2026-12-19 |
@@ -1308,26 +1308,30 @@ Scope:
 - **§14.2 editor-distance layout figure re-measure** (filed from C7.1): re-measure with the sheet's tracking band in place. Owner: Frontend Developer.
 - **G4.3 first-evening test** (filed 2026-12-19): not run in 1.5 — the owner accepted the gap in writing and directed the release to G4.4. Three outside players, timed, `docs/qa/character-first-evening.md`, before or at the first external demo. Owner: UX Researcher, QA: Product Manager; the owner arranges the people.
 
-## 6h. Release 1.5.1: Emergency security release (planned)
+## 6h. Release 1.5.1: Emergency security release (certified, tag pending)
 
 Added 2026-12-19 at the owner's request, from the push notice's Dependabot alert (#28, semver ReDoS in range parsing, CVE-2026-137201 / GHSA-rfgr-cjwv-66j6) and the live CodeQL list (#15–18, polynomial ReDoS in the character/copy parsers, opened 2026-12-16 and never dispositioned). No product change, no migration. **Execution plan: [docs/plans/1.5.1.md](plans/1.5.1.md)**. The character follow-ups release renumbers to 1.5.2 the same day (§6g), the 1.3.2/1.3.3 precedent; its gate becomes G5.2.
 
-### [ ] Task V2.1: Advisory triage and reachability brief
+### [x] Task V2.1: Advisory triage and reachability brief
 **Owner**: Application Security Engineer · **QA**: Security Architect
+**Done:** 2026-12-19 (executed in the owner's session; owner QA at G5.1). `docs/security/advisories-1.5.1.md` written from the live lists (Dependabot #28 + CodeQL #15–18 the only open alerts); reachability evidenced per alert — sharp loads semver at startup but parses only its own strings (grep of the installed package), the Angular/Babel copies are dev-only, the four regex findings are homebrew-reachable; changelog claims limited to this evidence.
 **Description**: Re-read the live Dependabot and CodeQL lists (confirm #28 and #15–18 are the only open alerts); prove reachability per alert with evidence (sharp is external in the server bundle and ships in the image; the Angular/Babel semver copies are dev-only; the `parse.ts`/`apply.ts` regexes process 5etools and homebrew text); write `docs/security/advisories-1.5.1.md` with one row per alert and "what the changelog may claim".
 
-### [ ] Task V2.2: semver to 7.8.6
+### [x] Task V2.2: semver to 7.8.6
 **Owner**: DevOps Automator · **QA**: Application Security Engineer, Code Reviewer
+**Done:** 2026-12-19, commit `20414e2` (executed in the owner's session; owner QA at G5.1). `pnpm update semver -r`: the lockfile lost the 7.8.5 copy and deduped to 7.8.6 (the diff moves only semver); `pnpm why semver` shows one version; `pnpm audit` and `pnpm audit --prod` report no findings (before: 1 moderate via `apps/server > sharp > semver`); gate green.
 **Description**: `pnpm update semver -r` (every parent range accepts 7.8.6, so no override); the lockfile diff moves only the semver copies; `pnpm why semver` shows one version; `pnpm audit --prod` no longer lists GHSA-rfgr-cjwv-66j6; the full gate and build green; the bundle still externalizes sharp.
 **Depends on**: V2.1
 
-### [ ] Task V2.3: Polynomial regex rewrites (CodeQL #15–18)
+### [x] Task V2.3: Polynomial regex rewrites (CodeQL #15–18)
 **Owner**: Minimal Change Engineer · **QA**: Application Security Engineer, Code Reviewer
+**Done:** 2026-12-19, commit `058833a` (executed in the owner's session; owner QA at G5.1). `scanTags` (a single left-to-right pass, no backtracking) now backs tagText/tagTexts/tagRefs; the scalarAddDc source class excludes `|`. Golden tables captured on the old code pass unchanged; degenerate inputs whose old output came from backtracking are pinned as documented changes; the CodeQL adversarial shapes took 329–872 ms at N=10000–20000 on the old code and finish under 50 ms at N=100000 (`packages/fivetools/test/tag-scan-redos.test.ts`, 34 tests). Gate green (1562 + 666 tests).
 **Description**: Table test of today's inputs and outputs for the four patterns, green on the old code first; rewrite each so backtracking is linear (`packages/fivetools/src/character/parse.ts:68,77,87` — the `{@tag …}` regexes; `packages/fivetools/src/copy/apply.ts:423`); one hostile-input test per alert under 50 ms; no behaviour change, no test loosened.
 **Depends on**: V2.2 (merge order)
 
-### [ ] Task V2.4: Version, changelog and status
+### [x] Task V2.4: Version, changelog and status
 **Owner**: Technical Writer · **QA**: Code Reviewer
+**Done:** 2026-12-19, this commit (executed in the owner's session; owner QA at G5.1). Version 1.5.1 in the seven workspace `package.json` files (one line each); `CHANGELOG.md` `[1.5.1] - 2026-12-19` with the Security section and Upgrade notes (no migrations) and the link refs updated — `node scripts/changelog-section.mjs 1.5.1` prints the section; the Status line and the §1 row updated (1.5.0 shipped recorded, the 1.5.2 renumbering, 1.5.1 certified/tag pending).
 **Description**: Version 1.5.1 in the seven workspace `package.json` files; `CHANGELOG.md` `[1.5.1] - 2026-12-19` with a Security section per V2.1's "may claim", no migrations, the usual upgrade note; `docs/STATUS.md` and this file's status lines.
 **Depends on**: V2.2, V2.3
 
