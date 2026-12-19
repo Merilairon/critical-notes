@@ -1043,7 +1043,7 @@ A character is built under **one ruleset**, recorded on the sheet, and keeps it.
 **Acceptance Criteria**: passes in `pnpm e2e` and against the Docker image (`E2E_BASE`); three consecutive full runs without a flake; no screenshots or traces with rules text kept
 **Depends on**: C4.1, C5.3, C3.3
 
-### [ ] Task C7.2: Documentation
+### [x] Task C7.2: Documentation
 **Owner**: Technical Writer · **QA**: Product Manager, Code Reviewer
 **Description**: README "Characters" (what the builder enforces, the three tiers, GM override, the PDF and its accessibility limit, paper sizes), `docs/STATUS.md` (behaviour and limits, as for every release), CHANGELOG and upgrade notes (the migration; what happens to existing characters), in-app help text for the rule-check panel, the `THIRD_PARTY_NOTICES.md` font entries.
 **Acceptance Criteria**: every statement in the README checked against the running app; the list of what is "not checked" matches C0.3's "choose by hand" list
