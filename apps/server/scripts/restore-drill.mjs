@@ -9,11 +9,14 @@
  *
  * What it proves: a backup taken from a RUNNING server, the data directory wiped, `restore` onto the wiped instance, the server
  * started again: same users and campaign and page, the image byte for byte, the search index rebuilt, old sessions gone,
- * work done after the backup gone, a login with the old password works. Exit 0 = passed, 1 = failed (with the reason).
+ * work done after the backup gone, a login with the old password works. When the real 5etools clone is present (read-only),
+ * a character sheet is created before the backup and read back byte-identical after the restore (G4.4: the restore drill
+ * with a populated sheet table); without the clone (CI) that step is logged as skipped and the rest of the drill is unchanged.
+ * Exit 0 = passed, 1 = failed (with the reason).
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -32,6 +35,11 @@ if (!['dist', 'src'].includes(mode)) {
 const root = mkdtempSync(join(tmpdir(), 'cn-drill-'));
 const dataDir = join(root, 'data');
 const backupDir = join(root, 'backups');
+// The 5etools clone is read-only reference data, never part of the data directory: when the real clone exists the drill
+// uses it (so a character sheet can be created and verified), otherwise it keeps the nonexistent path as before.
+const configuredSrc = process.env.FIVETOOLS_SRC_PATH ?? join(SERVER_DIR, '..', '..', '5etools-data', '5etools-src');
+const srcPath = existsSync(configuredSrc) ? configuredSrc : join(root, 'no-5etools-src');
+const hasData = existsSync(srcPath);
 const children = new Set();
 let step = 'setup';
 const log = (m) => console.error(`[drill] ${m}`);
@@ -55,7 +63,7 @@ const baseEnv = (port) => ({
   BACKUP_DIR: backupDir,
   PORT: String(port),
   PUBLIC_URL: `http://127.0.0.1:${port}`,
-  FIVETOOLS_SRC_PATH: join(root, 'no-5etools-src'),
+  FIVETOOLS_SRC_PATH: srcPath,
   FIVETOOLS_IMG_PATH: join(root, 'no-5etools-img'),
   WEB_DIST_DIR: join(root, 'no-web'),
 });
@@ -156,6 +164,37 @@ async function main() {
   expect((await admin1.req('PATCH', `/api/campaigns/${cid}/pages/${page.json.id}`, { revision: page.json.revision, props: { drill_ledger: 'Backup-time value' } })).status === 200, 'the property value is set on the page');
   expect((await admin1.req('DELETE', `/api/campaigns/${cid}/properties/${prop.json.id}`)).status === 200, 'the definition is deleted (it goes to the trash, the value stays hidden)');
 
+  step = 'a character sheet (G4.4: the restore drill with a populated sheet table)';
+  let sheetPageId = '';
+  let sheetBeforeBody = '';
+  if (hasData) {
+    // The same known-good 2014 level-1 build the character e2e specs seed (identifiers only, no rules text)
+    const character = await admin1.req('POST', `/api/campaigns/${cid}/characters`, {
+      title: 'Drill Ward',
+      build: {
+        abilityMethod: 'standard',
+        abilities: { str: 9, dex: 14, con: 15, int: 16, wis: 13, cha: 11 },
+        speciesUid: 'race:human|phb',
+        backgroundUid: 'background:acolyte|phb',
+        classes: [{ classUid: 'class:wizard|phb', level: 1 }],
+        skills: ['arcana', 'history'],
+        languages: ['common'],
+        spells: {
+          cantrips: ['spell:fire bolt|phb', 'spell:mage hand|phb', 'spell:light|phb'],
+          known: [],
+          prepared: ['spell:magic missile|phb', 'spell:shield|phb', 'spell:sleep|phb', 'spell:detect magic|phb'],
+        },
+      },
+    });
+    expect(character.status === 201, `a character with a sheet is created (${JSON.stringify(character.json).slice(0, 300)})`);
+    sheetPageId = character.json.page.id;
+    const sheetBefore = await admin1.req('GET', `/api/campaigns/${cid}/pages/${sheetPageId}/sheet`);
+    expect(sheetBefore.status === 200 && JSON.stringify(sheetBefore.json).includes('class:wizard|phb'), 'the sheet reads back before the backup');
+    sheetBeforeBody = JSON.stringify(sheetBefore.json);
+  } else {
+    log(`skip: no 5etools clone at ${configuredSrc} — the sheet step needs the real data (CI runs without it)`);
+  }
+
   step = 'backup (server running)';
   const backup = admin(['backup'], port);
   expect(backup.code === 0, `backup exits 0 (${backup.err.split('\n').pop()})`);
@@ -197,6 +236,13 @@ async function main() {
   expect(found.json.pages.length === 1, 'the search index was rebuilt on the first start (page found)');
   const none = await after.req('GET', `/api/campaigns/${cid}/search?q=Written`);
   expect(none.json.pages.length === 0, 'the search index has no hit for work that was rolled back');
+
+  if (hasData) {
+    step = 'the character sheet survived the backup and restore (G4.4)';
+    const sheetAfter = await after.req('GET', `/api/campaigns/${cid}/pages/${sheetPageId}/sheet`);
+    expect(sheetAfter.status === 200, 'the sheet reads back after the restore');
+    expect(JSON.stringify(sheetAfter.json) === sheetBeforeBody, 'the sheet is byte-identical after the restore (the character_sheets row survived)');
+  }
 
   step = 'the deleted definition survived the backup and restore';
   const liveProps = await after.req('GET', `/api/campaigns/${cid}/properties`);

@@ -9,6 +9,13 @@ Before you update, read the entries between your version and the new one, and
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-19
+
+Characters: a character sheet with hand-tracked play state, a rules-following builder, a level-up wizard with
+undo, and a PDF export, plus the F1 carry-overs (a player's typing survives a DM reveal reload, the property
+delete contrast, test-health hardening). Database migration 0009 (SQLite) / 0005 (PostgreSQL), additive only —
+back up first, then update as usual.
+
 ### Upgrade notes
 
 1. **Back up first**, as for any update ([Updating](README.md#updating)): a database migration runs when the
