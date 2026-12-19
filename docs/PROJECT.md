@@ -1084,7 +1084,7 @@ These come from the 1.3.1 certification (G3.1). They are small, independent of t
 
 ### 6c.9 Release gate and waves
 
-### [ ] Task G4.1: Security review of the release
+### [x] Task G4.1: Security review of the release
 **Owner**: Application Security Engineer · **QA**: Penetration Tester
 **Description**: Review every new route for projection, IDOR and permissions; the PDF path for injection, resource exhaustion (huge fields, many pages, parallel renders) and header safety; the level-up for race conditions (two level-ups at once); an authorized test of a running candidate (local instance only).
 **Acceptance Criteria**: written report in `docs/security/`; no open High or Medium finding; the sentinel crawl complete for every new route
