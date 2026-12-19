@@ -1335,8 +1335,9 @@ Added 2026-12-19 at the owner's request, from the push notice's Dependabot alert
 **Description**: Version 1.5.1 in the seven workspace `package.json` files; `CHANGELOG.md` `[1.5.1] - 2026-12-19` with a Security section per V2.1's "may claim", no migrations, the usual upgrade note; `docs/STATUS.md` and this file's status lines.
 **Depends on**: V2.2, V2.3
 
-### [ ] Task G5.1: Release 1.5.1 certification
+### [x] Task G5.1: Release 1.5.1 certification
 **Owner**: Reality Checker · **QA**: **Owner (human)**
+**Done:** 2026-12-19 (executed in the owner's session; the owner's go-ahead for fix and release given 2026-12-19). Evidence: `docs/qa/release-1.5.1-certification.md` on the tree `975e96d` — gate green (1562 + 666 tests); e2e 231 passed + 9 known skips locally and against the Docker image (health 1.5.1, desktop + phone); restore drill 2/2 none skipped against the built bundle; upgrade from the published 1.5.0 image on a populated volume passed (campaign intact, no migrations); audit clean; the CodeQL adversarial shapes under 50 ms at N=100000. Alert closure on origin/main verified after push, before the tag (shipment record).
 **Description**: RELEASE.md's gate checklist (full gate, build, the restore drill and `pnpm gate:drill` against the built bundle, `pnpm e2e`, the Docker image on an empty volume with the browser tests against it, an update from the 1.5.0 image on a populated volume); after the push of `main`, every alert closed on the live lists before the tag; tag `v1.5.1`, watch the release workflow, verify the image and the GitHub Release; record the shipment in `docs/STATUS.md`.
 **Depends on**: V2.1 to V2.4
 
