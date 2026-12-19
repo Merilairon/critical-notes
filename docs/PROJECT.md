@@ -1069,7 +1069,7 @@ These come from the 1.3.1 certification (G3.1). They are small, independent of t
 **Acceptance Criteria**: `docs/qa/test-health.md` updated with the results and any new cause; no failure in 5 loaded runs; no timeout raised without a written reason; the H1.1 Done note is amended to 'resolved' or says exactly what remains
 **Depends on**: none
 
-### [ ] Task F1.4: Test that players cannot apply templates
+### [x] Task F1.4: Test that players cannot apply templates
 **Owner**: Backend Architect · **QA**: API Tester, Application Security Engineer
 **Description**: Decided by the Product Manager 2026-11-01 (memo from reading the code; no test was run): `POST /api/campaigns/:cid/pages/:pid/apply-template` has no `requireDm` in the route, but `TemplateService.applyToPage` calls it on its first line (as `createPage`, `instantiateBlock` and `setDefault` do), so a player gets 403 and an outsider 404 before anything is read or written; a malformed body gets 400 first because validation runs before the gate. Players are not meant to apply templates (the PRD never says so; allowing it would be a new feature needing a player projection of the result). No behaviour change, no patch release, no changelog line: add the missing tests only. If the Product Manager's reading proves wrong, stop and raise it. Optional hardening, not recommended: gate in the route before validation (changes 400 to 403 for players; would be a deliberate change).
 **Acceptance Criteria**:
