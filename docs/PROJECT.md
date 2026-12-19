@@ -1108,6 +1108,7 @@ These come from the 1.3.1 certification (G3.1). They are small, independent of t
 **Description**: Evidence for every 1.5 item that was built: full gate, `pnpm e2e` three times and against Docker, phone project, restore drill with a populated sheet table (and the restore drill test against the built bundle: `pnpm gate:drill`, both tests passing, none skipped; H1.2), upgrade from a populated 1.4 (or 1.3.x) volume, all golden characters, PDF checks, the live visibility checks. Stretch tasks that were not built are moved to §7 with a note.
 **Acceptance Criteria**: every success measure in C0.1 MET or the gap accepted by the owner in writing
 **Depends on**: all 1.5 tasks except C3.4 and C6.1, which only run if scheduled (F1.1 to F1.4 are 1.5 tasks)
+**Done:** 2026-12-19, on the tree `fa2bcbe` — full evidence in `docs/qa/release-1.5-certification.md`: gate green (server 1528 + web 666 tests), `pnpm e2e` 231 passed + 9 known skips on three consecutive runs and against the Docker image (both containers health 1.5.0), phone project included, restore drill with a populated sheet table (2/2, none skipped; the drill now seeds and verifies a sheet), upgrade from a populated 1.3.3 volume passed (legacy pc page intact, new sheet creatable), golden characters 64/64, PDF checks green, sentinel crawl 43/43, live visibility probes re-run with no new finding. Success measures: 2, 3, 4 met; measure 1 (G4.3) accepted by the owner in writing. Push and the `v1.5.0` tag pending the owner's go-ahead.
 
 | Wave | Tasks |
 |---|---|
