@@ -16,6 +16,7 @@ import {
   type UpdatePageInput,
 } from '@cn/shared';
 import { firstValueFrom } from 'rxjs';
+import { applyPlayerDiff, blockLabel, diffBlocksById, findConflicts, type BlockDocument, type BlockNode, type PlayerDiff } from '@cn/blocks';
 import { BlockView } from '../blocks/block-view';
 import { errorMessage } from '../core/http.interceptor';
 import { LayoutService } from '../core/layout.service';
@@ -57,6 +58,22 @@ export class PageEditor implements OnDestroy {
   protected readonly page = signal<PageDto | null>(null);
   /** The document last loaded from the server (input to the editor; edits are not fed back). */
   protected readonly loadedDoc = signal<BlockDoc | null>(null);
+  /** The server state the editor's document is based on (every load and every successful save): the rebase baseline. */
+  private readonly baselineDoc = signal<BlockDoc | null>(null);
+  /** Set while a rebase runs, so the debounced save waits instead of firing a stale PATCH into it. */
+  private readonly rebasing = signal(false);
+  /** Ids of the blocks both sides changed (an unmergeable conflict): named in the banner and offered as copy. */
+  protected readonly conflictIds = signal<string[]>([]);
+  protected readonly conflictLabels = computed(() => {
+    const body = this.page()?.body;
+    const baseline = this.baselineDoc();
+    return this.conflictIds().map((id) => {
+      // A removed block is not in the editor's document: name it from the baseline it was removed from
+      const node = (body ? findBlock(body as BlockDocument, id) : null) ?? (baseline ? findBlock(baseline as BlockDocument, id) : null);
+      return node ? blockLabel(node) : id;
+    });
+  });
+  protected readonly copied = signal(false);
   protected readonly status = signal<'idle' | 'saving' | 'saved' | 'error' | 'conflict'>('idle');
   protected readonly error = signal('');
   protected readonly deleting = signal(false);
@@ -102,6 +119,8 @@ export class PageEditor implements OnDestroy {
   protected readonly shareUndo = signal<{ pageId: string; visibility: PageVisibility; viewers: string[]; text: string } | null>(null);
   private shareTimer: ReturnType<typeof setTimeout> | undefined;
   private pending: Omit<UpdatePageInput, 'revision'> = {};
+  /** The page the pending edits belong to; edits scoped to another page are discarded, never saved onto it. */
+  private pendingPageId: string | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private saving: Promise<void> | null = null;
   private readonly editor = viewChild(BlockEditor);
@@ -120,7 +139,9 @@ export class PageEditor implements OnDestroy {
       untracked(() =>
         live.registerOpen({
           id,
-          isDirty: () => Object.keys(this.pending).length > 0 || this.saving !== null || this.status() === 'saving',
+          // The rebase empties pending and never sets saving, so it must count as dirty itself: a live event mid-rebase
+          // takes the toast path instead of applyLive swapping the documents out from under the merge (F1.2 QA)
+          isDirty: () => this.rebasing() || Object.keys(this.pending).length > 0 || this.saving !== null || this.status() === 'saving',
           // Only the page that is really loaded is a baseline: while loading, after a failed load or right after navigating, `page()` is null or the previous page
           blockIds: () => (this.page()?.id === id ? blockIdsOf(this.page()?.body) : undefined),
           apply: (page) => this.applyLive(page),
@@ -145,10 +166,17 @@ export class PageEditor implements OnDestroy {
     this.previewing.set(false);
     this.historyOpen.set(false);
     this.playerView.set(null);
+    // Pending edits scoped to another page cannot be saved onto this one (navigation raced a save or a rebase)
+    if (this.pendingPageId !== null && this.pendingPageId !== id) {
+      this.pending = {};
+      this.pendingPageId = null;
+    }
     try {
       const page = await firstValueFrom(this.http.get<PageDto>(`/api/campaigns/${this.store.id()}/pages/${id}`));
       this.page.set(page);
       this.loadedDoc.set(page.body);
+      this.baselineDoc.set(page.body);
+      this.conflictIds.set([]);
       this.showProps.set(Object.keys(page.props).length > 0);
       this.status.set('idle');
     } catch {
@@ -158,17 +186,171 @@ export class PageEditor implements OnDestroy {
   }
 
   /**
-   * "Save and reload" from the live toast: save the pending edit first, and only reload when that worked. If the save
-   * hit a conflict (the DM changed the page) or failed, the page stays as it is with its banner, so the player can still copy their text.
+   * "Save and reload" from the live toast: save the pending edit first, and only reload when that worked. When the save
+   * hit a conflict (the DM changed the page), rebase instead of giving up: the pending edits are merged onto the newer
+   * revision (F1.2), so the typing is saved and the new blocks appear. An unmergeable conflict keeps the text on screen
+   * under the banner, which names the blocks and offers copy.
    */
   protected async saveAndReload(id: string) {
     // Typing during a save lands in a new pending change: save again until nothing is left, so no edit is dropped or sent late
     do {
       await this.flush();
-      if (this.status() === 'conflict' || this.status() === 'error') return;
+      if (this.status() === 'error') return;
+      if (this.status() === 'conflict') {
+        await this.rebase(id);
+        return;
+      }
     } while (Object.keys(this.pending).length);
     clearTimeout(this.timer);
     await this.load(id);
+  }
+
+  /**
+   * F1.2: merge the pending edits onto the newer revision instead of losing them to a 409. Refetches the page, diffs the
+   * editor's document against the baseline by block id, and applies that diff onto the fresh copy; the result goes out as
+   * one ordinary save (the server's player merge keeps gating it). Non-body pending changes (properties, details, title)
+   * ride along on the new revision. A block both sides changed cannot be merged: everything stays pending and on screen,
+   * the banner names the blocks and offers copy.
+   *
+   * The loop keeps two bases: `base` is the editor document the pending diff is computed against (the baseline first,
+   * then the previous editor document, so typing during a save diffs as only the new keystrokes), and `theirsBase` is
+   * the document the conflict check compares the server against (the baseline first, then that same editor document,
+   * so every DM change the player's keystrokes are not based on still reads as a conflict). `server` is the latest
+   * known server state; a 409 refetches it without moving either base. This matters because the editor still shows
+   * the old document while a save is in flight: diffing it against the new server state would read the DM's new
+   * blocks as player deletions.
+   */
+  protected async rebase(id: string) {
+    if (this.rebasing()) return;
+    this.rebasing.set(true);
+    clearTimeout(this.timer);
+    // The body is merged from the editor's current document; only the non-body fields are carried as pending changes
+    const carried: Omit<UpdatePageInput, 'revision' | 'body'> = {};
+    const takeNonBody = () => {
+      const { body: _body, facet, props, ...fields } = this.pending;
+      this.pending = {};
+      this.pendingPageId = null;
+      Object.assign(carried, fields);
+      if (facet) carried.facet = { ...(carried.facet ?? {}), ...facet };
+      if (props) carried.props = { ...(carried.props ?? {}), ...props };
+    };
+    takeNonBody();
+    const restore = (body: BlockDoc | null | undefined) => {
+      // The carried edits belong to the page this rebase started on: they go back as pending only while that page
+      // is still the loaded one. Once the user navigated away they are dropped, never merged into the new page's
+      // pending (the same rule flush() applies to a late answer: the old page's change cannot be put back as
+      // pending on the new one).
+      if (this.page()?.id !== id) return;
+      this.pending = mergeChanges(body ? { ...carried, body } : carried, this.pending);
+      this.pendingPageId = id;
+    };
+    try {
+      let server = await firstValueFrom(this.http.get<PageDto>(`/api/campaigns/${this.store.id()}/pages/${id}`));
+      let base = this.baselineDoc();
+      let theirsBase = base;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        if (this.page()?.id !== id) {
+          // Navigated away mid-rebase: the carried edits belong to the old page and are dropped (restore()
+          // checks the page id for exactly this case); the in-flight save, if any, still targets the old URL.
+          return;
+        }
+        const edited = this.page()?.body;
+        if (!base || !edited || !server.body) {
+          // Nothing typed to merge: adopt the fresh copy like a plain reload, keeping the carried non-body edits
+          // pending (not the body: re-pending the old editor document would write it back over the fresh copy)
+          restore(null);
+          this.page.set(server);
+          this.loadedDoc.set(server.body);
+          this.baselineDoc.set(server.body);
+          this.status.set('idle');
+          this.store.patchSummary(server);
+          return;
+        }
+        const player = diffBlocksById(base as BlockDocument, edited as BlockDocument);
+        const theirs: PlayerDiff = theirsBase
+          ? diffBlocksById(theirsBase as BlockDocument, server.body as BlockDocument)
+          : { changed: new Map<string, BlockNode>(), added: [], removed: new Set<string>(), removedAll: new Set<string>() };
+        const conflicts = findConflicts(player, theirs);
+        if (conflicts.length) {
+          // Unmergeable: put everything back as pending, keep the text on screen, name the blocks
+          restore(edited);
+          this.conflictIds.set(conflicts);
+          this.status.set('conflict');
+          return;
+        }
+        const merged = applyPlayerDiff(server.body as BlockDocument, player) as BlockDoc;
+        takeNonBody();
+        let saved: PageDto;
+        try {
+          saved = await firstValueFrom(
+            this.http.patch<PageDto>(`/api/campaigns/${this.store.id()}/pages/${id}`, { ...carried, body: merged, revision: server.revision }),
+          );
+        } catch (err) {
+          if (err instanceof HttpErrorResponse && err.status === 409 && attempt < 3) {
+            // Someone else saved between the refetch and this save: refetch and merge onto the newer copy.
+            // theirsBase stays: the conflict check must still see every DM change since the player's diff base.
+            server = await firstValueFrom(this.http.get<PageDto>(`/api/campaigns/${this.store.id()}/pages/${id}`));
+            continue;
+          }
+          throw err;
+        }
+        // The user may have navigated away while the save was in flight: a late answer for the old page must not
+        // overwrite the new one's state (the same rule flush() applies)
+        if (this.page()?.id !== id) return;
+        this.store.patchSummary(saved);
+        this.baselineDoc.set(saved.body);
+        const typedDuring = this.page()?.body !== edited || Object.keys(this.pending).length > 0;
+        if (!typedDuring) {
+          // Adopt the merged document: the editor shows it (the new blocks appear) and the baseline moves to it
+          this.page.set(saved);
+          this.loadedDoc.set(saved.body);
+          this.conflictIds.set([]);
+          this.status.set('saved');
+          this.savedCount.update((n) => n + 1);
+          return;
+        }
+        // Typing during the save: diff only the new keystrokes (against the editor document we just saved from)
+        // and apply them onto the server state this save produced. theirsBase moves to that same editor document,
+        // so the conflict check still sees every DM change the player's keystrokes are not based on.
+        theirsBase = edited;
+        server = saved;
+        base = edited;
+      }
+      // Repeated misses (someone saves continuously): put everything back and show the banner — only while the
+      // page this rebase started on is still the loaded one; a late failure belongs to the old page, not the new
+      if (this.page()?.id === id) {
+        restore(this.page()?.body);
+        this.status.set('conflict');
+      }
+    } catch (err) {
+      if (this.page()?.id === id) {
+        restore(this.page()?.body);
+        this.status.set('error');
+        this.error.set(errorMessage(err));
+      }
+    } finally {
+      this.rebasing.set(false);
+    }
+  }
+
+  /** Copies the player's version of the conflicting blocks to the clipboard (the banner's copy offer). */
+  protected async copyMyText() {
+    const body = this.page()?.body as BlockDocument | null;
+    if (!body) return;
+    const text = this.conflictIds()
+      .map((id) => {
+        const node = findBlock(body, id);
+        return node ? blockText(node) : '';
+      })
+      .filter(Boolean)
+      .join('\n\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      this.copied.set(true);
+      setTimeout(() => this.copied.set(false), 2000);
+    } catch {
+      this.error.set('Copy failed: select the text and copy it by hand.');
+    }
   }
 
   /** A fresher copy from the live stream: adopt it (the caller checked that nothing is unsaved). */
@@ -176,6 +358,7 @@ export class PageEditor implements OnDestroy {
     if (page.id !== this.page()?.id) return;
     this.page.set(page);
     this.loadedDoc.set(page.body);
+    this.baselineDoc.set(page.body);
     this.store.patchSummary(page);
   }
 
@@ -184,6 +367,7 @@ export class PageEditor implements OnDestroy {
     const p = this.page();
     if (!p) return;
     this.pending = mergeChanges(this.pending, change);
+    this.pendingPageId = p.id;
     // Reflect summary changes immediately in the UI
     const local: Partial<PageDto> = {};
     if (change.title !== undefined) local.title = change.title;
@@ -199,23 +383,33 @@ export class PageEditor implements OnDestroy {
 
   /** The debounced save. Held back while a history restore is writing: the restore decides what happens to the typing (see `adoptHistory`). */
   private autoFlush() {
-    // A conflict cannot be saved over: do not retry a doomed PATCH on every keystroke
-    if (this.historyBusy() || this.status() === 'conflict') return;
+    // A conflict cannot be saved over: do not retry a doomed PATCH on every keystroke. A rebase owns the save while it runs.
+    if (this.historyBusy() || this.rebasing() || this.status() === 'conflict') return;
     void this.flush();
   }
 
   private async flush(): Promise<void> {
     clearTimeout(this.timer);
+    if (this.rebasing()) return; // the rebase owns the save while it runs (F1.2 QA)
     if (this.saving) await this.saving;
     const p = this.page();
     if (!p || !Object.keys(this.pending).length) return;
+    if (this.pendingPageId !== p.id) {
+      // The pending edits belong to another page (navigation raced a save): they cannot be saved onto this one
+      this.pending = {};
+      this.pendingPageId = null;
+      return;
+    }
     const change = this.pending;
     this.pending = {};
+    this.pendingPageId = null;
     this.status.set('saving');
     this.saving = (async () => {
       try {
         const saved = await firstValueFrom(this.http.patch<PageDto>(`/api/campaigns/${this.store.id()}/pages/${p.id}`, { ...change, revision: p.revision }));
         this.store.patchSummary(saved);
+        this.baselineDoc.set(saved.body);
+        this.conflictIds.set([]);
         // The editor may show another page by now: a late answer for the old one must not overwrite it
         if (this.page()?.id !== p.id) return;
         // Keep local unsaved edits (e.g. typing during the request) and adopt the server's state otherwise
@@ -229,10 +423,12 @@ export class PageEditor implements OnDestroy {
           // Keep what was not saved, so the typing stays on screen and a history restore sees it
           // `change` is older than whatever was typed since
           this.pending = mergeChanges(change, this.pending);
+          this.pendingPageId = p.id;
           this.status.set('conflict');
         } else {
           // `change` is older than whatever was typed since
           this.pending = mergeChanges(change, this.pending);
+          this.pendingPageId = p.id;
           this.status.set('error');
           this.error.set(errorMessage(err));
         }
@@ -420,6 +616,7 @@ export class PageEditor implements OnDestroy {
     }
     this.page.set(page);
     this.loadedDoc.set(page.body);
+    this.baselineDoc.set(page.body);
     this.showProps.set(Object.keys(page.props).length > 0);
     this.status.set('idle');
     this.store.patchSummary(page);
@@ -438,19 +635,35 @@ export class PageEditor implements OnDestroy {
     await this.store.reloadProperties();
     this.page.set(page);
     this.loadedDoc.set(page.body);
+    this.baselineDoc.set(page.body);
     this.showProps.set(Object.keys(page.props).length > 0);
     this.store.patchSummary(page);
   }
 
   protected replacePage(page: PageDto) {
     this.page.set(page);
+    // The replace is a fresh document: the baseline moves with it, or a later rebase would diff against the
+    // pre-replace document and read every block as changed (F1.2 QA)
+    this.loadedDoc.set(page.body);
+    this.baselineDoc.set(page.body);
     this.store.patchSummary(page);
   }
 
+  /**
+   * The banner's Reload page button. A mergeable conflict (a plain 409) rebases: the pending edits are merged onto the
+   * newer revision instead of being discarded (F1.2). An unmergeable one (the banner names the blocks and offered
+   * copy) discards deliberately, as the old button did.
+   */
   protected async reloadAfterConflict() {
-    this.pending = {};
-    clearTimeout(this.timer);
-    await this.load(this.pageId());
+    if (this.conflictIds().length) {
+      this.conflictIds.set([]);
+      this.pending = {};
+      this.pendingPageId = null;
+      clearTimeout(this.timer);
+      await this.load(this.pageId());
+      return;
+    }
+    await this.rebase(this.pageId());
   }
 
   protected async addSubpage() {
@@ -469,6 +682,7 @@ export class PageEditor implements OnDestroy {
     this.deleting.set(true);
     clearTimeout(this.timer);
     this.pending = {};
+    this.pendingPageId = null;
     try {
       await this.store.deletePage(p.id);
     } catch (err) {
@@ -498,6 +712,34 @@ function mergeChanges(older: Omit<UpdatePageInput, 'revision'>, newer: Omit<Upda
     ...(older.facet || newer.facet ? { facet: { ...(older.facet ?? {}), ...(newer.facet ?? {}) } } : {}),
     ...(older.props || newer.props ? { props: { ...(older.props ?? {}), ...(newer.props ?? {}) } } : {}),
   };
+}
+
+/** The block with this id anywhere in the document (ids are unique), or null. */
+function findBlock(doc: BlockDocument, id: string): BlockNode | null {
+  let found: BlockNode | null = null;
+  const visit = (nodes: BlockNode[] | undefined): boolean => {
+    for (const n of nodes ?? []) {
+      if (n.attrs?.id === id) {
+        found = n;
+        return false;
+      }
+      if (!visit(n.content)) return false;
+    }
+    return true;
+  };
+  visit(doc.content);
+  return found;
+}
+
+/** The plain text of a block (its whole subtree), for the copy offer. */
+function blockText(node: BlockNode): string {
+  const parts: string[] = [];
+  const collect = (n: BlockNode) => {
+    if (typeof n.text === 'string') parts.push(n.text);
+    n.content?.forEach(collect);
+  };
+  collect(node);
+  return parts.join(' ').replace(/\s+/g, ' ').trim();
 }
 
 function withoutNulls(values: Record<string, unknown>): Record<string, unknown> {

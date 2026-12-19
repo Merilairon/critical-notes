@@ -24,6 +24,7 @@ import { uid } from '../../../packages/fivetools/test/fixtures/character-engine'
 
 let fx: Fixture;
 let app: TestApp;
+let services: Awaited<ReturnType<typeof createSignedInApp>>['services'];
 let dm: TestClient;
 let pat: TestClient;
 let patId: string;
@@ -70,7 +71,7 @@ const gmPage = async (id = charId) => (await dm.get(`${base()}/pages/${id}`)).bo
 
 beforeAll(async () => {
   fx = await createFixture({ extraFiles: characterFiles });
-  ({ app, client: dm } = await createSignedInApp(fx));
+  ({ app, client: dm, services } = await createSignedInApp(fx));
   campaignId = (await dm.post('/api/campaigns', { name: 'Party', ruleset: '2014' })).body.id;
   ({ client: pat, userId: patId } = await join('player', 'pat'));
   ({ client: sam, userId: samId } = await join('player', 'sam'));
@@ -203,6 +204,29 @@ describe('build updates, the 409 stale flow and history', () => {
     const asPlayer = await pat.patch(sheetPath(), { revision: sheet.revision - 1, build: build({}) });
     expect(asPlayer.status).toBe(409);
     expect(JSON.stringify(asPlayer.body)).not.toContain(GM_NOTES);
+  });
+
+  it('passes the player visible set into pages.update so a page-row 409 stays projected (F1.2 QA)', async () => {
+    // The sheet write's pages.update 409 is not reachable over HTTP today (the read and the write are one synchronous
+    // stretch), but the answer must be projected whenever it fires. No-op writes: the spy fires without changing any
+    // state the later tests assert.
+    const calls: unknown[][] = [];
+    const original = services.pages.update;
+    services.pages.update = function (this: unknown, ...args: unknown[]) {
+      calls.push(args);
+      return Reflect.apply(original, services.pages, args) as ReturnType<typeof original>;
+    } as unknown as typeof services.pages.update;
+    try {
+      const mine = (await pat.get(sheetPath())).body.sheet as { revision: number; build: unknown };
+      expect((await pat.patch(sheetPath(), { revision: mine.revision, build: mine.build })).status).toBe(200);
+      const asDm = (await gmSheet()) as { revision: number; gmNotes?: string };
+      expect((await dm.patch(sheetPath(), { revision: asDm.revision, gmNotes: asDm.gmNotes })).status).toBe(200);
+    } finally {
+      services.pages.update = original;
+    }
+    expect(calls).toHaveLength(2);
+    expect(calls[0]![4]).toBeInstanceOf(Set); // the player's write carries the visible set for the 409 projection
+    expect(calls[1]![4]).toBeUndefined(); // the DM's write does not
   });
 
   it('adopts a legacy character: no sheet reads as null, a build edit creates the row', async () => {

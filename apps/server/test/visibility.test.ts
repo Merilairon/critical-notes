@@ -667,6 +667,30 @@ describe('what players may change', () => {
     expect(asDm.facet.hpCurrent).toBe(9);
   });
 
+  it('a stale player save gets a 409 whose current page is projected (F1.2)', async () => {
+    // A fresh character page owned by the player, with a DM-only note the player must never receive
+    const created = await dm.post(`${base()}/pages`, { type: 'pc', title: 'Stale', body: doc(para('Shared line'), para('sentinel stale note', { visibility: 'dm' })) });
+    expect(created.status).toBe(201);
+    const pageId = created.body.id as string;
+    const asDm = (await dm.get(`${base()}/pages/${pageId}`)).body;
+    expect((await dm.patch(`${base()}/pages/${pageId}`, { revision: asDm.revision, facet: { playerUserId: playerId } })).status).toBe(200);
+    const mine = (await player.get(`${base()}/pages/${pageId}`)).body;
+    expect(JSON.stringify(mine)).not.toMatch(SENTINEL);
+    // A first save succeeds and raises the revision; the same save again with the old revision is a 409
+    const first = await player.patch(`${base()}/pages/${pageId}`, { revision: mine.revision, facet: { hpCurrent: 5 } });
+    expect(first.status).toBe(200);
+    const stale = await player.patch(`${base()}/pages/${pageId}`, { revision: mine.revision, facet: { hpCurrent: 5 } });
+    expect(stale.status).toBe(409);
+    expect(stale.body.error).toBe('This page was changed by someone else');
+    expect(JSON.stringify(stale.body)).not.toMatch(SENTINEL);
+    // The DM's own stale save still answers with the full page (DMs may see everything)
+    const dmStale = await dm.patch(`${base()}/pages/${pageId}`, { revision: mine.revision, facet: { hpCurrent: 5 } });
+    expect(dmStale.status).toBe(409);
+    expect(JSON.stringify(dmStale.body)).toMatch(SENTINEL);
+    // Leave no live page behind: later tests assert exact owner and character lists
+    expect((await dm.delete(`${base()}/pages/${pageId}`)).status).toBe(200);
+  });
+
   it('keeps a DM-only child when the player saves its callout without content', async () => {
     const callout = { type: 'callout', content: [para('Shared tip'), para('SENTINEL callout dm child', { visibility: 'dm' })] };
     const before = (await dm.get(`${base()}/pages/${ids['pc']}`)).body;

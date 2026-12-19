@@ -510,7 +510,12 @@ export class PageService {
   update(campaignId: string, pageId: string, input: UpdatePageInput & { sheet?: SheetWrite }, ctx: WriteContext, playerVisible?: ReadonlySet<string>): PageDto {
     const current = this.row(campaignId, pageId);
     if (current.revision !== input.revision) {
-      throw conflict('This page was changed by someone else', { current: this.get(campaignId, pageId) });
+      // A player's 409 must not hand them the unprojected page (DM-only blocks, fields, properties): project it like
+      // every other player response. Found by the F1.2 e2e (the first browser test to trigger a player 409).
+      const currentPage = this.get(campaignId, pageId);
+      throw conflict('This page was changed by someone else', {
+        current: playerVisible ? this.projectPage(campaignId, currentPage, playerVisible) : currentPage,
+      });
     }
     const nextType = (input.type ?? current.type) as PageType;
     const oldFacetType = facetTypeFor(current.type as PageType);

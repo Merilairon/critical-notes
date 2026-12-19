@@ -209,6 +209,14 @@ export class CharacterService {
     private readonly deps: { pages: PageService; visibility: VisibilityService; bus: CampaignEventBus; inventory: InventoryService },
   ) {}
 
+  /**
+   * The page set a player may see, for projecting the 409 answer of a player-reachable write (F1.2: a stale sheet
+   * write's pages.update 409 must not hand the player the unprojected page). Undefined for game masters.
+   */
+  private playerVisible(campaignId: string, viewer: Viewer): ReadonlySet<string> | undefined {
+    return viewer.gm ? undefined : this.deps.visibility.visiblePageIds(campaignId, viewer);
+  }
+
   // region Content (the index as the readers see it, through the campaign's policy)
 
   /** Raw per-kind entities and source registry of the index; rebuilt lazily after `invalidate()`. */
@@ -567,6 +575,7 @@ export class CharacterService {
       pageId,
       { revision: page.revision, sheet: { payload, facets: facetWriteOf(engineSheetOf(payload)) } },
       { ...ctx, cause },
+      this.playerVisible(campaignId, viewer),
     );
     // One source of equipment: a build edit grants only what the previous build did not already carry
     // (an adopted legacy character — no row — gets its chosen starting equipment granted in full)
@@ -626,7 +635,7 @@ export class CharacterService {
       derived: result.sheet.derived as unknown as CharacterSheetPayload['derived'],
       levelUpLog: levelUpLog as CharacterSheetPayload['levelUpLog'],
     };
-    this.deps.pages.update(campaignId, pageId, { revision: page.revision, sheet: { payload: next, facets: facetWriteOf(result.sheet) } }, { ...ctx, cause: 'level_up' });
+    this.deps.pages.update(campaignId, pageId, { revision: page.revision, sheet: { payload: next, facets: facetWriteOf(result.sheet) } }, { ...ctx, cause: 'level_up' }, this.playerVisible(campaignId, viewer));
     // One source of equipment: a level-up whose merged build gained equipment entries or gold (a new class's
     // starting kit/lines) grants exactly those; an unchanged equipment list grants nothing
     this.grantEquipment(campaignId, pageId, result.sheet.build as unknown as CharacterBuild, payload.build as unknown as CharacterBuild);
@@ -671,7 +680,7 @@ export class CharacterService {
     if (!before) throw badRequest('The state before this level-up is not in the history; nothing was undone');
 
     const restored: CharacterSheetPayload = { ...payload, build: before.build, derived: before.derived, levelUpLog: before.levelUpLog };
-    this.deps.pages.update(campaignId, pageId, { revision: page.revision, sheet: { payload: restored, facets: facetWriteOf(engineSheetOf(restored)) } }, { ...ctx, cause: 'character_undo' });
+    this.deps.pages.update(campaignId, pageId, { revision: page.revision, sheet: { payload: restored, facets: facetWriteOf(engineSheetOf(restored)) } }, { ...ctx, cause: 'character_undo' }, this.playerVisible(campaignId, viewer));
     return this.dto(pageId, this.sheetRow(pageId), viewer.gm)!;
   }
 

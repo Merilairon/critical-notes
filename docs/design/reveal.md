@@ -408,10 +408,36 @@ Known limitation of the comparison: the baseline is the body the editor currentl
 baseline, the comparison is skipped (no toast). A block the player deleted locally and has not saved yet looks new, because
 the server still has it; that rare case gets the same toast with the Reload offer as a live event on a page with unsaved edits.
 
-Known existing limitation (found in N3.6 browser QA, not caused by N3.6): on a page with unsaved typing, the Reload on the
-"New details on this page" toast is "save, then reload". The DM's reveal is itself a save and has already raised the page
-revision, so the player's save is sent with the old revision, gets a 409, and the page stays as it is under the banner
-"Someone else changed this page" with a Reload page button. The typed text is kept on screen (so it can be copied), but is
-not saved and the revealed block does not appear until the player reloads and loses the text. The same happens for a live
-`block-revealed` event (N3.4) and for the offline-gap toast. A real fix needs a rebase of the pending change onto the newer
-revision (safe for facet and field changes, needs a block-level merge for body edits); tracked as a follow-up.
+**Fixed in F1.2 (wave 9): Reload rebases the pending edits onto the newer revision.** The limitation above is gone: Reload
+(on the toast or the conflict banner) now refetches the page, diffs the editor's document against the baseline it was loaded
+from by block id, applies that diff onto the fresh copy, and saves the result as one ordinary save on the new revision — so
+the typed text is saved and the revealed block appears. Non-body pending changes (properties, details, title) ride along on
+the new revision. Design note (Software Architect):
+
+- **Client-side rebase, server unchanged.** The merge runs in the client (`packages/blocks/src/rebase.ts`: `diffBlocksById`,
+  `applyPlayerDiff`, `findConflicts`; wired in `page-editor.ts`), because the client holds all three documents (baseline,
+  typing, fresh copy) and the server's `mergePlayerEdit` keeps gating the result exactly like any other player save — hidden
+  blocks put back, `revealed` preserved, forged ids stripped. A server-side partial-edit API was rejected: it would grow the
+  API surface and put the existing S1.2 merge tests under change for no gain in guarantees.
+- **Conflicts.** A block both sides changed (or one side changed and the other removed) cannot be merged: nothing is saved,
+  the typing stays on screen, the banner names the blocks and offers copy; the banner's Reload page then discards
+  deliberately. Both merely removing the same block is agreement, not a conflict. Additions never conflict (new ids).
+  Ancestor/descendant races count too, so neither side's content is silently lost: the other side editing inside a subtree
+  the player removed, removing a block (or an ancestor of one) the player edited, adding inside a removed subtree, or
+  removing the parent a player addition sits in — each is a conflict, detected through `removedAll` (every id in the
+  removed subtrees). Overlapping removals (one side removes a child, the other an ancestor) are not false conflicts:
+  applying skips the missing nodes harmlessly.
+- **Comparison rules.** Blocks match by `attrs.id` within their level (a move to another level reads as removal + addition,
+  which preserves the move). `revealed` and `visibility` are never compared and stay the fresh copy's — the server is
+  authoritative. Comparison is canonical JSON with undefined object values dropped, so key order and explicit-undefined
+  keys never read as edits. Blocks without an id (never saved) read as additions; the id churn on their first save is
+  pre-existing behavior, not introduced here.
+- **Typing during a save.** The save loop diffs consecutive editor states (the previous editor document becomes the next
+  base), so keystrokes made while a save is in flight merge as only the new typing — diffing the still-old editor document
+  against the new server state would read the DM's new blocks as player deletions. The conflict check compares the server
+  against the same editor document the keystrokes are based on, so a DM edit the keystrokes are not based on still reads
+  as a conflict. A 409 mid-loop refetches and retries (bounded), then falls back to the banner.
+- **Navigation mid-rebase.** If the user navigates away while a rebase runs, the old page's carried edits are dropped, never
+  merged into the new page's pending: a late answer or failure belongs to the old page (the same rule `flush()` has always
+  applied), and pending edits are scoped to the page they were made on, so a save can never write one page's fields onto
+  another. The in-flight save, if any, still targets the old page's URL.

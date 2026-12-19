@@ -43,9 +43,15 @@
     </header>
 
     @if (status() === 'conflict') {
-      <div class="mt-2 flex items-center gap-3 rounded-md border border-accent/50 bg-accent/5 px-3 py-2 text-sm" role="alert" aria-live="assertive">
-        Someone else changed this page. Your last change was not saved.
-        <button type="button" class="cn-btn rounded border-accent px-2 py-0.5 text-sm font-normal text-accent" (click)="reloadAfterConflict()">Reload page</button>
+      <div class="mt-2 flex flex-wrap items-center gap-3 rounded-md border border-accent/50 bg-accent/5 px-3 py-2 text-sm" role="alert" aria-live="assertive">
+        @if (conflictIds().length) {
+          <span>Same block changed on both sides: @for (label of conflictLabels(); track label) {<span class="font-semibold">“{{ label }}”</span>@if (!$last) {<span>, </span>}}. Your text there is kept on screen but not saved.</span>
+          <button type="button" class="cn-btn rounded border-accent px-2 py-0.5 text-sm font-normal text-accent" (click)="copyMyText()">{{ copied() ? 'Copied' : 'Copy my text' }}</button>
+          <button type="button" class="cn-btn rounded border-accent px-2 py-0.5 text-sm font-normal text-accent" (click)="reloadAfterConflict()">Reload page</button>
+        } @else {
+          <span>Someone else changed this page. Your unsaved text is still here; Reload page merges it into the new version.</span>
+          <button type="button" class="cn-btn rounded border-accent px-2 py-0.5 text-sm font-normal text-accent" (click)="reloadAfterConflict()">Reload page</button>
+        }
       </div>
     }
     @if (status() === 'error') {
