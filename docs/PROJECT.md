@@ -1090,7 +1090,7 @@ These come from the 1.3.1 certification (G3.1). They are small, independent of t
 **Acceptance Criteria**: written report in `docs/security/`; no open High or Medium finding; the sentinel crawl complete for every new route
 **Depends on**: C5.3, C4.2, C3.3
 
-### [ ] Task G4.2: Accessibility pass on the new screens
+### [x] Task G4.2: Accessibility pass on the new screens
 **Owner**: Accessibility Auditor · **QA**: Evidence Collector
 **Description**: WCAG 2.1 AA on the sheet, the builder, the level-up wizard and the rule-check panel: keyboard path, focus, live regions, contrast in both themes, text at 200%, 320 px; the stepper and the rule-check panel with a screen reader if one can be run.
 **Acceptance Criteria**: axe 0 violations in every state; defects fixed or filed with an owner; what was not tested is listed
