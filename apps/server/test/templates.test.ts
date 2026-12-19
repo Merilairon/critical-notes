@@ -1,7 +1,9 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { users } from '../src/db/schema';
+import { propertyDefs, templateUsage, users } from '../src/db/schema';
 import { newId } from '../src/lib/ids';
 import { hashPassword } from '../src/lib/password';
+import { isAllowed } from '../src/mcp/api';
 import { createFixture, createSignedInApp, TestClient, type Fixture, type TestApp } from './helpers';
 
 let fx: Fixture;
@@ -189,6 +191,116 @@ describe('page templates', () => {
     expect(withTemplate.body.content[0].attrs.items[0].label).toBe('Species'); // {{rules.race}} in a 2024 campaign
     const plain = (await dm.post(`/api/campaigns/${modern}/pages?template=0`, { type: 'npc', title: 'Plain' })).body;
     expect(flat(plain.body.content)).toBe('');
+  });
+});
+
+describe('apply-template permissions (F1.4: players cannot apply templates)', () => {
+  let markId: string;
+  let builtinPageId: string;
+  let player: TestClient;
+  let outsider: TestClient;
+
+  const applyPath = (pageId: string) => `/api/campaigns/${classic}/pages/${pageId}/apply-template`;
+  const usageRows = (pageId: string) => fx.db.select().from(templateUsage).where(eq(templateUsage.pageId, pageId)).all();
+  const defKeys = () =>
+    fx.db
+      .select({ key: propertyDefs.key })
+      .from(propertyDefs)
+      .where(eq(propertyDefs.campaignId, classic))
+      .all()
+      .map((d) => d.key)
+      .sort();
+
+  beforeAll(async () => {
+    // A page template whose property does not exist yet in this campaign, so a successful apply would visibly write
+    // (a new property definition, new props, appended body blocks).
+    const res = await dm.post('/api/templates', {
+      kind: 'page',
+      scope: 'campaign',
+      campaignId: classic,
+      name: 'F1.4 mark',
+      definition: {
+        pageType: 'generic',
+        properties: [{ key: 'f14mark', label: 'F1.4 mark', type: 'select', options: ['yes', 'no'], default: 'yes' }],
+        body: [para('F1.4 template body')],
+      },
+    });
+    expect(res.status).toBe(201);
+    markId = res.body.id;
+    // a global built-in page template: visible to every signed-in user (canView allows scope 'global'), so only the
+    // requireDm gate can refuse a player for it
+    const list = (await dm.get('/api/templates')).body.templates as { id: string; kind: string; scope: string }[];
+    builtinPageId = list.find((t) => t.kind === 'page' && t.scope === 'global')!.id;
+    const inv = await dm.post(`/api/campaigns/${classic}/invites`, { role: 'player' });
+    player = new TestClient(app);
+    expect(
+      (await player.post('/api/auth/register', { token: inv.body.token, username: 'f14player', displayName: 'F1.4 Player', password: 'a long enough password' })).status,
+    ).toBe(201);
+    outsider = await otherUser('f14outsider');
+  });
+
+  it('refuses a player (403) and a non-member (404) for a valid body, and nothing is written', async () => {
+    const page = (
+      await dm.post(`/api/campaigns/${classic}/pages`, {
+        type: 'generic',
+        title: 'F1.4 target',
+        visibility: 'all',
+        body: { type: 'doc', content: [para('original notes')] },
+      })
+    ).body;
+    const before = (await dm.get(`/api/campaigns/${classic}/pages/${page.id}`)).body;
+    const defsBefore = defKeys();
+    // a template the player CAN see (a global built-in, on a page they can read and edit): only the gate refuses this
+    const builtin = { templateId: builtinPageId, values: {}, mode: 'fields' };
+    expect((await player.post(applyPath(page.id), builtin)).status).toBe(403);
+    const valid = { templateId: markId, values: {}, mode: 'fill' };
+    expect((await player.post(applyPath(page.id), valid)).status).toBe(403);
+    expect((await outsider.post(applyPath(page.id), valid)).status).toBe(404);
+    const after = (await dm.get(`/api/campaigns/${classic}/pages/${page.id}`)).body;
+    expect(after.revision).toBe(before.revision);
+    expect(after.body).toEqual(before.body);
+    expect(after.props).toEqual(before.props);
+    expect(usageRows(page.id)).toHaveLength(0);
+    expect(defKeys()).toEqual(defsBefore);
+    // control: the same built-in body succeeds for the DM, so the player's 403 is the gate, not a bad body
+    const control = await dm.post(applyPath(page.id), builtin);
+    expect(control.status).toBe(200);
+    expect(control.body.revision).toBe(before.revision + 1);
+  });
+
+  it('answers 400 to a player with an invalid body: validation runs before the gate', async () => {
+    const page = (await dm.post(`/api/campaigns/${classic}/pages`, { type: 'generic', title: 'F1.4 invalid' })).body;
+    expect((await player.post(applyPath(page.id), { templateId: 42 })).status).toBe(400);
+    expect((await player.post(applyPath(page.id), { templateId: markId, mode: 'bogus' })).status).toBe(400);
+    expect((await player.post(applyPath(page.id), {})).status).toBe(400);
+    // the same bodies get the same 400 from the DM: the order is role-independent
+    expect((await dm.post(applyPath(page.id), { templateId: 42 })).status).toBe(400);
+  });
+
+  it('lets a co-DM apply', async () => {
+    const inv = await dm.post(`/api/campaigns/${classic}/invites`, { role: 'codm' });
+    const co = new TestClient(app);
+    expect(
+      (await co.post('/api/auth/register', { token: inv.body.token, username: 'f14codm', displayName: 'F1.4 CoDM', password: 'a long enough password' })).status,
+    ).toBe(201);
+    const page = (
+      await dm.post(`/api/campaigns/${classic}/pages`, { type: 'generic', title: 'F1.4 co target', body: { type: 'doc', content: [para('co notes')] } })
+    ).body;
+    const defsBefore = defKeys();
+    const res = await co.post(applyPath(page.id), { templateId: markId, values: {}, mode: 'fill' });
+    expect(res.status).toBe(200);
+    expect(flat(res.body.body.content)).toContain('F1.4 template body');
+    // the apply created the template's property definition (its key is derived from the label) and filled the default
+    const created = defKeys().filter((k) => !defsBefore.includes(k));
+    expect(created).toHaveLength(1);
+    expect(res.body.props[created[0]!]).toBe('yes');
+  });
+
+  it('never joins the MCP allowlist', () => {
+    for (const path of [`/api/campaigns/${classic}/pages/p1/apply-template`, '/api/campaigns/c1/pages/p1/apply-template'])
+      expect(isAllowed('POST', path), path).toBe(false);
+    // the neighbouring template write stays allowed, so the check can say yes
+    expect(isAllowed('POST', `/api/campaigns/${classic}/pages/from-template`)).toBe(true);
   });
 });
 
