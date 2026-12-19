@@ -9,6 +9,45 @@ Before you update, read the entries between your version and the new one, and
 
 ## [Unreleased]
 
+### Upgrade notes
+
+1. **Back up first**, as for any update ([Updating](README.md#updating)): a database migration runs when the
+   server starts (SQLite `0009`, PostgreSQL `0005`) and database changes cannot be undone. The migration only
+   adds — the `character_sheets` table, a `players_can_create_characters` campaign setting (default: on) and a
+   `sheet_payload` column on page revisions — so updating from 1.3.x loses nothing. Existing character pages
+   keep working as before: they have no sheet, show their old form, and offer **Build this character** to adopt
+   them into the new builder.
+2. Update as usual: Docker `docker compose pull && docker compose up -d`; without Docker, check out the tag,
+   run `pnpm install && pnpm build`, and restart the server.
+
+### Added
+
+- **Characters: a sheet, a rules-following builder, a level-up wizard and a PDF export.** A page of type
+  *character* can carry a structured sheet. The GM builds anyone's character; a player builds their own (at most
+  3 per player per campaign — the server enforces the cap; player building can be switched off per campaign,
+  today through the API only, no settings-page control yet). The builder
+  walks the choices the campaign's edition and enabled sources offer (seven steps in 2014, five in 2024); an
+  older character page keeps its form and offers **Build this character** to adopt it. Every choice is validated,
+  computed or honestly marked: the rule-check panel shows technical errors (`✕`, the only mark that stops a
+  save), warnings (`△`) and hand-typed "not checked" values (`◇`), and a rule violation never refuses a build —
+  it saves with its warnings, which stay visible on the sheet. **Level up** shows what the new level grants and
+  asks only for the choices it needs; **Undo** reverses the latest level-up as a new history entry. The sheet
+  carries play state edited by hand (death saves, conditions, exhaustion, concentration), writes the tracker's
+  fields in the same transaction, and exports a PDF (A4 or US Letter, up to three content pages) — a snapshot
+  for the table, not a tagged PDF; the web sheet is the accessible surface. See
+  [Using it](README.md#using-it) for the full behaviour and the list of what is not checked.
+
+### Fixed
+
+- **Reloading after a DM reveal now saves the player's typing.** Reload refetches the page and re-applies the
+  pending changes on the new revision instead of losing them to a 409; a same-block conflict keeps the typed
+  text and says which block.
+- **Ability scores in the builder could wipe each other.** Changing scores in quick succession could drop an
+  earlier score while the screen still showed it (the saved sheet and the totals told the truth); scores now
+  apply one key at a time.
+- **The property delete `✕` was too faint.** Its resting contrast is now at least 3:1 in both themes (measured
+  4.11:1 light, 3.56:1 dark).
+
 ## [1.3.3] - 2026-12-15
 
 Safer deletes: what an AI assistant or a stray click deletes can now be undone, or must be confirmed first.

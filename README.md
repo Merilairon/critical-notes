@@ -895,6 +895,45 @@ phone layout was tested in Chrome's phone emulation, not yet on real devices.
 copies update when the template changes). Page templates create whole pages, optionally with subpages, and a
 campaign can use one by default for each page type.
 
+**Characters.** A page of type *character* can carry a structured sheet: a builder, a level-up wizard and a PDF
+export. The GM builds anyone's character; a player builds their own (at most 3 per player in a campaign — the
+server enforces the cap; a campaign can also switch player building off, today through the API only: the
+`playersCanCreateCharacters` setting, no control on the settings page yet). The builder walks the choices the
+campaign's edition and enabled sources offer (seven steps in 2014, five in 2024); an older character page keeps
+its form and offers **Build this character** to adopt it. The sheet writes the tracker's fields (hp, ac,
+abilities and the rest) in the same transaction, so the tracker, the party view and encounter difficulty never
+disagree with it.
+
+**What is checked on a character.** Every choice is validated, computed, or honestly marked. The rule-check
+panel groups its findings under three marks: `✕` a technical error — an unknown reference, a malformed or
+out-of-range value — the only thing that stops a save; `△` a warning — a rule the engine checked and the build
+breaks, a required choice not made yet, or a choice the data leaves "by hand"; `◇` a mark — a value typed by
+hand that the engine could not check ("not checked"). The rules spec sorts every rule into three tiers:
+**tier A** the engine checks, **tier B** a choice the data leaves "by hand" (shown with a `△` warning),
+**tier C** a value typed by hand and marked `◇` "not checked". A rule violation never refuses a build (the
+owner's warn-only decision): it saves with its warnings, and they stay visible on the sheet. The engine checks
+the tier-A rules — ability scores and their methods, proficiency, saves and skills, hit points, spell slots
+including multiclass and pact magic, class and multiclass prerequisites. What the 5etools data does not carry
+stays by hand and says so: feature-internal choices and counters (expertise picks, rage or ki pools), species
+trait effects beyond the structured fields, background feature text, weapon-mastery counts, non-stacking rules
+such as Extra Attack, and equipment entries that are not items. `docs/design/character-rules.md` §14.3 lists
+every one of them.
+
+**Level up and play.** **Level up** on the sheet (the GM, or the character's player) shows what the new level
+grants and asks only for the choices it needs — subclass, ASI or feat, spells, and the class's own picks such as
+invocations or a fighting style — then the hit-point method, review and confirm; a step cannot be skipped, but
+no rule violation blocks saving. **Undo** reverses the
+latest level-up as a new history entry (an older one is refused with a message), and a level-up during combat
+says so first. The sheet also carries play state, edited by hand by the GM and the character's player: death
+saves, conditions, exhaustion (six levels in 2014, ten in 2024) and concentration. Rests are not automated.
+
+**The character PDF.** The sheet's **PDF** button exports A4 or US Letter (`size=a4|letter`), optionally only
+some of the up to three content pages (page 3 is spellcasting and absent for a non-caster). It is a snapshot for
+the table: the play-tracking fields print blank and the current values stay on the web sheet. The export embeds
+and subsets its OFL fonts, carries the attribution footer, and is **not a tagged PDF** — the text is real and
+selectable, but reading order and table semantics are not marked up, so the web sheet is the accessible surface,
+not the PDF.
+
 ## Connecting an AI assistant (MCP)
 
 Critical Notes has an [MCP](https://modelcontextprotocol.io) endpoint at `/mcp`, so an AI assistant can prep

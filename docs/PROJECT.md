@@ -855,7 +855,7 @@ Without a boundary this epic has no end (about 12 classes, 100+ subclasses, two 
 
 A character is built under **one ruleset**, recorded on the sheet, and keeps it. Changing the campaign's edition later does not rewrite characters (a mapping is I14, later). The Game Designer's rules spec (C0.3) defines every rule inside tier A for both rulesets; examples it must cover, to be verified against the books and not assumed: ability scores come from the species in 2014 and from the background in 2024; the 2024 background also gives an origin feat; subclass levels differ (2014 varies by class, 2024 uses one level); Ability Score Improvement is its own feat in 2024; the 2024 epic boon level; prepared-spell counts and swapping differ; starting equipment is chosen differently. Edition differences live only in `packages/fivetools/src/ruleset` (§4: no edition string comparisons elsewhere).
 
-**GM override.** The DM is the referee (as in the tracker rules): a player cannot save an illegal build, but a GM can override any rule check; the sheet then shows a "GM override" note and the page history records it (decision D11).
+**GM override.** The DM is the referee (as in the tracker rules): a player cannot save an illegal build, but a GM can override any rule check; the sheet then shows a "GM override" note and the page history records it (decision D11). **Superseded:** the owner decided D11 as (c) warn-only on 2026-12-16 (see §8) — a rule violation never refuses a build, no override path was built, and this sentence and C4.1's "A GM can override a prerequisite" are kept only as history.
 
 **Out of scope (ideas go to the Product Manager):** NPC and monster builders; the official WotC PDF or its art, logos and fonts; form-fillable PDFs; automatic combat or attack rolls; converting a character between rulesets (I14); homebrew class forms (I12); level down; leveling the whole party at once; languages other than English; rest automation (stretch C3.4 only).
 
@@ -930,7 +930,7 @@ A character is built under **one ruleset**, recorded on the sheet, and keeps it.
 
 ### [x] Task C1.3: Build validator and level-up engine
 **Owner**: Backend Architect · **QA**: Game Designer, Code Reviewer
-**Description**: Pure functions: `validateBuild(build, ruleset, content)` returns the derived sheet, errors (block) and warnings (inform); `planLevelUp(sheet, classUid)` lists the choices the next level needs and the multiclass prerequisites; `applyLevelUp(sheet, choices)` returns the new sheet, including HP, new features, slots, spells and any ASI or feat. Same code runs in the browser for live feedback and on the server as the authority. GM override is an explicit input, recorded in the result.
+**Description**: Pure functions: `validateBuild(build, ruleset, content)` returns the derived sheet, errors (block) and warnings (inform); `planLevelUp(sheet, classUid)` lists the choices the next level needs and the multiclass prerequisites; `applyLevelUp(sheet, choices)` returns the new sheet, including HP, new features, slots, spells and any ASI or feat. Same code runs in the browser for live feedback and on the server as the authority. GM override is an explicit input, recorded in the result. *(Superseded by D11's warn-only decision of 2026-12-16 — no override input exists; see the §6c "GM override" note.)*
 **Acceptance Criteria**: each rule in C0.3 has a passing and a failing test; invalid input never throws (returns errors); a level-up of an already-illegal legacy sheet reports what is wrong instead of crashing
 **Files**: `packages/fivetools/src/character/`, tests
 **Depends on**: C1.1, C1.2
@@ -1322,6 +1322,8 @@ The Senior Project Manager breaks these into tasks at the start of their release
 | I18 | Gallery in the "/" menu | Frontend Developer | | Evidence Collector |
 
 Moved here from release 1.5 (§6c) on 2026-12-19, wave 9 wrap-up: **C3.4 (rests and resources)** and **C6.1 (MCP tools for characters)**, both stretch tasks — the owner has not agreed to them and C7.2 was still open, so per their own condition they move to the backlog. Their full task text stays in §6c (marked "Moved to §7"); the owner can pull either back into a release at any time.
+
+Also filed from release 1.5 (C7.2 QA, 2026-12-19): the campaign setting `playersCanCreateCharacters` (switch player character building off) is **API-only** — `PATCH /api/campaigns/:cid` behind `requireDm` — with no control on the campaign settings page. The follow-up is a settings-page toggle; the Product Manager breaks it down when scheduled.
 
 ## 8. Decisions and risks
 

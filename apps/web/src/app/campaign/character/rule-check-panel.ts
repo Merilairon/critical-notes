@@ -102,6 +102,14 @@ import type { RuleCheck } from './builder-check';
               Warnings stay on the sheet.
             </p>
           }
+          <details class="text-xs text-muted">
+            <summary class="flex min-h-[44px] cursor-pointer items-center gap-x-2"><span class="cn-chevron" aria-hidden="true">▸</span>What the marks mean</summary>
+            <ul class="mt-1 space-y-1 pb-1">
+              <li><span aria-hidden="true">✕</span> A technical error — an unknown reference or a malformed, out-of-range value. The only mark that stops a save.</li>
+              <li><span aria-hidden="true">△</span> A warning — a rule the engine checked and the build breaks, a choice still to make, or a choice the data leaves "by hand". A warning never refuses a build; it stays on the sheet.</li>
+              <li><span aria-hidden="true">◇</span> A mark — a value typed by hand that the engine could not check ("not checked").</li>
+            </ul>
+          </details>
         </div>
       }
     </section>
