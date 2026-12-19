@@ -21,7 +21,8 @@
 | **1.3.2** | Emergency security release | 27 open GitHub alerts (21 Dependabot, 6 CodeQL) on `main`: 2 critical, 11 high (verified against the live lists 2026-12-15, §6e.0); no product change | 6 tasks, 3 waves (§6e); shipped 2026-12-15 |
 | **1.3.3** | Safer deletes | Confirmation for the remaining destructive AI-assistant tools, and restore for deleted property definitions | 2 tasks, 2 waves (§6d); planned 2026-11-01, renumbered from 1.3.2 the same day |
 | **1.5** | Characters | N13 sheet, N18 builder, N19 level-up, N20 PDF export (2014 and 2024) | 35 tasks (33 plus 2 stretch), 10 waves (§6c); planned 2026-10-26, four carry-over tasks (F1.1 to F1.4) added 2026-11-01 |
-| **1.5.1** | Character follow-ups | C3.4 rests and resources, C6.1 MCP tools for characters, and the four follow-ups filed from 1.5 (§6g) | Planned and broken down 2026-12-19 ([execution plan](plans/1.5.1.md), §6g) |
+| **1.5.1** | Emergency security release | Dependabot #28 (semver ReDoS in range parsing, CVE-2026-137201) and CodeQL #15–18 (polynomial ReDoS in the character/copy parsers); no product change, no migration | 4 tasks plus the gate (§6h); planned 2026-12-19 |
+| **1.5.2** | Character follow-ups | C3.4 rests and resources, C6.1 MCP tools for characters, and the four follow-ups filed from 1.5 (§6g) | Planned and broken down 2026-12-19 ([execution plan](plans/1.5.2.md), §6g) |
 | **1.6** | Character-sheet PDF layout revision | Layout re-done against the owner's sample PDF; the C5.2 renderer and C5.3 route contracts inherited (§6f) | Commissioned 2026-12-16; blocked on the owner's sample PDF (§6f) |
 | **1.7** | Stay in sync | N2, N4, I4, I5, I10 | Assigned, broken down when scheduled (§7); moved from 1.4 on 2026-12-19 |
 | **1.8** | Play together live | N9 shared dice log, N10 real-time co-editing and presence, N15 offline reading | Assigned, broken down when scheduled (§7); grouped from Later on 2026-12-19 |
@@ -996,7 +997,7 @@ A character is built under **one ruleset**, recorded on the sheet, and keeps it.
 
 ### [ ] Task C3.4 (stretch): Rests and resources
 **Owner**: Frontend Developer · **QA**: Evidence Collector, Game Designer
-**Moved to §7 (backlog) on 2026-12-19, wave 9 wrap-up** (the owner had not agreed to the stretch and C7.2 was still open), **then scheduled into release 1.5.1 (§6g) on 2026-12-19 at the owner's request**; the task text stays here.
+**Moved to §7 (backlog) on 2026-12-19, wave 9 wrap-up** (the owner had not agreed to the stretch and C7.2 was still open), **then scheduled into release 1.5.2 (§6g) on 2026-12-19 at the owner's request**; the task text stays here.
 **Description**: Spend and recover spell slots, hit dice and a few common class resources with Short rest and Long rest buttons, as the ruleset defines recovery. Only if all other C-tasks are done and the owner agrees; otherwise moved to the backlog.
 **Depends on**: C3.1
 
@@ -1040,7 +1041,7 @@ A character is built under **one ruleset**, recorded on the sheet, and keeps it.
 
 ### [ ] Task C6.1 (stretch): MCP tools for characters
 **Owner**: MCP Builder · **QA**: API Tester, Application Security Engineer
-**Moved to §7 (backlog) on 2026-12-19, wave 9 wrap-up** (the owner had not agreed to the stretch and C7.2 was still open), **then scheduled into release 1.5.1 (§6g) on 2026-12-19 at the owner's request**; the task text stays here.
+**Moved to §7 (backlog) on 2026-12-19, wave 9 wrap-up** (the owner had not agreed to the stretch and C7.2 was still open), **then scheduled into release 1.5.2 (§6g) on 2026-12-19 at the owner's request**; the task text stays here.
 **Description**: `get_character_sheet` (read, same projection as the web) and `level_up_character` (write; goes through the same validator, so an assistant cannot create an illegal character); allowlist exactly the routes needed; the PDF route stays off the allowlist.
 **Acceptance Criteria**: tools appear for the right token scopes; a player token reaches only that player's character; the crawl is extended; a write that breaks a rule returns the validator's error list
 **Depends on**: C2.2
@@ -1129,9 +1130,9 @@ These come from the 1.3.1 certification (G3.1). They are small, independent of t
 | 5 | C1.3, then C1.4 |
 | 6 | C2.2, then C2.3 |
 | 7 | C3.1, C5.3 (then C3.2 once C3.1 is merged: same folder) |
-| 8 | C3.3, C4.1, C5.4, C6.1 (stretch — moved to §7 on 2026-12-19, then scheduled in 1.5.1, §6g) |
-| 9 | C4.2, C3.4 (stretch — moved to §7 on 2026-12-19, then scheduled in 1.5.1, §6g), C7.1, F1.1, F1.2, F1.3, F1.4 |
-| 10 | C7.2, G4.1, G4.2, G4.3 (gap accepted by the owner in writing 2026-12-19 — not run, follow-up scheduled in 1.5.1, §6g), then G4.4 |
+| 8 | C3.3, C4.1, C5.4, C6.1 (stretch — moved to §7 on 2026-12-19, then scheduled in 1.5.2, §6g) |
+| 9 | C4.2, C3.4 (stretch — moved to §7 on 2026-12-19, then scheduled in 1.5.2, §6g), C7.1, F1.1, F1.2, F1.3, F1.4 |
+| 10 | C7.2, G4.1, G4.2, G4.3 (gap accepted by the owner in writing 2026-12-19 — not run, follow-up scheduled in 1.5.2, §6g), then G4.4 |
 
 **Starting the pipeline.** "Activate Agents Orchestrator. Spec: `docs/PRD.md` (after C0.1). Task list: `docs/PROJECT.md` §6c. Run Release 1.5, wave by wave, and stop after wave 2 for the owner's decisions D8 to D12." Rules for every agent are §4; the §3 flow applies (owner, Code Reviewer, QA, three tries, escalate). Waves 1 and 2 are documents: no code, so their QA agents read and challenge them rather than run a gate.
 
@@ -1296,9 +1297,9 @@ Added 2026-12-16 at the owner's request, from the C5.4 print check. **Theme:** t
 
 **Blocked on:** the owner's sample PDF as the design reference. Once it arrives, the Senior Project Manager writes the execution plan (`docs/plans/1.6.md`), the layout revision is specified against the sample, and the Legal Compliance Checker re-signs the result (C0.2's rule stands: the shipped layout must remain original, never the WotC form, and the footer stays on every page). The C5.2 renderer contract (determinism, the glyph gate, the byte budget) and the C5.3 route contract (headers, rate and time limits, the MCP exclusion) are inherited unchanged; only `docs/design/character-sheet-pdf.md`, the renderer's layout code and its golden-image evidence are re-done.
 
-## 6g. Release 1.5.1: Character follow-ups (planned)
+## 6g. Release 1.5.2: Character follow-ups (planned)
 
-Added 2026-12-19 at the owner's request: the wave 9 stretch tasks and the follow-ups filed from release 1.5 ship together as a minor release in the 1.5 line, before 1.6 (the commissioned PDF layout revision, §6f) and 1.7 (Stay in sync, moved from 1.4). **Execution plan: [docs/plans/1.5.1.md](plans/1.5.1.md)** (written 2026-12-19 by the Senior Project Manager: tasks C3.4, C6.1, F2.1–F2.3, G4.3 and the gate G5.1, in five waves; the §3 flow applies).
+Added 2026-12-19 at the owner's request: the wave 9 stretch tasks and the follow-ups filed from release 1.5 ship together as a minor release in the 1.5 line, before 1.6 (the commissioned PDF layout revision, §6f) and 1.7 (Stay in sync, moved from 1.4). **Execution plan: [docs/plans/1.5.2.md](plans/1.5.2.md)** (written 2026-12-19 by the Senior Project Manager: tasks C3.4, C6.1, F2.1–F2.3, G4.3 and the gate G5.2, in five waves; the §3 flow applies).
 
 Scope:
 - **C3.4 (rests and resources)** and **C6.1 (MCP tools for characters)** — the wave 9 stretch tasks, moved to the backlog on 2026-12-19 because the owner had not agreed to them and C7.2 was still open, now scheduled by the owner. Full task text in §6c (C3.4: owner Frontend Developer, QA Evidence Collector and Game Designer, depends on C3.1; C6.1: owner MCP Builder, QA API Tester and Application Security Engineer, depends on C2.2).
@@ -1307,9 +1308,37 @@ Scope:
 - **§14.2 editor-distance layout figure re-measure** (filed from C7.1): re-measure with the sheet's tracking band in place. Owner: Frontend Developer.
 - **G4.3 first-evening test** (filed 2026-12-19): not run in 1.5 — the owner accepted the gap in writing and directed the release to G4.4. Three outside players, timed, `docs/qa/character-first-evening.md`, before or at the first external demo. Owner: UX Researcher, QA: Product Manager; the owner arranges the people.
 
+## 6h. Release 1.5.1: Emergency security release (planned)
+
+Added 2026-12-19 at the owner's request, from the push notice's Dependabot alert (#28, semver ReDoS in range parsing, CVE-2026-137201 / GHSA-rfgr-cjwv-66j6) and the live CodeQL list (#15–18, polynomial ReDoS in the character/copy parsers, opened 2026-12-16 and never dispositioned). No product change, no migration. **Execution plan: [docs/plans/1.5.1.md](plans/1.5.1.md)**. The character follow-ups release renumbers to 1.5.2 the same day (§6g), the 1.3.2/1.3.3 precedent; its gate becomes G5.2.
+
+### [ ] Task V2.1: Advisory triage and reachability brief
+**Owner**: Application Security Engineer · **QA**: Security Architect
+**Description**: Re-read the live Dependabot and CodeQL lists (confirm #28 and #15–18 are the only open alerts); prove reachability per alert with evidence (sharp is external in the server bundle and ships in the image; the Angular/Babel semver copies are dev-only; the `parse.ts`/`apply.ts` regexes process 5etools and homebrew text); write `docs/security/advisories-1.5.1.md` with one row per alert and "what the changelog may claim".
+
+### [ ] Task V2.2: semver to 7.8.6
+**Owner**: DevOps Automator · **QA**: Application Security Engineer, Code Reviewer
+**Description**: `pnpm update semver -r` (every parent range accepts 7.8.6, so no override); the lockfile diff moves only the semver copies; `pnpm why semver` shows one version; `pnpm audit --prod` no longer lists GHSA-rfgr-cjwv-66j6; the full gate and build green; the bundle still externalizes sharp.
+**Depends on**: V2.1
+
+### [ ] Task V2.3: Polynomial regex rewrites (CodeQL #15–18)
+**Owner**: Minimal Change Engineer · **QA**: Application Security Engineer, Code Reviewer
+**Description**: Table test of today's inputs and outputs for the four patterns, green on the old code first; rewrite each so backtracking is linear (`packages/fivetools/src/character/parse.ts:68,77,87` — the `{@tag …}` regexes; `packages/fivetools/src/copy/apply.ts:423`); one hostile-input test per alert under 50 ms; no behaviour change, no test loosened.
+**Depends on**: V2.2 (merge order)
+
+### [ ] Task V2.4: Version, changelog and status
+**Owner**: Technical Writer · **QA**: Code Reviewer
+**Description**: Version 1.5.1 in the seven workspace `package.json` files; `CHANGELOG.md` `[1.5.1] - 2026-12-19` with a Security section per V2.1's "may claim", no migrations, the usual upgrade note; `docs/STATUS.md` and this file's status lines.
+**Depends on**: V2.2, V2.3
+
+### [ ] Task G5.1: Release 1.5.1 certification
+**Owner**: Reality Checker · **QA**: **Owner (human)**
+**Description**: RELEASE.md's gate checklist (full gate, build, the restore drill and `pnpm gate:drill` against the built bundle, `pnpm e2e`, the Docker image on an empty volume with the browser tests against it, an update from the 1.5.0 image on a populated volume); after the push of `main`, every alert closed on the live lists before the tag; tag `v1.5.1`, watch the release workflow, verify the image and the GitHub Release; record the shipment in `docs/STATUS.md`.
+**Depends on**: V2.1 to V2.4
+
 ## 7. Backlog: assigned, broken down when scheduled
 
-The Senior Project Manager breaks these into tasks at the start of their release. N13 (character sheet depth) moved to release 1.5 (§6c) on 2026-10-26. N2, N4, I4, I5 and I10 moved from release 1.4 to release 1.7 on 2026-12-19 (1.4 is unassigned; 1.6 is the commissioned PDF layout revision, §6f). C3.4, C6.1 and the four follow-ups filed from release 1.5 moved to release 1.5.1 (§6g) on 2026-12-19. The remaining items are grouped into releases 1.8 to 1.14 on 2026-12-19 (grouping in the §1 table, by theme and lead overlap); no backlog item is left without a release. Each release gets its §-section when the Senior Project Manager starts breaking it down, as with 1.7. The done-note audit follow-ups (table below) are scheduled into releases 1.10 to 1.16.
+The Senior Project Manager breaks these into tasks at the start of their release. N13 (character sheet depth) moved to release 1.5 (§6c) on 2026-10-26. N2, N4, I4, I5 and I10 moved from release 1.4 to release 1.7 on 2026-12-19 (1.4 is unassigned; 1.6 is the commissioned PDF layout revision, §6f). C3.4, C6.1 and the four follow-ups filed from release 1.5 moved to release 1.5.2 (§6g) on 2026-12-19. The remaining items are grouped into releases 1.8 to 1.14 on 2026-12-19 (grouping in the §1 table, by theme and lead overlap); no backlog item is left without a release. Each release gets its §-section when the Senior Project Manager starts breaking it down, as with 1.7. The done-note audit follow-ups (table below) are scheduled into releases 1.10 to 1.16.
 
 | PRD | Item | Lead | With | QA |
 |---|---|---|---|---|
@@ -1344,7 +1373,7 @@ The Senior Project Manager breaks these into tasks at the start of their release
 | I17 | DMG 2014 "ignore weaker monsters" option | Game Designer → Frontend Developer | | Evidence Collector |
 | I18 | Gallery in the "/" menu | Frontend Developer | | Evidence Collector |
 
-Moved to release 1.5.1 (§6g) on 2026-12-19 at the owner's direction: **C3.4 (rests and resources)** and **C6.1 (MCP tools for characters)** (the wave 9 stretch tasks; full task text in §6c), the `playersCanCreateCharacters` settings-page toggle, the phone target-size treatment for the facet form's inline reference links, the §14.2 editor-distance figure re-measure, and the G4.3 first-evening test. Their full descriptions moved with them to §6g.
+Moved to release 1.5.2 (§6g) on 2026-12-19 at the owner's direction: **C3.4 (rests and resources)** and **C6.1 (MCP tools for characters)** (the wave 9 stretch tasks; full task text in §6c), the `playersCanCreateCharacters` settings-page toggle, the phone target-size treatment for the facet form's inline reference links, the §14.2 editor-distance figure re-measure, and the G4.3 first-evening test. Their full descriptions moved with them to §6g.
 
 ### Done-note audit follow-ups (filed 2026-12-19)
 

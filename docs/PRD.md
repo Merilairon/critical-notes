@@ -214,7 +214,7 @@ N13, N18, N19 and N20 are one release: [PROJECT.md §6c](PROJECT.md#6c-release-1
 | **1.3** | Prep and play loop | N1 page history, N3 reveal to players, I1 keep hidden links, I3 tracker additions, I2 query views |
 | **1.3.1** | Hardening and follow-ups | Player-merge hardening (I1 follow-ups), cheaper queries (I2 follow-ups), offline-gap toast (N3 follow-up), test health |
 | **1.5** | Characters | N13 sheet, N18 builder, N19 level-up, N20 PDF export (2014 and 2024) |
-| **1.5.1** | Character follow-ups | C3.4 rests and resources, C6.1 MCP tools for characters, plus the follow-ups filed from 1.5 (settings-page toggle, phone target size, layout figure re-measure, G4.3 first-evening test) |
+| **1.5.2** | Character follow-ups | C3.4 rests and resources, C6.1 MCP tools for characters, plus the follow-ups filed from 1.5 (settings-page toggle, phone target size, layout figure re-measure, G4.3 first-evening test) |
 | **1.7** | Stay in sync | N2 activity feed, N4 generators, I4 merge on conflict, I5 player snippets, I10 onboarding (moved from 1.4 on 2026-12-19) |
 | **1.8** | Play together live | N9 shared dice log, N10 real-time co-editing and presence, N15 offline reading |
 | **1.9** | Campaign atlas | N6 interactive maps, N7 timeline and calendar, N8 relationship graph |
