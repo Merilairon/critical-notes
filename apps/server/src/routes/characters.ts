@@ -318,8 +318,10 @@ export function characterRoutes(deps: { campaigns: CampaignService; characters: 
     if (size !== 'a4' && size !== 'letter') throw badRequest('The size must be "a4" or "letter"');
     const descriptions = c.req.query('descriptions') ?? 'on';
     if (descriptions !== 'on' && descriptions !== 'off') throw badRequest('The descriptions option must be "on" or "off"');
-    // Spent before the export: a request that fails after this point (an invisible page, an abandoned
-    // render) has still consumed the budget, so repeated failing requests stay rate-limited too.
+    // Spent before the export itself: a request that reaches this point and then fails (an export error, an
+    // abandoned render) has still consumed the budget, so repeated failing renders stay rate-limited too.
+    // Requests refused earlier — an invisible page, a bad size or descriptions value — never reach the hit
+    // and spend nothing (G4.1 corrected the comment that listed them here).
     EXPORT_LIMIT.hit(uid(c));
     const { title, sheet } = characters.exportSheet(ctx.campaignId, ctx.viewer, pageId);
     let rendered: PdfRenderResult;

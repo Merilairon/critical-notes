@@ -241,6 +241,12 @@ describe('sentinel crawl: nothing DM-only reaches a player', () => {
       bodies.push(JSON.stringify(res.body));
       return res;
     };
+    const put = async (path: string, body: unknown) => {
+      const res = await player.put(path, body);
+      paths.push(path);
+      bodies.push(JSON.stringify(res.body));
+      return res;
+    };
 
     await get('/api/campaigns');
     const campaign = await get(base());
@@ -304,9 +310,9 @@ describe('sentinel crawl: nothing DM-only reaches a player', () => {
     await get(`/api/reference/kinds/monster?campaignId=${campaignId}`);
     await get(`/api/reference/sources?campaignId=${campaignId}`);
     // Character sheets (C2.2): the player's own character carries a sheet with a sentinel in the GM-only notes.
-    // Every new route is crawled: read, create, the build/tracking edit (PATCH — the only registered sheet-update
-    // verbs), level-up preview/apply, options, the PDF export (C5.3; the real byte check is its own test below)
-    // — and the hidden scout's sheet answers like a page that does not exist.
+    // Every new route is crawled: read, create, the build/tracking edit (PATCH and PUT — the two registered
+    // sheet-update verbs, G4.1), level-up preview/apply/undo, options, the PDF export (C5.3; the real byte check
+    // is its own test below) — and the hidden scout's sheet answers like a page that does not exist.
     const mySheet = await get(`${base()}/pages/${ids['pc']}/sheet`);
     expect(mySheet.status).toBe(200);
     const born = await post(`${base()}/characters`, { build: playerBuild }); // the player creates their own second character
@@ -316,6 +322,11 @@ describe('sentinel crawl: nothing DM-only reaches a player', () => {
     const ticked = await get(`${base()}/pages/${ids['pc']}/sheet`);
     await post(`${base()}/pages/${ids['pc']}/level-up/preview`, { classUid: uid.bladeslinger });
     await post(`${base()}/pages/${ids['pc']}/level-up`, { revision: ticked.body.sheet.revision, choices: { classUid: uid.bladeslinger, hp: { method: 'average' } } });
+    // PUT is registered beside PATCH on the same update handler (routes/characters.ts): crawl it too, with the
+    // same values the PATCH tick wrote (no new state for the tests below)
+    const afterLevel = await get(`${base()}/pages/${ids['pc']}/sheet`);
+    expect((await put(`${base()}/pages/${ids['pc']}/sheet`, { revision: afterLevel.body.sheet.revision, tracking: { deathSaves: { successes: 1, failures: 1 } } })).status).toBe(200);
+    expect((await put(`${base()}/pages/${ids['scout']}/sheet`, { revision: 1, tracking: { deathSaves: { successes: 1, failures: 1 } } })).status).toBe(404);
     await get(`${base()}/options`);
     await get(`${base()}/options?classUid=${encodeURIComponent(uid.bladeslinger)}`);
     expect((await get(`${base()}/pages/${ids['scout']}/sheet`)).status).toBe(404);
@@ -323,6 +334,13 @@ describe('sentinel crawl: nothing DM-only reaches a player', () => {
     // The PDF export (C5.3): the player's own character exports, the hidden scout answers like a missing page
     expect((await get(`${base()}/pages/${ids['pc']}/sheet.pdf`)).status).toBe(200);
     expect((await get(`${base()}/pages/${ids['scout']}/sheet.pdf`)).status).toBe(404);
+    // G4.1: the undo route joins the crawl too — the player undoes their own level-up (200, body crawled) and
+    // the hidden scout answers like a missing page. Last in this section: the undo reverts the level-up.
+    const beforeUndo = await get(`${base()}/pages/${ids['pc']}/sheet`);
+    const log = (beforeUndo.body.sheet.levelUpLog as { revision: number }[]) ?? [];
+    const luStamp = log.length ? log[log.length - 1]!.revision : 0;
+    expect((await post(`${base()}/pages/${ids['pc']}/level-up/undo`, { revision: beforeUndo.body.sheet.revision, levelUpRevision: luStamp })).status).toBe(200);
+    expect((await post(`${base()}/pages/${ids['scout']}/level-up/undo`, { revision: 1, levelUpRevision: 1 })).status).toBe(404);
     await get(`/api/templates?campaignId=${campaignId}`);
     await get('/api/templates/trash');
     await get(`/api/templates/trash?campaignId=${campaignId}`);
