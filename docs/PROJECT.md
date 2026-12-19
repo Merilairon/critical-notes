@@ -21,7 +21,7 @@
 | **1.3.2** | Emergency security release | 27 open GitHub alerts (21 Dependabot, 6 CodeQL) on `main`: 2 critical, 11 high (verified against the live lists 2026-12-15, §6e.0); no product change | 6 tasks, 3 waves (§6e); shipped 2026-12-15 |
 | **1.3.3** | Safer deletes | Confirmation for the remaining destructive AI-assistant tools, and restore for deleted property definitions | 2 tasks, 2 waves (§6d); planned 2026-11-01, renumbered from 1.3.2 the same day |
 | **1.5** | Characters | N13 sheet, N18 builder, N19 level-up, N20 PDF export (2014 and 2024) | 35 tasks (33 plus 2 stretch), 10 waves (§6c); planned 2026-10-26, four carry-over tasks (F1.1 to F1.4) added 2026-11-01 |
-| **1.5.1** | Character follow-ups | C3.4 rests and resources, C6.1 MCP tools for characters, and the four follow-ups filed from 1.5 (§6g) | Planned 2026-12-19; broken down when scheduled (§6g) |
+| **1.5.1** | Character follow-ups | C3.4 rests and resources, C6.1 MCP tools for characters, and the four follow-ups filed from 1.5 (§6g) | Planned and broken down 2026-12-19 ([execution plan](plans/1.5.1.md), §6g) |
 | **1.6** | Character-sheet PDF layout revision | Layout re-done against the owner's sample PDF; the C5.2 renderer and C5.3 route contracts inherited (§6f) | Commissioned 2026-12-16; blocked on the owner's sample PDF (§6f) |
 | **1.7** | Stay in sync | N2, N4, I4, I5, I10 | Assigned, broken down when scheduled (§7); moved from 1.4 on 2026-12-19 |
 | **1.8** | Play together live | N9 shared dice log, N10 real-time co-editing and presence, N15 offline reading | Assigned, broken down when scheduled (§7); grouped from Later on 2026-12-19 |
@@ -1298,7 +1298,7 @@ Added 2026-12-16 at the owner's request, from the C5.4 print check. **Theme:** t
 
 ## 6g. Release 1.5.1: Character follow-ups (planned)
 
-Added 2026-12-19 at the owner's request: the wave 9 stretch tasks and the follow-ups filed from release 1.5 ship together as a minor release in the 1.5 line, before 1.6 (the commissioned PDF layout revision, §6f) and 1.7 (Stay in sync, moved from 1.4). **Plan only at this point: the Senior Project Manager breaks these into tasks at the start of the release; the §3 flow applies.**
+Added 2026-12-19 at the owner's request: the wave 9 stretch tasks and the follow-ups filed from release 1.5 ship together as a minor release in the 1.5 line, before 1.6 (the commissioned PDF layout revision, §6f) and 1.7 (Stay in sync, moved from 1.4). **Execution plan: [docs/plans/1.5.1.md](plans/1.5.1.md)** (written 2026-12-19 by the Senior Project Manager: tasks C3.4, C6.1, F2.1–F2.3, G4.3 and the gate G5.1, in five waves; the §3 flow applies).
 
 Scope:
 - **C3.4 (rests and resources)** and **C6.1 (MCP tools for characters)** — the wave 9 stretch tasks, moved to the backlog on 2026-12-19 because the owner had not agreed to them and C7.2 was still open, now scheduled by the owner. Full task text in §6c (C3.4: owner Frontend Developer, QA Evidence Collector and Game Designer, depends on C3.1; C6.1: owner MCP Builder, QA API Tester and Application Security Engineer, depends on C2.2).
