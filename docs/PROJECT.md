@@ -986,6 +986,7 @@ A character is built under **one ruleset**, recorded on the sheet, and keeps it.
 
 ### [ ] Task C3.4 (stretch): Rests and resources
 **Owner**: Frontend Developer · **QA**: Evidence Collector, Game Designer
+**Moved to §7 (backlog) on 2026-12-19, wave 9 wrap-up:** the owner has not agreed to the stretch and C7.2 was still open, so per this task's own condition it moves to the backlog; the task text stays here. The owner can pull it back into a release at any time.
 **Description**: Spend and recover spell slots, hit dice and a few common class resources with Short rest and Long rest buttons, as the ruleset defines recovery. Only if all other C-tasks are done and the owner agrees; otherwise moved to the backlog.
 **Depends on**: C3.1
 
@@ -1029,6 +1030,7 @@ A character is built under **one ruleset**, recorded on the sheet, and keeps it.
 
 ### [ ] Task C6.1 (stretch): MCP tools for characters
 **Owner**: MCP Builder · **QA**: API Tester, Application Security Engineer
+**Moved to §7 (backlog) on 2026-12-19, wave 9 wrap-up:** the owner has not agreed to the stretch and C7.2 was still open, so per the release's ground rule it moves to the backlog; the task text stays here. The owner can pull it back into a release at any time.
 **Description**: `get_character_sheet` (read, same projection as the web) and `level_up_character` (write; goes through the same validator, so an assistant cannot create an illegal character); allowlist exactly the routes needed; the PDF route stays off the allowlist.
 **Acceptance Criteria**: tools appear for the right token scopes; a player token reaches only that player's character; the crawl is extended; a write that breaks a rule returns the validator's error list
 **Depends on**: C2.2
@@ -1115,8 +1117,8 @@ These come from the 1.3.1 certification (G3.1). They are small, independent of t
 | 5 | C1.3, then C1.4 |
 | 6 | C2.2, then C2.3 |
 | 7 | C3.1, C5.3 (then C3.2 once C3.1 is merged: same folder) |
-| 8 | C3.3, C4.1, C5.4, C6.1 (stretch) |
-| 9 | C4.2, C3.4 (stretch), C7.1, F1.1, F1.2, F1.3, F1.4 |
+| 8 | C3.3, C4.1, C5.4, C6.1 (stretch — moved to §7 on 2026-12-19, owner not agreed) |
+| 9 | C4.2, C3.4 (stretch — moved to §7 on 2026-12-19, owner not agreed), C7.1, F1.1, F1.2, F1.3, F1.4 |
 | 10 | C7.2, G4.1, G4.2, G4.3, then G4.4 |
 
 **Starting the pipeline.** "Activate Agents Orchestrator. Spec: `docs/PRD.md` (after C0.1). Task list: `docs/PROJECT.md` §6c. Run Release 1.5, wave by wave, and stop after wave 2 for the owner's decisions D8 to D12." Rules for every agent are §4; the §3 flow applies (owner, Code Reviewer, QA, three tries, escalate). Waves 1 and 2 are documents: no code, so their QA agents read and challenge them rather than run a gate.
@@ -1318,6 +1320,8 @@ The Senior Project Manager breaks these into tasks at the start of their release
 | I16 | Underline/highlight through MCP Markdown | MCP Builder | | API Tester |
 | I17 | DMG 2014 "ignore weaker monsters" option | Game Designer → Frontend Developer | | Evidence Collector |
 | I18 | Gallery in the "/" menu | Frontend Developer | | Evidence Collector |
+
+Moved here from release 1.5 (§6c) on 2026-12-19, wave 9 wrap-up: **C3.4 (rests and resources)** and **C6.1 (MCP tools for characters)**, both stretch tasks — the owner has not agreed to them and C7.2 was still open, so per their own condition they move to the backlog. Their full task text stays in §6c (marked "Moved to §7"); the owner can pull either back into a release at any time.
 
 ## 8. Decisions and risks
 
