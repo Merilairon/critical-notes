@@ -1101,6 +1101,7 @@ These come from the 1.3.1 certification (G3.1). They are small, independent of t
 **Description**: Three people who play but did not follow this project build a level-1 character in the ruleset they know, then level it to 3, then print the PDF. Record time, errors, places they got stuck, and whether the PDF is what they would bring to a table.
 **Acceptance Criteria**: `docs/qa/character-first-evening.md`; the success measure from C0.1 (under 15 minutes, no outside help) met or the gap filed as tasks before certification
 **Depends on**: C5.4, C4.2
+**Gap accepted by the owner in writing (2026-12-19)**: the first-evening test was NOT run for 1.5 — no three outside players were available. The owner accepted the untested C0.1 success measure (a legal level-1 character in under 15 minutes without outside help) in writing in the release conversation and directed the release to proceed to G4.4. The follow-up is filed in §7 (first-evening test, owner arranges the people). `docs/qa/character-first-evening.md` was not created.
 
 ### [ ] Task G4.4: Release 1.5 certification
 **Owner**: Reality Checker · **QA**: **Owner (human)**
@@ -1119,7 +1120,7 @@ These come from the 1.3.1 certification (G3.1). They are small, independent of t
 | 7 | C3.1, C5.3 (then C3.2 once C3.1 is merged: same folder) |
 | 8 | C3.3, C4.1, C5.4, C6.1 (stretch — moved to §7 on 2026-12-19, owner not agreed) |
 | 9 | C4.2, C3.4 (stretch — moved to §7 on 2026-12-19, owner not agreed), C7.1, F1.1, F1.2, F1.3, F1.4 |
-| 10 | C7.2, G4.1, G4.2, G4.3, then G4.4 |
+| 10 | C7.2, G4.1, G4.2, G4.3 (gap accepted by the owner in writing 2026-12-19 — not run, follow-up in §7), then G4.4 |
 
 **Starting the pipeline.** "Activate Agents Orchestrator. Spec: `docs/PRD.md` (after C0.1). Task list: `docs/PROJECT.md` §6c. Run Release 1.5, wave by wave, and stop after wave 2 for the owner's decisions D8 to D12." Rules for every agent are §4; the §3 flow applies (owner, Code Reviewer, QA, three tries, escalate). Waves 1 and 2 are documents: no code, so their QA agents read and challenge them rather than run a gate.
 
@@ -1326,6 +1327,8 @@ Moved here from release 1.5 (§6c) on 2026-12-19, wave 9 wrap-up: **C3.4 (rests 
 Also filed from release 1.5 (C7.2 QA, 2026-12-19): the campaign setting `playersCanCreateCharacters` (switch player character building off) is **API-only** — `PATCH /api/campaigns/:cid` behind `requireDm` — with no control on the campaign settings page. The follow-up is a settings-page toggle; the Product Manager breaks it down when scheduled.
 
 Also filed from release 1.5 (G4.2 accessibility pass, 2026-12-19): the facet form's inline reference links (class, species, background, subclass) are secondary text links **under 44 px on a phone** (measured 46–93 × 20 px during C7.1; the phone e2e legs skip `cn-facet-form` for target size). The follow-up is a phone target-size treatment for those links — owner: Frontend Developer, QA: Accessibility Auditor. The §14.2 editor-distance layout figure also still needs re-measuring with the sheet's tracking band in place (filed from C7.1; owner: Frontend Developer).
+
+Also filed from release 1.5 (G4.3, 2026-12-19): the **first-evening test was not run** — the owner accepted the gap in writing and directed the release to G4.4. The follow-up is the G4.3 test itself (three outside players, timed, `docs/qa/character-first-evening.md`) before or at the first external demo — owner: UX Researcher, QA: Product Manager; the owner arranges the people.
 
 ## 8. Decisions and risks
 
