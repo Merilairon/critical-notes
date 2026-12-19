@@ -1325,6 +1325,8 @@ Moved here from release 1.5 (§6c) on 2026-12-19, wave 9 wrap-up: **C3.4 (rests 
 
 Also filed from release 1.5 (C7.2 QA, 2026-12-19): the campaign setting `playersCanCreateCharacters` (switch player character building off) is **API-only** — `PATCH /api/campaigns/:cid` behind `requireDm` — with no control on the campaign settings page. The follow-up is a settings-page toggle; the Product Manager breaks it down when scheduled.
 
+Also filed from release 1.5 (G4.2 accessibility pass, 2026-12-19): the facet form's inline reference links (class, species, background, subclass) are secondary text links **under 44 px on a phone** (measured 46–93 × 20 px during C7.1; the phone e2e legs skip `cn-facet-form` for target size). The follow-up is a phone target-size treatment for those links — owner: Frontend Developer, QA: Accessibility Auditor. The §14.2 editor-distance layout figure also still needs re-measuring with the sheet's tracking band in place (filed from C7.1; owner: Frontend Developer).
+
 ## 8. Decisions and risks
 
 ### Owner decisions (block the tasks shown)

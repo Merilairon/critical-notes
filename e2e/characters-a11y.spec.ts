@@ -7,14 +7,16 @@
  * through the API; every name here is the test's own (no rules text in fixtures or screenshots).
  * axe-core is MPL-2.0 — a dev dependency, never shipped in the app or the image.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { api, sharedPage } from './support';
+import { expectNoSidewaysScroll } from './phone-checks';
 
 const shared = sharedPage();
 
 let cid = '';
 let charId = '';
+let propPageId = '';
 
 /** A legal level-1 2014 build (the same shape the other character specs seed; identifiers only, no rules text). */
 const build = () => ({
@@ -45,10 +47,14 @@ test('seed: a campaign with a sheet-backed character', async () => {
   charId = (
     await api<{ page: { id: string } }>(page, 'POST', `/api/campaigns/${cid}/characters`, { title: 'Ada the Audited', build: build() })
   ).page.id;
+  // G4.2: a plain page with two property definitions, for the properties-panel axe run (no standing coverage before)
+  propPageId = (await api<{ id: string }>(page, 'POST', `/api/campaigns/${cid}/pages`, { title: 'Barkeep', type: 'npc', visibility: 'all' })).id;
+  await api(page, 'POST', `/api/campaigns/${cid}/properties`, { label: 'Mood', type: 'select', options: ['tense', 'calm'] });
+  await api(page, 'POST', `/api/campaigns/${cid}/properties`, { label: 'Notes', type: 'text' });
 });
 
 /** A fresh page in the DM's context with the theme set before the first navigation, at the given size. */
-async function themedPage(page: Page, theme: (typeof THEMES)[number], viewport: (typeof VIEWPORTS)[number]): Promise<Page> {
+async function themedPage(page: Page, theme: (typeof THEMES)[number], viewport: { name: string; width: number; height: number }): Promise<Page> {
   const fresh = await page.context().newPage();
   // The app JSON-stringifies its storage values (storage.ts), so the theme must be written quoted
   await fresh.addInitScript((t) => localStorage.setItem('cn.theme', JSON.stringify(t)), theme);
@@ -99,32 +105,151 @@ for (const theme of THEMES) {
   }
 }
 
-// The level-up wizard (C4.1): the dialog states axe must see — the entry phase, a choice step, the
-// summary. One theme per state keeps the run short; the keyboard flow itself is e2e/characters-levelup.spec.ts.
+// The level-up wizard (C4.1, extended for G4.2): EVERY dialog state axe must see — the entry phase, each choice
+// step (What changes, Subclass, Spells, Hit points) and the summary — at 1280, 390 and 320 px, both themes, each
+// analyzed separately (G4.2 QA: the choice steps were clicked through but never analyzed before). The keyboard
+// flow itself is e2e/characters-levelup.spec.ts.
 for (const theme of THEMES) {
-  test(`axe: the level-up wizard's entry and steps, ${theme} theme — 0 violations`, async ({ page }) => {
+  for (const viewport of VIEWPORTS) {
+    test(`axe: the level-up wizard, every step, ${theme} theme, ${viewport.name} px — 0 violations`, async ({ page }) => {
+      const fresh = await themedPage(page, theme, viewport);
+      try {
+        await openSheet(fresh, `/c/${cid}/p/${charId}`);
+        await fresh.locator('cn-character-sheet').getByRole('button', { name: 'Level up' }).click();
+        const dialog = fresh.getByRole('dialog', { name: /Level up/ });
+        await expect(dialog).toContainText('Choose how this character advances.');
+        await expect(fresh.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^(?!.*dark)/);
+        const axe = async (state: string) => {
+          const results = await new AxeBuilder({ page: fresh }).include('cn-level-up').analyze();
+          expect(results.violations, `${state}: ${results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`).join('\n')}`).toEqual([]);
+        };
+        await axe('entry');
+        // The loaded state: a subclass level (Wizard 1→2) exercises every choice step and the summary
+        await dialog.getByRole('radio', { name: 'Advance in Wizard' }).click();
+        await expect(dialog).toContainText('Step 1 of 5 · What changes');
+        await axe('What changes');
+        for (const [label, step] of [
+          ['Subclass', /Step 2 of 5/],
+          ['Spells', /Step 3 of 5/],
+          ['Hit points', /Step 4 of 5/],
+          ['Summary', /Step 5 of 5 · Summary/],
+        ] as const) {
+          await dialog.getByRole('button', { name: new RegExp(`Next: ${label}`) }).click();
+          await expect(dialog).toContainText(step);
+          await axe(label);
+        }
+        await fresh.keyboard.press('Escape'); // the draft is kept (D10) — harmless: this page is not reused
+        await expect(dialog).toHaveCount(0);
+      } finally {
+        await fresh.close();
+      }
+    });
+  }
+}
+
+// G4.2 (wave 10 accessibility pass): the states the C3.1/C3.2 runs did not name — the rule-check panel WITH
+// findings, the sheet with persisted findings, the properties panel (no standing axe coverage before, F1.1's
+// note), and the 200% text-resize proxy. The keyboard path, focus and live regions are the existing specs
+// (characters-builder.spec.ts "keyboard-only completion", characters-levelup.spec.ts); a screen reader is not
+// available in this environment (no orca/NVDA; speech-dispatcher is TTS only) — listed as not tested in
+// docs/qa/character-a11y-g4.2.md.
+
+/** Walk the builder until the rule-check panel shows a Warnings heading (a findings state), up to 8 steps.
+ *  Below lg the panel is collapsible and collapsed by default, so it is opened first: the Warnings heading only
+ *  renders when the panel body is in the DOM. Returns whether findings were reached. */
+async function walkToFindings(builder: Locator): Promise<boolean> {
+  const panel = builder.locator('cn-rule-check-panel');
+  const show = panel.getByRole('button', { name: /Show/ });
+  if (await show.count()) await show.first().click();
+  for (let i = 0; i < 8; i++) {
+    if (await panel.getByRole('heading', { name: 'Warnings' }).count()) return true;
+    const next = builder.getByRole('button', { name: /^Next:/ });
+    if (!(await next.count()) || !(await next.first().isEnabled())) return false;
+    await next.first().click();
+  }
+  return false;
+}
+
+for (const theme of THEMES) {
+  for (const viewport of VIEWPORTS) {
+    test(`axe: the builder with rule findings in the panel, ${theme} theme, ${viewport.name} px — 0 violations (G4.2)`, async ({ page }) => {
+      const fresh = await themedPage(page, theme, viewport);
+      try {
+        await fresh.goto(`/c/${cid}/character/new`);
+        const builder = fresh.locator('cn-character-builder');
+        await expect(builder.getByRole('heading', { level: 1 })).toBeVisible();
+        const found = await walkToFindings(builder);
+        expect(found, 'the walk must reach a state with △ warnings in the rule-check panel').toBe(true);
+        // Below lg the panel collapses; the walk opened it — assert the findings list is really in the DOM
+        const panel = builder.locator('cn-rule-check-panel');
+        await expect(panel.getByRole('heading', { name: 'Warnings' })).toBeVisible();
+        await expect(fresh.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^(?!.*dark)/);
+        // The panel is inside cn-character-builder; including both selectors makes the coverage explicit
+        const results = await new AxeBuilder({ page: fresh }).include('cn-character-builder').include('cn-rule-check-panel').analyze();
+        expect(results.violations, results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`).join('\n')).toEqual([]);
+      } finally {
+        await fresh.close();
+      }
+    });
+  }
+
+  test(`axe: the properties panel, ${theme} theme — 0 violations (G4.2)`, async ({ page }) => {
     const fresh = await themedPage(page, theme, VIEWPORTS[0]);
     try {
-      await openSheet(fresh, `/c/${cid}/p/${charId}`);
-      await fresh.locator('cn-character-sheet').getByRole('button', { name: 'Level up' }).click();
-      const dialog = fresh.getByRole('dialog', { name: /Level up/ });
-      await expect(dialog).toContainText('Choose how this character advances.');
+      await fresh.goto(`/c/${cid}/p/${propPageId}`);
+      await fresh.locator('summary', { hasText: 'Properties' }).click();
+      const panel = fresh.locator('cn-properties-panel');
+      await expect(panel.getByLabel('Mood', { exact: true })).toBeVisible();
       await expect(fresh.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^(?!.*dark)/);
-      let results = await new AxeBuilder({ page: fresh }).include('cn-level-up').analyze();
+      const results = await new AxeBuilder({ page: fresh }).include('cn-properties-panel').analyze();
       expect(results.violations, results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`).join('\n')).toEqual([]);
-      // The loaded state: a subclass level (Wizard 1→2) exercises the radio step, the spell step and the summary
-      await dialog.getByRole('radio', { name: 'Advance in Wizard' }).click();
-      await expect(dialog).toContainText('Step 1 of 5 · What changes');
-      for (const label of ['Subclass', 'Spells', 'Hit points', 'Summary']) {
-        await dialog.getByRole('button', { name: new RegExp(`Next: ${label}`) }).click();
-      }
-      await expect(dialog).toContainText('Step 5 of 5 · Summary');
-      results = await new AxeBuilder({ page: fresh }).include('cn-level-up').analyze();
-      expect(results.violations, results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`).join('\n')).toEqual([]);
-      await fresh.keyboard.press('Escape'); // the draft is kept (D10) — harmless: this page is not reused
-      await expect(dialog).toHaveCount(0);
     } finally {
       await fresh.close();
     }
   });
 }
+
+for (const theme of THEMES) {
+  test(`axe: the sheet with persisted findings (△ and ◇ badges), ${theme} theme — 0 violations (G4.2)`, async ({ page }) => {
+    // A build with an unmade required choice (no skills): warn-only, so it saves WITH its warnings (D11)
+    const warned = build() as ReturnType<typeof build> & { skills: string[] };
+    warned.skills = [];
+    const { page: seedPage } = shared;
+    const created = await api<{ page: { id: string } }>(seedPage, 'POST', `/api/campaigns/${cid}/characters`, { title: 'Warned Wendy', build: warned });
+    const fresh = await themedPage(page, theme, VIEWPORTS[0]);
+    try {
+      await openSheet(fresh, `/c/${cid}/p/${created.page.id}`);
+      const sheet = fresh.locator('cn-character-sheet');
+      await expect(fresh.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^(?!.*dark)/);
+      // The findings are really on the sheet, and the △ is the warn-only save's own: the unmade skills choice,
+      // named in the badge's title attribute. The ◇ "not checked" badge is the engine's honest limit. Field badges
+      // are spans; field-less findings render in the bottom Rule warnings list as list items. Poll: the sheet
+      // renders asynchronously after the data arrives.
+      await expect.poll(() => sheet.locator('span[title*="skill choices not made"]').count()).toBeGreaterThan(0);
+      await expect.poll(() => sheet.getByText('◇', { exact: false }).count()).toBeGreaterThan(0);
+      const results = await new AxeBuilder({ page: fresh }).include('cn-character-sheet').analyze();
+      expect(results.violations, results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`).join('\n')).toEqual([]);
+    } finally {
+      await fresh.close();
+    }
+  });
+}
+
+test('200% text-resize proxy: the sheet and the builder at 640 px (half of 1280) keep content and reflow (G4.2)', async ({ page }) => {
+  // WCAG 1.4.4 proxy: at 200% browser zoom a 1280 px window becomes a 640 CSS-px viewport. This is a viewport
+  // proxy, not a real browser zoom — stated as such in the G4.2 report's not-tested list. The overflow check is
+  // the standing phone-checks helper (documentElement, main and per-element right-edge overflow).
+  const fresh = await themedPage(page, 'light', { name: '640', width: 640, height: 500 });
+  try {
+    await openSheet(fresh, `/c/${cid}/p/${charId}`);
+    await expect(fresh.locator('html')).toHaveClass(/^(?!.*dark)/);
+    await expectNoSidewaysScroll(fresh, 'sheet at the 200% proxy width');
+    await fresh.goto(`/c/${cid}/character/new`);
+    const builder = fresh.locator('cn-character-builder');
+    await expect(builder.getByRole('heading', { name: 'Step 1 of 7 — Species' })).toBeVisible();
+    await expect(fresh.locator('html')).toHaveClass(/^(?!.*dark)/);
+    await expectNoSidewaysScroll(fresh, 'builder at the 200% proxy width');
+  } finally {
+    await fresh.close();
+  }
+});
