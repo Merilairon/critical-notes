@@ -66,3 +66,31 @@ export const emptyChoices = (): BuilderChoices => ({
   personality: '',
   playerUserId: null,
 });
+
+/** One ability-score change, applied key-wise against the latest state (see applyPatch). */
+export interface AbilityScoreDelta {
+  key: AbilityKey;
+  /** null clears the key (the select's "—"). */
+  score: number | null;
+}
+
+/**
+ * What a step emits to the builder: a choices patch, optionally carrying a single ability-score delta instead of a
+ * whole baseAbilities map. F1.3: a step's input can lag the builder's state by a change-detection tick, so a whole map
+ * rebuilt from the input wipes the keys set in between — the keyboard-only e2e flake lost scores that way while the
+ * DOM still showed them. A delta is applied against the latest state and cannot wipe anything.
+ */
+export type BuilderPatch = Partial<BuilderChoices> & { baseAbility?: AbilityScoreDelta };
+
+/** Apply one patch to the latest choices. A baseAbility delta is applied key-wise; everything else merges shallowly. */
+export function applyPatch(c: BuilderChoices, patch: BuilderPatch): BuilderChoices {
+  const { baseAbility, ...rest } = patch;
+  const next = { ...c, ...rest };
+  if (baseAbility) {
+    const baseAbilities = { ...next.baseAbilities };
+    if (baseAbility.score === null) delete baseAbilities[baseAbility.key];
+    else baseAbilities[baseAbility.key] = baseAbility.score;
+    next.baseAbilities = baseAbilities;
+  }
+  return next;
+}

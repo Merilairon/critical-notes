@@ -14,7 +14,7 @@ const EDITION_SELECTORS = [
 
 export default tseslint.config(
   {
-    ignores: ['5etools-data/**', 'var/**', '**/dist/**', '**/.angular/**', '**/node_modules/**', 'coverage/**', 'playwright-report/**', 'test-results/**'],
+    ignores: ['5etools-data/**', 'var/**', '**/dist/**', '**/.angular/**', '**/node_modules/**', 'coverage/**', 'playwright-report/**', 'test-results/**', 'test-artifacts/**'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

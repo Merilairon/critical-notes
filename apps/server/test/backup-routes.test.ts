@@ -808,18 +808,19 @@ describe('startup (design 11)', () => {
   it('the server refuses to start on an invalid BACKUP_DIR, before touching the data directory', async () => {
     const { spawnSync } = await import('node:child_process');
     const dir = mkdtempSync(join(fx.root, 'start-'));
-    const run = (backupDir: string) =>
-      spawnSync(process.execPath, ['--import', 'tsx', join(import.meta.dirname, '..', 'src', 'main.ts')], {
-        cwd: join(import.meta.dirname, '..'),
-        encoding: 'utf8',
-        timeout: 60_000,
-        env: { ...process.env, CN_SKIP_DOTENV: '1', DATA_DIR: dir, BACKUP_DIR: backupDir, PORT: '0', FIVETOOLS_SRC_PATH: join(dir, 'nope'), FIVETOOLS_IMG_PATH: join(dir, 'nope2') },
-      });
-    for (const bad of [dir, join(dir, 'uploads'), join(dir, 'uploads', 'sub')]) {
-      const r = run(bad);
-      expect(r.status, bad).toBe(1);
-      expect(r.stderr).toMatch(/Refusing to start: BACKUP_DIR/);
-      expect(await fsp.readdir(dir), 'nothing created').toEqual([]);
-    }
+    // F1.3 (H1.1 step 4): one spawn, not one per bad value. The spawn proves the startup WIRING (main.ts validates
+    // before ensureDataDirs, prints 'Refusing to start: BACKUP_DIR ...', exits 1); the value matrix itself (the data
+    // directory, inside uploads, inside the web build, 5etools, world-writable, symlinks) is tested in-process in
+    // backups.test.ts 'BACKUP_DIR and BACKUP_KEEP'. Three spawns of the whole server cost 7-9 s under load for no
+    // extra coverage; one costs about a third of that.
+    const r = spawnSync(process.execPath, ['--import', 'tsx', join(import.meta.dirname, '..', 'src', 'main.ts')], {
+      cwd: join(import.meta.dirname, '..'),
+      encoding: 'utf8',
+      timeout: 60_000,
+      env: { ...process.env, CN_SKIP_DOTENV: '1', DATA_DIR: dir, BACKUP_DIR: dir, PORT: '0', FIVETOOLS_SRC_PATH: join(dir, 'nope'), FIVETOOLS_IMG_PATH: join(dir, 'nope2') },
+    });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/Refusing to start: BACKUP_DIR/);
+    expect(await fsp.readdir(dir), 'nothing created').toEqual([]);
   }, 120_000);
 });

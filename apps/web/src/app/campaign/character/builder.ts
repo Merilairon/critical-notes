@@ -46,7 +46,7 @@ import {
   saveDraft,
   type DraftPayload,
 } from './builder-draft';
-import { emptyChoices, type BuilderChoices } from './builder-choices';
+import { applyPatch, emptyChoices, type BuilderChoices, type BuilderPatch } from './builder-choices';
 import { BldAbilities, BldAlignment, BldBackground, BldClass, BldDetails, BldEquipment, BldLanguages, BldOrigin, BldSpecies } from './builder-steps';
 
 /**
@@ -758,11 +758,11 @@ export class CharacterBuilder {
   // region choices changes and fetches
 
   /** One choice change (any step): patch the choices; the derived state recomputes from them alone. */
-  protected patch(patch: Partial<BuilderChoices>) {
+  protected patch(patch: BuilderPatch) {
     this.interacted = true;
     this.skipNextWrite = false;
     this.draftAlive = true;
-    this.choices.update((c) => ({ ...c, ...patch }));
+    this.choices.update((c) => applyPatch(c, patch));
   }
 
   /** A pick whose entity the browser has not fetched yet (class/species/background). */

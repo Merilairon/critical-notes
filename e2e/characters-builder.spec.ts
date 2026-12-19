@@ -93,15 +93,44 @@ async function assignStandardArray(builder: Locator, scores: [string, string][])
 }
 
 /**
- * Keyboard-only selection (C3.2's "keyboard-only completion"): arrows a focused native select until
- * the wanted label is chosen — no mouse, no `selectOption`. Reads the live selection between presses.
+ * Keyboard-only selection on a STATIC option list (the class select): arrows a focused native select until the wanted
+ * label is chosen — no mouse, no `selectOption`. Reads the live selection between presses. The list does not re-render
+ * while arrowing, so the read-then-press loop is deterministic here.
  */
-async function chooseByKeyboard(page: Page, select: Locator, label: string) {
+async function chooseByArrows(page: Page, select: Locator, label: string) {
   await select.focus();
   for (let i = 0; i < 30; i++) {
     const current = await select.evaluate((el: HTMLSelectElement) => el.selectedOptions[0]?.textContent ?? '');
     if (current === label) return;
     await page.keyboard.press('ArrowDown');
+  }
+  throw new Error(`the keyboard never reached "${label}"`);
+}
+
+/**
+ * Keyboard-only selection on a DYNAMIC option list (the six ability-score selects): types the label into a focused
+ * native select — the browser's type-ahead jumps to the option whose label starts with the typed text — and then
+ * verifies the live selection. No mouse, no `selectOption`.
+ *
+ * F1.3: the ability lists are re-rendered on every change (a score taken by one ability leaves the others' lists), so
+ * the old blind ArrowDown loop raced the app: a press could land on a stale option, the read-then-press loop walked a
+ * moving target, and a wrap-around press on the last option landed on "—" and deleted the score from the builder
+ * state — the run-4 full-suite flake left Dexterity unset while every selection call had returned success. Type-ahead
+ * matches by label, not position, so the re-rendered lists cannot move the target; the poll re-verifies after the
+ * re-render settles and re-types if a reset still occurred.
+ */
+async function chooseByTyping(page: Page, select: Locator, label: string) {
+  await select.focus();
+  const read = () => select.evaluate((el: HTMLSelectElement) => el.selectedOptions[0]?.textContent ?? '');
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await page.keyboard.type(label);
+    try {
+      await expect.poll(read, { timeout: 3000 }).toBe(label);
+      return;
+    } catch {
+      // a re-render reset the selection after the type-ahead: focus and type again
+      await select.focus();
+    }
   }
   throw new Error(`the keyboard never reached "${label}"`);
 }
@@ -212,8 +241,8 @@ test('keyboard-only completion: a whole build through arrows, Space, Enter and t
   const builder = await openBuilder(cid24);
   await expect(builder.getByRole('heading', { name: 'Step 1 of 5 — Class' })).toBeVisible();
 
-  // The class: a focused select, driven with ArrowDown until Fighter is the chosen option
-  await chooseByKeyboard(page, builder.getByLabel('Class'), 'Fighter');
+  // The class: a focused select with a static list, driven with ArrowDown until Fighter is the chosen option
+  await chooseByArrows(page, builder.getByLabel('Class'), 'Fighter');
   await expect(builder.getByText('Hit die d10')).toBeVisible();
   await builder.getByRole('button', { name: /Next: Origin/ }).focus();
   await page.keyboard.press('Enter');
@@ -233,7 +262,7 @@ test('keyboard-only completion: a whole build through arrows, Space, Enter and t
     ['Wisdom', '10'],
     ['Charisma', '12'],
   ] as [string, string][]) {
-    await chooseByKeyboard(page, builder.getByLabel(ability), score);
+    await chooseByTyping(page, builder.getByLabel(ability), score);
   }
   await expect(builder.getByText(/Totals:/)).toContainText('Strength 15');
 

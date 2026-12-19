@@ -30,3 +30,6 @@ test-results/
 
 # agent worktrees
 .claude/worktrees/
+
+# Kept e2e run artifacts (e2e/run-keep.sh, F1.3): dated folders with logs and traces — never commit (rules text)
+/test-artifacts/

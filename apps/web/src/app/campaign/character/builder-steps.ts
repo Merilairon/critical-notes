@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { ABILITY_KEYS as ENGINE_ABILITY_KEYS, signedNumber, type AbilityKey, type ClassicEquipmentLine } from '@cn/fivetools';
-import type { BuilderChoices } from './builder-choices';
+import type { BuilderChoices, BuilderPatch } from './builder-choices';
 import { fieldAnchor, fieldWarnings, technicallyInvalid, type RuleCheck } from './builder-check';
 import { equipmentEntryLabel, type EquipmentEntry } from './builder-content';
 import { featOptions, pointBuyOptions, pointBuySpent, poolOffering, standardLeftovers, type BackgroundStepModel, type ClassStepModel, type MethodRules, type PickOption, type SpeciesStepModel } from './builder-plan';
@@ -632,7 +632,7 @@ export class BldAbilities {
   readonly rules = input.required<MethodRules>();
   readonly check = input.required<RuleCheck>();
   readonly grantedLine = input('');
-  readonly changed = output<Partial<BuilderChoices>>();
+  readonly changed = output<BuilderPatch>();
   readonly rollScores = output<void>();
 
   protected readonly scoreKeys = SCORE_KEYS;
@@ -658,10 +658,10 @@ export class BldAbilities {
 
   protected score(key: AbilityKey, value: string) {
     const n = Number(value);
-    const base = { ...this.choices().baseAbilities };
-    if (value === '' || !Number.isInteger(n)) delete base[key];
-    else base[key] = n;
-    this.changed.emit({ baseAbilities: base });
+    // Emit the single-key delta, not a map rebuilt from this input: the input can lag the builder's state by a
+    // change-detection tick, and a whole-map emit replaces the state and wipes the keys set in between (F1.3:
+    // the keyboard-only e2e flake lost scores that way while the DOM still showed them).
+    this.changed.emit({ baseAbility: { key, score: value === '' || !Number.isInteger(n) ? null : n } });
   }
 
   protected label(key: string) {
