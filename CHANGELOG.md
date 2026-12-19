@@ -577,7 +577,10 @@ What to test:
 The changes in 1.0.0 are listed in the draft above, under "Unreleased". A release candidate publishes only the tag
 `1.0.0-rc.1`; it does not move `1.0` or `latest`.
 
-[Unreleased]: https://github.com/Merilairon/critical-notes/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/Merilairon/critical-notes/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/Merilairon/critical-notes/compare/v1.3.3...v1.5.0
+[1.3.3]: https://github.com/Merilairon/critical-notes/compare/v1.3.2...v1.3.3
+[1.3.2]: https://github.com/Merilairon/critical-notes/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/Merilairon/critical-notes/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/Merilairon/critical-notes/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/Merilairon/critical-notes/compare/v1.1.2...v1.2.0
