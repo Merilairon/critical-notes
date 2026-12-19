@@ -86,17 +86,37 @@ previous value control).
 3. **Target size (WCAG 2.5.8, AA).** The ✕ button is **10 x 16 px** on a fine pointer at 1440 px, below 24 x 24. It
    passes through the spacing exception: no other target lies within a 24 px circle centred on it (measured, 0 hits).
    With a coarse pointer or at 500 px it is **44 x 44** (`touch:` variant). Passes; fragile if neighbours move.
-4. **Contrast at rest (WCAG 1.4.11 Non-text Contrast, AA), Moderate.** The ✕ is `opacity-40`: about 1.77:1 against
-   white until hover or focus, which **fails 1.4.11 (needs 3:1)** (touch is full opacity). It is the only visible cue for the delete control. Suggest
-   `opacity-70` or more (3:1 or better). Not changed here (outside the unconfirmed-delete question).
+4. **Contrast at rest (WCAG 1.4.11 Non-text Contrast, AA), Moderate — resolved by F1.1.** The ✕ was `opacity-40`:
+   about 1.77:1 against white until hover or focus, which **failed 1.4.11 (needs 3:1)**. F1.1 raised the resting
+   color to the `--control` token at full opacity, measured in the browser (e2e/properties-keyboard.spec.ts,
+   "the resting delete ✕ measures at least 3:1"): **4.11:1 light, 3.56:1 dark**. Hover (accent), keyboard focus
+   (accent plus the global 2 px `:focus-visible` outline) and the 44 px touch target are unchanged.
 5. Focus ring: with keyboard focus the ✕ has a solid 2 px accent outline (offset 2 px) and goes to full opacity. Passes
    (an earlier reading of `outline: none` came from script focus, which is not `:focus-visible`).
 
 ## Follow-ups (not built)
 
 - Undo or trash for property definitions (finding 1).
-- Raise the rest opacity of the ✕ (finding 4): the ~1.77:1 rest contrast fails 1.4.11.
 - Count affected pages in the dialog text.
 - **MCP `delete_property` deletes without an in-app confirmation** (only the client-side `destructive` hint).
+
+## Icon-only control survey (F1.1)
+
+The resting-opacity pattern (`opacity-40` on an icon-only button at rest) existed only on the property delete ✕;
+that is the control F1.1 fixed. Checked and deliberately not fixed:
+
+- Other ✕ controls already meet contrast at rest: the ref-picker "Clear" ✕ (`text-muted`,
+  `apps/web/src/app/campaign/ref-picker.ts`), the stat-block remove `.cn-stat-remove` (`var(--muted)`,
+  `apps/web/src/styles.css`), the character builder/sheet ✕ buttons (`text-muted hover:text-accent`).
+- Conditional disabled/busy opacity (WCAG 1.4.11 exempts inactive components): `sources-panel.ts:33` and
+  `settings.ts:70` (unselectable source), `campaign-list.ts:17` (importing), `trash.ts:72/75`,
+  `deleted-properties.ts:41/42`, `template-trash.ts` (aria-disabled while busy), `admin/*`, `account/*`,
+  `auth/login.ts:26`, `auth/reset.ts:72` (aria-disabled while busy), `play/block-views.ts:159` (disabled award),
+  `homebrew/source-page.ts:82` (deleted entry), `homebrew/forms/entity-form.ts:179-180`,
+  `homebrew/entries-editor.ts:67-68`, `homebrew/entity-editor.html:31,62`, `templates/template-editor.html:36`,
+  `play/encounter-builder.html:122` (all disabled or conditional).
+- Noted for a future WCAG 1.4.3 (text contrast) pass — text, not an icon-only control, and outside F1.1's scope:
+  `apps/web/src/app/reference/statblocks/class-view.html:68` (`opacity-70` at rest on the subclass-source text
+  span, worst case about 4.97:1).
   Recommendation for the Product Manager and owner to decide: require an explicit `confirm: true` argument (or the
   property label) in the tool, or keep the tool off by default. Not changed in H1.3; done in S1.5 (`confirm: true`).

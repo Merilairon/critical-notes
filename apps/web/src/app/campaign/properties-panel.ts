@@ -33,7 +33,7 @@ const TYPE_LABELS: Record<PropertyType, string> = {
           <span class="min-w-0 [overflow-wrap:anywhere]">{{ def.label }}</span>
           @if (def.dmOnly) {<span title="DM only" aria-label="DM only">🔒</span>}
           @if (manage()) {
-            <button type="button" class="cn-edit-only ml-auto inline-flex items-center justify-center text-xs opacity-40 hover:text-accent hover:opacity-100 focus:opacity-100 touch:min-h-[44px] touch:min-w-[44px] touch:opacity-100" (click)="removeDef(def)" [attr.aria-label]="'Delete property ' + def.label">✕</button>
+            <button type="button" class="cn-edit-only ml-auto inline-flex items-center justify-center text-xs text-control hover:text-accent focus:text-accent touch:min-h-[44px] touch:min-w-[44px]" (click)="removeDef(def)" [attr.aria-label]="'Delete property ' + def.label">✕</button>
           }
         </div>
         <div class="min-w-0">

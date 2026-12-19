@@ -78,4 +78,16 @@ describe('PropertiesPanel', () => {
     select.dispatchEvent(new Event('change'));
     expect(emitted).toEqual([{ traits: ['brave', 'loyal'] }, { traits: null }, { mood: null }]);
   });
+
+  it('pins the delete ✕ resting style (F1.1): the --control token at full opacity, never the old opacity-40', () => {
+    const { el } = setup({});
+    const button = el.querySelector<HTMLButtonElement>('button[aria-label="Delete property mood"]')!;
+    // --control is the token designed for 3:1 on every surface in both themes (styles.css); the measured
+    // browser evidence lives in e2e/properties-keyboard.spec.ts ("the resting delete ✕ measures at least 3:1")
+    expect(button.classList.contains('text-control')).toBe(true);
+    expect([...button.classList].some((c) => c.startsWith('opacity-'))).toBe(false);
+    expect(button.classList.contains('hover:text-accent')).toBe(true);
+    expect(button.classList.contains('touch:min-h-[44px]')).toBe(true);
+    expect(button.classList.contains('touch:min-w-[44px]')).toBe(true);
+  });
 });

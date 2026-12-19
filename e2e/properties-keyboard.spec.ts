@@ -3,8 +3,8 @@
  * so no single key press or click may remove one: it takes the app's own dialog open AND focus moved to its confirm button.
  * Findings and the keyboard table: docs/qa/properties-keyboard.md.
  */
-import { expect, test, type Page } from '@playwright/test';
-import { api, confirmDialog, sharedPage } from './support';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { api, confirmDialog, sharedPage, watch } from './support';
 
 const shared = sharedPage();
 let campaignId: string, pageId: string, moodId: string;
@@ -21,6 +21,66 @@ test('a campaign with a page and two properties', async () => {
   await page.goto(`/c/${campaignId}/p/${pageId}`);
   await page.locator('summary', { hasText: 'Properties' }).click();
   await expect(page.locator('select[aria-label=Mood]')).toBeVisible();
+});
+
+/** The WCAG contrast of a control's rendered color against its first opaque ancestor background, blended through
+ * the whole opacity chain (the old opacity-40 failed exactly here). Measured in the browser, not calculated. */
+async function measureContrast(button: Locator) {
+  return button.evaluate((el) => {
+    const parse = (c: string) => {
+      const match = c.match(/rgba?\(([^)]+)\)/);
+      if (!match) return null;
+      const p = match[1]!.split(',').map((x) => parseFloat(x));
+      return { r: p[0]!, g: p[1]!, b: p[2]!, a: p.length > 3 ? p[3]! : 1 };
+    };
+    const lum = (c: { r: number; g: number; b: number }) => {
+      const f = (v: number) => {
+        v /= 255;
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+      };
+      return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+    };
+    let bg: { r: number; g: number; b: number; a: number } | null = null;
+    for (let n = el.parentElement; n && !bg; n = n.parentElement) {
+      const c = parse(getComputedStyle(n).backgroundColor);
+      if (c && c.a === 1) bg = c;
+    }
+    if (!bg) throw new Error('no opaque background ancestor');
+    const fg = parse(getComputedStyle(el).color)!;
+    let opacity = fg.a;
+    for (let n: Element | null = el; n; n = n.parentElement) opacity *= parseFloat(getComputedStyle(n).opacity);
+    const eff = { r: fg.r * opacity + bg.r * (1 - opacity), g: fg.g * opacity + bg.g * (1 - opacity), b: fg.b * opacity + bg.b * (1 - opacity) };
+    const l1 = lum(eff);
+    const l2 = lum(bg);
+    return { ratio: (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05), color: getComputedStyle(el).color, opacity, surface: `rgb(${bg.r}, ${bg.g}, ${bg.b})` };
+  });
+}
+
+test('the resting delete ✕ measures at least 3:1 against its surface in both themes (F1.1, WCAG 1.4.11)', async () => {
+  // The fresh pages share this context's localStorage, so the shared page's theme is put back afterwards
+  const previousTheme = await shared.page.evaluate(() => localStorage.getItem('cn.theme'));
+  const errors: string[] = [];
+  try {
+    for (const theme of ['light', 'dark'] as const) {
+      const fresh = watch(await shared.page.context().newPage(), errors);
+      try {
+        // The app JSON-stringifies its storage values (storage.ts), so the theme must be written quoted
+        await fresh.addInitScript((t) => localStorage.setItem('cn.theme', JSON.stringify(t)), theme);
+        await fresh.goto(`/c/${campaignId}/p/${pageId}`);
+        await fresh.locator('summary', { hasText: 'Properties' }).click();
+        const button = deleteButton(fresh, 'Mood');
+        await expect(button).toBeVisible();
+        const m = await measureContrast(button);
+        test.info().annotations.push({ type: 'contrast', description: `${theme}: ${m.ratio.toFixed(2)}:1 (${m.color} at opacity ${m.opacity} on ${m.surface})` });
+        expect(m.ratio, `${theme} theme: ${m.color} at opacity ${m.opacity} on ${m.surface}`).toBeGreaterThanOrEqual(3);
+      } finally {
+        await fresh.close();
+      }
+    }
+  } finally {
+    await shared.page.evaluate((t) => (t === null ? localStorage.removeItem('cn.theme') : localStorage.setItem('cn.theme', t)), previousTheme);
+  }
+  expect(errors, 'no browser errors on the measured pages').toEqual([]);
 });
 
 test('stray Tab, arrow, Enter and Space keys inside the panel delete nothing; every dialog they open is cancelled before the next key', async () => {
