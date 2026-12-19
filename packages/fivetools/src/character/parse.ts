@@ -63,29 +63,70 @@ export function nameSourceRef(kind: keyof typeof KINDS, name: string, source: st
   };
 }
 
+/** One `{@tag …}` occurrence found by the linear scanner (CodeQL #15–17: the old regexes backtracked polynomially). */
+interface TagSpan {
+  /** The tag name — the word after `{@` (no whitespace, `{` or `}`; real tag names never contain them). */
+  name: string;
+  /** The inner text, up to the terminator. */
+  inner: string;
+  /** Index just past the terminator. */
+  end: number;
+}
+
+const isWs = (ch: string | undefined): boolean => ch !== undefined && /\s/.test(ch);
+
+/**
+ * Scans `{@tag …}` occurrences left to right in one pass over the string — strictly linear, no
+ * backtracking (the old regexes were quadratic on repeated `{@` or space runs; CodeQL #15–17).
+ * `innerStopsAtPipe` selects the terminator set: tagText/tagTexts stop the inner text at the first
+ * `|` or `}`; tagRefs stops it at the first `}` only (its inner text carries the `name|source` args).
+ * When the inner scan reaches the end of the string with no terminator, no later `{@` can match
+ * either (its terminator would have to lie in the same tail), so the scan stops there.
+ */
+function scanTags(value: string, innerStopsAtPipe: boolean): TagSpan[] {
+  const out: TagSpan[] = [];
+  let i = 0;
+  while (i < value.length) {
+    const start = value.indexOf('{@', i);
+    if (start < 0) break;
+    let j = start + 2;
+    const nameStart = j;
+    while (j < value.length && !isWs(value[j]) && value[j] !== '{' && value[j] !== '}') j++;
+    if (j === nameStart || j >= value.length || !isWs(value[j])) {
+      i = start + 1; // no name, or no whitespace after it: not a tag here; try the next `{@`
+      continue;
+    }
+    const name = value.slice(nameStart, j);
+    while (j < value.length && isWs(value[j])) j++;
+    const innerStart = j;
+    while (j < value.length && value[j] !== '}' && (!innerStopsAtPipe || value[j] !== '|')) j++;
+    if (j >= value.length) break; // no terminator in the tail: no later position can match either
+    out.push({ name, inner: value.slice(innerStart, j), end: j + 1 });
+    i = j + 1;
+  }
+  return out;
+}
+
 /** Extracts `{@tag …}`'s inner text (first arg) from a string, or null when no tag is present. */
 export function tagText(value: string): string | null {
-  const m = value.match(/\{@[^ ]+\s+([^}|]*)(\||\})/);
-  return m && m[1] ? m[1] : null;
+  const span = scanTags(value, true)[0];
+  return span && span.inner ? span.inner : null;
 }
 
 /** All `{@tag …}` inner texts of a string (used to pull item names out of proficiency strings). */
 export function tagTexts(value: string): string[] {
-  const out: string[] = [];
-  const re = /\{@[^ }]+\s+([^}|]+)(\||\})/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(value))) if (m[1]) out.push(m[1]);
-  return out;
+  return scanTags(value, true)
+    .map((span) => span.inner)
+    .filter((inner) => inner !== '');
 }
 
 /** Full `{@tag name|source…}` tags of a string, parsed into refs of `kind` (source defaults per tag). */
 export function tagRefs(value: string, kind: keyof typeof KINDS): { name: string; source: string; uid: string }[] {
   const out: { name: string; source: string; uid: string }[] = [];
-  const re = /\{@([^ }]+)\s+([^}]+)\}/g;
-  let m: RegExpExecArray | null;
   const def = KINDS[kind];
-  while ((m = re.exec(value))) {
-    const parsed = parseEntityTag(m[1]!, splitTagArgs(m[2]!));
+  for (const span of scanTags(value, false)) {
+    if (!span.inner) continue;
+    const parsed = parseEntityTag(span.name, splitTagArgs(span.inner));
     if (!parsed || parsed.kind !== def.kind) continue;
     out.push({ name: parsed.name, source: parsed.source, uid: `${parsed.kind}:${parsed.identity}` });
   }

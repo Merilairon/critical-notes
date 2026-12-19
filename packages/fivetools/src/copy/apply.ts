@@ -229,7 +229,9 @@ function applyMod(copyTo: JsonObject, copyFrom: JsonObject, modInfo: unknown, pr
     case 'scalarAddHit':
       return modScalarAddInTags(copyTo, m, path, /{@hit ([-+]?\d+)}/g, (n) => `{@hit ${n}}`);
     case 'scalarAddDc':
-      return modScalarAddInTags(copyTo, m, path, /{@dc (\d+)(?:\|[^}]+)?}/g, (n) => `{@dc ${n}}`);
+      // The source part excludes `|` (CodeQL #18): with `[^}]` the greedy scan ran to the end of the
+      // string at every `{@dc ` position, quadratic on repeated `{@dc 0|` with no closing brace.
+      return modScalarAddInTags(copyTo, m, path, /{@dc (\d+)(?:\|[^}|]+)?}/g, (n) => `{@dc ${n}}`);
     default:
       throw new Error(`Unhandled mode "${String(m.mode)}"`);
   }
