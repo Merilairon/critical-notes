@@ -1050,7 +1050,7 @@ A character is built under **one ruleset**, recorded on the sheet, and keeps it.
 
 These come from the 1.3.1 certification (G3.1). They are small, independent of the character work, and run in wave 9 or 10 with the other UI and test tasks.
 
-### [ ] Task F1.1: Make the property delete button readable
+### [x] Task F1.1: Make the property delete button readable
 **Owner**: Frontend Developer · **QA**: Accessibility Auditor, Evidence Collector
 **Description**: Found by H1.3: the "Delete property" ✕ in the Properties panel is drawn at 40% opacity at rest, about 1.77:1 against its background, which fails WCAG 1.4.11 (3:1 for interface components). Raise it so the resting icon meets 3:1 in the light and dark themes (without making it louder than the neighbouring controls), keep the hover and keyboard-focus styles, and keep the tap target at 44 px on touch. Check the other icon-only controls in the same panel and the other campaign panels for the same opacity pattern and list (do not fix outside the Properties panel without a note) any that fail.
 **Acceptance Criteria**: the resting ✕ measures at least 3:1 in both themes (measured in the browser, not calculated); axe has no new violation; a unit spec or style check pins the class; the H1.3 spec still passes
