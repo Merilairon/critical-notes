@@ -213,9 +213,18 @@ N13, N18, N19 and N20 are one release: [PROJECT.md §6c](PROJECT.md#6c-release-1
 | **1.0, 1.1.x, 1.2.0** | Shipped 2026-10-16 to 2026-10-22: 1.0 as above; 1.1.0 to 1.2.0 were follow-ups (sign out other sessions, accessibility, keyboard block menu), not the themes below | M1–M6, then post-1.0 follow-ups |
 | **1.3** | Prep and play loop | N1 page history, N3 reveal to players, I1 keep hidden links, I3 tracker additions, I2 query views |
 | **1.3.1** | Hardening and follow-ups | Player-merge hardening (I1 follow-ups), cheaper queries (I2 follow-ups), offline-gap toast (N3 follow-up), test health |
-| **1.4** | Stay in sync | N2 activity feed, N4 generators, I4 merge on conflict, I5 player snippets, I10 onboarding |
 | **1.5** | Characters | N13 sheet, N18 builder, N19 level-up, N20 PDF export (2014 and 2024) |
-| **Later** | Grow | N5 OAuth for MCP, N6 maps, N7 calendar, N8 graph, N9 shared dice, N10 co-editing, N11 SRD-only mode, then P3 items as demand shows |
+| **1.5.1** | Character follow-ups | C3.4 rests and resources, C6.1 MCP tools for characters, plus the follow-ups filed from 1.5 (settings-page toggle, phone target size, layout figure re-measure, G4.3 first-evening test) |
+| **1.7** | Stay in sync | N2 activity feed, N4 generators, I4 merge on conflict, I5 player snippets, I10 onboarding (moved from 1.4 on 2026-12-19) |
+| **1.8** | Play together live | N9 shared dice log, N10 real-time co-editing and presence, N15 offline reading |
+| **1.9** | Campaign atlas | N6 interactive maps, N7 timeline and calendar, N8 relationship graph |
+| **1.10** | AI assistants | N5 OAuth for MCP, N12 session recap helper, I16 MCP Markdown underline/highlight, plus MCP restore for templates and encounters (audit follow-up) |
+| **1.11** | Rules and content depth | I12 homebrew class forms, I13 magic variant expansion, I14 edition change for class features, I17 DMG 2014 "ignore weaker monsters" option, plus the tracker P2 extras (deferred from I3) and tracker-rules doc completion (audit follow-ups) |
+| **1.12** | Export and portability | N17 export to a VTT, I15 trackers in campaign export |
+| **1.13** | Hosting, scale and reach | N11 SRD-only mode (legal review first), N14 Postgres at run time, N16 translations, plus backup/restore ops follow-ups and platform test gaps (audit follow-ups) |
+| **1.14** | Polish and accessibility | I6 template version history, I7 variant inherited values, I8 upload thumbnails, I9 campaign covers, I18 gallery in the "/" menu, I11 full accessibility audit, plus UI/a11y fixes and device test gaps (audit follow-ups) |
+| **1.15** | Security hardening | Audit follow-ups: player projection of playerUserId, download lockout and limiter, audit path leak, restore admin lock-out guard, templates link visibility |
+| **1.16** | Hardening and follow-ups | Audit follow-ups: trash/purge/template correctness, builder emit pattern, functional test gaps, Q9 named page versions (deferred from N1) |
 
 Order inside a release follows the tables. A data-loss or secret-leak bug interrupts any release.
 

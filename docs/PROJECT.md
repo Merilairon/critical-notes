@@ -20,9 +20,19 @@
 | **1.3.1** | Hardening and follow-ups | Rest of the player-merge hardening (I1.6, S1.1, S1.2), stream and history-panel follow-ups (S1.3, S1.4), cheaper queries (I2.4 to I2.7), offline-gap toast (N3.6), test health (H1.1 to H1.3, H1.5) | 15 tasks (14 plus the gate), 4 waves (§6b) |
 | **1.3.2** | Emergency security release | 27 open GitHub alerts (21 Dependabot, 6 CodeQL) on `main`: 2 critical, 11 high (verified against the live lists 2026-12-15, §6e.0); no product change | 6 tasks, 3 waves (§6e); shipped 2026-12-15 |
 | **1.3.3** | Safer deletes | Confirmation for the remaining destructive AI-assistant tools, and restore for deleted property definitions | 2 tasks, 2 waves (§6d); planned 2026-11-01, renumbered from 1.3.2 the same day |
-| **1.4** | Stay in sync | N2, N4, I4, I5, I10 | Assigned, broken down when scheduled (§7) |
 | **1.5** | Characters | N13 sheet, N18 builder, N19 level-up, N20 PDF export (2014 and 2024) | 35 tasks (33 plus 2 stretch), 10 waves (§6c); planned 2026-10-26, four carry-over tasks (F1.1 to F1.4) added 2026-11-01 |
-| **Later** | Grow | N5–N12, N14–N17, I6–I18 | Assigned, broken down when scheduled (§7) |
+| **1.5.1** | Character follow-ups | C3.4 rests and resources, C6.1 MCP tools for characters, and the four follow-ups filed from 1.5 (§6g) | Planned 2026-12-19; broken down when scheduled (§6g) |
+| **1.6** | Character-sheet PDF layout revision | Layout re-done against the owner's sample PDF; the C5.2 renderer and C5.3 route contracts inherited (§6f) | Commissioned 2026-12-16; blocked on the owner's sample PDF (§6f) |
+| **1.7** | Stay in sync | N2, N4, I4, I5, I10 | Assigned, broken down when scheduled (§7); moved from 1.4 on 2026-12-19 |
+| **1.8** | Play together live | N9 shared dice log, N10 real-time co-editing and presence, N15 offline reading | Assigned, broken down when scheduled (§7); grouped from Later on 2026-12-19 |
+| **1.9** | Campaign atlas | N6 interactive maps, N7 timeline and calendar, N8 relationship graph | Assigned, broken down when scheduled (§7); grouped from Later on 2026-12-19 |
+| **1.10** | AI assistants | N5 OAuth for the MCP endpoint, N12 session recap helper, I16 underline/highlight through MCP Markdown, plus audit follow-up: MCP restore for templates and encounters (§7) | Assigned, broken down when scheduled (§7); grouped from Later on 2026-12-19 |
+| **1.11** | Rules and content depth | I12 homebrew class forms, I13 magic variant expansion, I14 edition change for class features, I17 DMG 2014 "ignore weaker monsters" option, plus audit follow-ups: the tracker P2 extras and tracker-rules doc completion (§7) | Assigned, broken down when scheduled (§7); grouped from Later on 2026-12-19 |
+| **1.12** | Export and portability | N17 export to a VTT, I15 trackers in campaign export | Assigned, broken down when scheduled (§7); grouped from Later on 2026-12-19 |
+| **1.13** | Hosting, scale and reach | N11 SRD-only mode, N14 Postgres at run time, N16 translations, plus audit follow-ups: backup/restore ops items and platform test gaps (§7) | Assigned, broken down when scheduled (§7); grouped from Later on 2026-12-19 |
+| **1.14** | Polish and accessibility | I6 template version history UI, I7 variant inherited values, I8 upload thumbnails, I9 campaign covers, I18 gallery in the "/" menu, I11 full accessibility audit, plus audit follow-ups: UI and accessibility fixes and device test gaps (§7) | Assigned, broken down when scheduled (§7); grouped from Later on 2026-12-19 |
+| **1.15** | Security hardening | Audit follow-ups (§7): player projection of `playerUserId`, download lockout and limiter budget, audit-log path leak, restore admin lock-out guard, templates link for non-GMs | Assigned, broken down when scheduled (§7); filed from the done-note audit 2026-12-19; the owner can pull this release forward |
+| **1.16** | Hardening and follow-ups | Audit follow-ups (§7): trash/purge/template correctness, the builder emit pattern, functional test gaps, Q9 named page versions | Assigned, broken down when scheduled (§7); filed from the done-note audit 2026-12-19 |
 
 **Technical stack (exact):** pnpm 11 monorepo, TypeScript 6.0.3, Node 24. Server: Hono, Drizzle ORM on better-sqlite3 (Postgres mirror schema), zod 4, `@modelcontextprotocol/server` 2.3.1. Web: Angular 22 (standalone, signals, zoneless, `httpResource`), Tailwind v4, TipTap v3. Tests: Vitest (unit/API), Playwright (`e2e/`, system Chrome, real 5etools data). Delivery: esbuild server bundle, Docker (non-root), docker-compose.
 
@@ -986,7 +996,7 @@ A character is built under **one ruleset**, recorded on the sheet, and keeps it.
 
 ### [ ] Task C3.4 (stretch): Rests and resources
 **Owner**: Frontend Developer · **QA**: Evidence Collector, Game Designer
-**Moved to §7 (backlog) on 2026-12-19, wave 9 wrap-up:** the owner has not agreed to the stretch and C7.2 was still open, so per this task's own condition it moves to the backlog; the task text stays here. The owner can pull it back into a release at any time.
+**Moved to §7 (backlog) on 2026-12-19, wave 9 wrap-up** (the owner had not agreed to the stretch and C7.2 was still open), **then scheduled into release 1.5.1 (§6g) on 2026-12-19 at the owner's request**; the task text stays here.
 **Description**: Spend and recover spell slots, hit dice and a few common class resources with Short rest and Long rest buttons, as the ruleset defines recovery. Only if all other C-tasks are done and the owner agrees; otherwise moved to the backlog.
 **Depends on**: C3.1
 
@@ -1030,7 +1040,7 @@ A character is built under **one ruleset**, recorded on the sheet, and keeps it.
 
 ### [ ] Task C6.1 (stretch): MCP tools for characters
 **Owner**: MCP Builder · **QA**: API Tester, Application Security Engineer
-**Moved to §7 (backlog) on 2026-12-19, wave 9 wrap-up:** the owner has not agreed to the stretch and C7.2 was still open, so per the release's ground rule it moves to the backlog; the task text stays here. The owner can pull it back into a release at any time.
+**Moved to §7 (backlog) on 2026-12-19, wave 9 wrap-up** (the owner had not agreed to the stretch and C7.2 was still open), **then scheduled into release 1.5.1 (§6g) on 2026-12-19 at the owner's request**; the task text stays here.
 **Description**: `get_character_sheet` (read, same projection as the web) and `level_up_character` (write; goes through the same validator, so an assistant cannot create an illegal character); allowlist exactly the routes needed; the PDF route stays off the allowlist.
 **Acceptance Criteria**: tools appear for the right token scopes; a player token reaches only that player's character; the crawl is extended; a write that breaks a rule returns the validator's error list
 **Depends on**: C2.2
@@ -1119,9 +1129,9 @@ These come from the 1.3.1 certification (G3.1). They are small, independent of t
 | 5 | C1.3, then C1.4 |
 | 6 | C2.2, then C2.3 |
 | 7 | C3.1, C5.3 (then C3.2 once C3.1 is merged: same folder) |
-| 8 | C3.3, C4.1, C5.4, C6.1 (stretch — moved to §7 on 2026-12-19, owner not agreed) |
-| 9 | C4.2, C3.4 (stretch — moved to §7 on 2026-12-19, owner not agreed), C7.1, F1.1, F1.2, F1.3, F1.4 |
-| 10 | C7.2, G4.1, G4.2, G4.3 (gap accepted by the owner in writing 2026-12-19 — not run, follow-up in §7), then G4.4 |
+| 8 | C3.3, C4.1, C5.4, C6.1 (stretch — moved to §7 on 2026-12-19, then scheduled in 1.5.1, §6g) |
+| 9 | C4.2, C3.4 (stretch — moved to §7 on 2026-12-19, then scheduled in 1.5.1, §6g), C7.1, F1.1, F1.2, F1.3, F1.4 |
+| 10 | C7.2, G4.1, G4.2, G4.3 (gap accepted by the owner in writing 2026-12-19 — not run, follow-up scheduled in 1.5.1, §6g), then G4.4 |
 
 **Starting the pipeline.** "Activate Agents Orchestrator. Spec: `docs/PRD.md` (after C0.1). Task list: `docs/PROJECT.md` §6c. Run Release 1.5, wave by wave, and stop after wave 2 for the owner's decisions D8 to D12." Rules for every agent are §4; the §3 flow applies (owner, Code Reviewer, QA, three tries, escalate). Waves 1 and 2 are documents: no code, so their QA agents read and challenge them rather than run a gate.
 
@@ -1286,9 +1296,20 @@ Added 2026-12-16 at the owner's request, from the C5.4 print check. **Theme:** t
 
 **Blocked on:** the owner's sample PDF as the design reference. Once it arrives, the Senior Project Manager writes the execution plan (`docs/plans/1.6.md`), the layout revision is specified against the sample, and the Legal Compliance Checker re-signs the result (C0.2's rule stands: the shipped layout must remain original, never the WotC form, and the footer stays on every page). The C5.2 renderer contract (determinism, the glyph gate, the byte budget) and the C5.3 route contract (headers, rate and time limits, the MCP exclusion) are inherited unchanged; only `docs/design/character-sheet-pdf.md`, the renderer's layout code and its golden-image evidence are re-done.
 
+## 6g. Release 1.5.1: Character follow-ups (planned)
+
+Added 2026-12-19 at the owner's request: the wave 9 stretch tasks and the follow-ups filed from release 1.5 ship together as a minor release in the 1.5 line, before 1.6 (the commissioned PDF layout revision, §6f) and 1.7 (Stay in sync, moved from 1.4). **Plan only at this point: the Senior Project Manager breaks these into tasks at the start of the release; the §3 flow applies.**
+
+Scope:
+- **C3.4 (rests and resources)** and **C6.1 (MCP tools for characters)** — the wave 9 stretch tasks, moved to the backlog on 2026-12-19 because the owner had not agreed to them and C7.2 was still open, now scheduled by the owner. Full task text in §6c (C3.4: owner Frontend Developer, QA Evidence Collector and Game Designer, depends on C3.1; C6.1: owner MCP Builder, QA API Tester and Application Security Engineer, depends on C2.2).
+- **Settings-page toggle for `playersCanCreateCharacters`** (filed from C7.2 QA, 2026-12-19): the campaign setting that switches player character building off is **API-only** — `PATCH /api/campaigns/:cid` behind `requireDm` — with no control on the campaign settings page. The task is the settings-page toggle; the Product Manager breaks it down.
+- **Phone target-size treatment for the facet form's inline reference links** (filed from the G4.2 accessibility pass, 2026-12-19): the class, species, background and subclass links are secondary text links **under 44 px on a phone** (measured 46–93 × 20 px during C7.1; the phone e2e legs skip `cn-facet-form` for target size). Owner: Frontend Developer, QA: Accessibility Auditor.
+- **§14.2 editor-distance layout figure re-measure** (filed from C7.1): re-measure with the sheet's tracking band in place. Owner: Frontend Developer.
+- **G4.3 first-evening test** (filed 2026-12-19): not run in 1.5 — the owner accepted the gap in writing and directed the release to G4.4. Three outside players, timed, `docs/qa/character-first-evening.md`, before or at the first external demo. Owner: UX Researcher, QA: Product Manager; the owner arranges the people.
+
 ## 7. Backlog: assigned, broken down when scheduled
 
-The Senior Project Manager breaks these into tasks at the start of their release. N13 (character sheet depth) moved to release 1.5 (§6c) on 2026-10-26.
+The Senior Project Manager breaks these into tasks at the start of their release. N13 (character sheet depth) moved to release 1.5 (§6c) on 2026-10-26. N2, N4, I4, I5 and I10 moved from release 1.4 to release 1.7 on 2026-12-19 (1.4 is unassigned; 1.6 is the commissioned PDF layout revision, §6f). C3.4, C6.1 and the four follow-ups filed from release 1.5 moved to release 1.5.1 (§6g) on 2026-12-19. The remaining items are grouped into releases 1.8 to 1.14 on 2026-12-19 (grouping in the §1 table, by theme and lead overlap); no backlog item is left without a release. Each release gets its §-section when the Senior Project Manager starts breaking it down, as with 1.7. The done-note audit follow-ups (table below) are scheduled into releases 1.10 to 1.16.
 
 | PRD | Item | Lead | With | QA |
 |---|---|---|---|---|
@@ -1323,13 +1344,61 @@ The Senior Project Manager breaks these into tasks at the start of their release
 | I17 | DMG 2014 "ignore weaker monsters" option | Game Designer → Frontend Developer | | Evidence Collector |
 | I18 | Gallery in the "/" menu | Frontend Developer | | Evidence Collector |
 
-Moved here from release 1.5 (§6c) on 2026-12-19, wave 9 wrap-up: **C3.4 (rests and resources)** and **C6.1 (MCP tools for characters)**, both stretch tasks — the owner has not agreed to them and C7.2 was still open, so per their own condition they move to the backlog. Their full task text stays in §6c (marked "Moved to §7"); the owner can pull either back into a release at any time.
+Moved to release 1.5.1 (§6g) on 2026-12-19 at the owner's direction: **C3.4 (rests and resources)** and **C6.1 (MCP tools for characters)** (the wave 9 stretch tasks; full task text in §6c), the `playersCanCreateCharacters` settings-page toggle, the phone target-size treatment for the facet form's inline reference links, the §14.2 editor-distance figure re-measure, and the G4.3 first-evening test. Their full descriptions moved with them to §6g.
 
-Also filed from release 1.5 (C7.2 QA, 2026-12-19): the campaign setting `playersCanCreateCharacters` (switch player character building off) is **API-only** — `PATCH /api/campaigns/:cid` behind `requireDm` — with no control on the campaign settings page. The follow-up is a settings-page toggle; the Product Manager breaks it down when scheduled.
+### Done-note audit follow-ups (filed 2026-12-19)
 
-Also filed from release 1.5 (G4.2 accessibility pass, 2026-12-19): the facet form's inline reference links (class, species, background, subclass) are secondary text links **under 44 px on a phone** (measured 46–93 × 20 px during C7.1; the phone e2e legs skip `cn-facet-form` for target size). The follow-up is a phone target-size treatment for those links — owner: Frontend Developer, QA: Accessibility Auditor. The §14.2 editor-distance layout figure also still needs re-measuring with the sheet's tracking band in place (filed from C7.1; owner: Frontend Developer).
+Every follow-up, "not built", "not tested" and "deferred" mention in the §5, §6 and §6b done-notes was audited on 2026-12-19 against task ticks, CHANGELOG.md, STATUS.md, the QA docs and the code. Most were already implemented or formally decided (accepted gaps and known limits are recorded in STATUS.md; routed tasks such as S1.1–S1.4, S2.1–S2.2, F1.1–F1.4, H1.1–H1.6, M2.5–M3.7, I2.4–I2.7 and N3.6 all closed) — those are not listed here. The open ones are scheduled below by release; the Senior Project Manager breaks them into tasks at the start of their release and assigns leads and QA then. The Source column names the task whose done-note filed the item.
 
-Also filed from release 1.5 (G4.3, 2026-12-19): the **first-evening test was not run** — the owner accepted the gap in writing and directed the release to G4.4. The follow-up is the G4.3 test itself (three outside players, timed, `docs/qa/character-first-evening.md`) before or at the first external demo — owner: UX Researcher, QA: Product Manager; the owner arranges the people.
+| Release | Item | Source (done-note) |
+|---|---|---|
+| 1.10 | MCP restore tools for templates and encounters — the alternative to the S2.1 confirm gate that was not chosen (web-UI template restore exists; encounters have no restore anywhere) | Task S1.5 |
+| 1.11 | Tracker P2 extras deferred from I3: hide-death-saves DM switch, recent-rolls list, "legendary available" hint, reaction tracking, per-day resistance persistence (docs/design/tracker-rules.md, "Optional/later") | Task I3.1 |
+| 1.11 | tracker-rules.md rule page numbers still marked "owner to fill" | Task I3.1 |
+| 1.13 | `backup.downloaded` is audited when the file is opened, not at completion | Task M3.4 |
+| 1.13 | bare "Download interrupted" stderr line on aborted streams | Task M3.4 |
+| 1.13 | hardlinked file shows in the list but cannot be downloaded (cosmetic) | Task M3.4 |
+| 1.13 | zero-users "CHECK THESE NOW" noise on restore | Task M3.7 |
+| 1.13 | unclear message when the live app.sqlite is unreadable | Task M3.7 |
+| 1.13 | backup cap detection keys on 409 response text | Task M3.7 |
+| 1.13 | no highest-version guard for the "latest" download alias | Task M5.5 |
+| 1.13 | arm64 image never tested on real hardware (emulation only) | Task G2.1 |
+| 1.13 | N3.4 test gap: server restart and two server processes never tested (relevant to N14) | Task N3.4 |
+| 1.14 | pin the step-up dialog footer at 390px | Task M2.8 |
+| 1.14 | post-Undo wait for the title input not cancelled on destroy (rare focus steal) | Task M4.3 |
+| 1.14 | read-only block renderer shows a purged page link as a normal link | Task M4.3 |
+| 1.14 | admin tab links overflow main at 320px and 200% text | Task M6.3 |
+| 1.14 | Sources panel has no Escape handler | Task M6.3 |
+| 1.14 | axe audit never run at 360/430px widths | Task M6.1 |
+| 1.14 | the "Missing" badge breaks mid-word at 320px and 200% text | Task I2.2 |
+| 1.14 | real Windows forced colours and Chrome text-only zoom never re-run (S1.4 acceptance residual) | Task S1.4 |
+| 1.14 | N3.4 test gap: iOS/Android devices, screen readers, Undo-toast collision on a phone | Task N3.4 |
+| 1.14 | I3.3 test gap: screen readers, full Tab-order list, a held key with a real hold | Task I3.3 |
+| 1.14 | I2.2 test gap: axe and contrast audits, real screen readers and devices | Task I2.2 |
+| 1.15 | **Security:** pc facet `playerUserId` still projected to players in query rows (write path guarded, read path not) | Task I2.1 |
+| 1.15 | **Security:** no session lockout after 10 wrong download passwords | Task M3.4 |
+| 1.15 | **Security:** refused 409 creates count against the 3-per-10-min download limiter budget | Task M3.4 |
+| 1.15 | **Security:** `backup.failed` audit reason may contain an absolute path | Task M3.5 |
+| 1.15 | **Security:** restore carry-over can leave no enabled admin — lock-out guard never built | Task M3.7 |
+| 1.15 | **Security:** Templates link stays in the menu for non-GMs | Task M6.2 |
+| 1.16 | purge of a huge trash is one synchronous pass | Task M4.1 |
+| 1.16 | encounters.locationPageId points at a purged page (dangling) | Task M4.1 |
+| 1.16 | the purge route does not touch the campaign | Task M4.1 |
+| 1.16 | template restore checks only the direct parent | Task M4.2 |
+| 1.16 | a child restored after its parent was purged gets no editor warning | Task M4.6 |
+| 1.16 | a 400 on save with a dangling parent leaves the save untouched | Task M4.6 |
+| 1.16 | template-library refresh() error not cleared by a later success | Task M4.6 |
+| 1.16 | two string nits in template-trash.ts | Task M4.6 |
+| 1.16 | the purger does not detect a forward clock jump | Task M4.7 |
+| 1.16 | whole-object-emit pattern in the other builder steps (skills, invocations, languages, equipment) — F1.3 follow-up, not fixed in F1.3 | Task H1.1 |
+| 1.16 | co-DM access of the Trash view never browser-tested | Task M4.3 |
+| 1.16 | no e2e for the 409 chain / co-DM template path | Task M4.6 |
+| 1.16 | race pattern at e2e/editor.spec.ts:88 | Task M5.3 |
+| 1.16 | I3.3 e2e timeout root cause never found (mitigation in place) | Task H1.1 |
+| 1.16 | pending save: the URL can show the new page while the editor still shows the old one | Task S1.4 |
+| 1.16 | I3.3 test gap: sticky block with an error alert, five roll toasts, a real player-role account | Task I3.3 |
+| 1.16 | I2.2 test gap: "Showing the first 100" text, reference-link columns, old blocks without view, Cards inside a Columns block | Task I2.2 |
+| 1.16 | Q9 named page versions — deferred feature from N1 ("later task" in docs/design/page-history.md) | Task N1.1 |
 
 ## 8. Decisions and risks
 
@@ -1346,7 +1415,7 @@ Also filed from release 1.5 (G4.3, 2026-12-19): the **first-evening test was not
 
 | D6 | Templates in the trash (PRD §8 M4: "templates get the same" as homebrew). M4.2 built the API only (`GET /api/templates/trash`, `POST /api/templates/:id/restore`). Options: (a) accept the API for 1.0 and note it in the README/STATUS; (b) add a small restore list to the template manager UI (one Frontend Developer task, QA Evidence Collector); and separately, purge trashed templates after 30 days like pages or keep them for good. Recommended: (b) for the UI, keep templates unpurged | M4.6, G1.4 | Product Manager | Decided 2026-10-18: add a small restore UI (task M4.6) and purge templates like pages: 30 days, plus Delete permanently (task M4.7) |
 | D7 | M6 (phone-width player and table flows) is PRD P0 "before 1.0". Does it land before the 1.0 tag, or move to 1.0.x or 1.1? If it moves, the PRD release scope changes and the changelog keeps its "not part of this release" paragraph; if it lands, the paragraph is removed before the tag | M6.1-M6.5, M5.6, G1.4 | Product Manager | Decided 2026-10-19: M6 lands before the 1.0 tag (must have). The changelog's "not part of this release" paragraph is removed when M6 is done |
-| D8 | Release placement of Characters. Options: (a) release 1.5 after 1.3.1, with 1.4 unchanged; (b) swap, Characters as 1.4; (c) split by ruleset (2024 first, 2014 next). Recommended (a): 1.4 is already assigned and the Game Designer's spec (C0.3) shows whether (c) is needed | C0.7, wave 3 | Product Manager | Decided 2026-12-16 by the owner at C0.7: (a) — Characters ships as 1.5 after 1.3.x, 1.4 unchanged. C0.3 covered tier A for both rulesets, so (c) was not needed |
+| D8 | Release placement of Characters. Options: (a) release 1.5 after 1.3.1, with 1.4 unchanged; (b) swap, Characters as 1.4; (c) split by ruleset (2024 first, 2014 next). Recommended (a): 1.4 is already assigned and the Game Designer's spec (C0.3) shows whether (c) is needed | C0.7, wave 3 | Product Manager | Decided 2026-12-16 by the owner at C0.7: (a) — Characters ships as 1.5 after 1.3.x, 1.4 unchanged. C0.3 covered tier A for both rulesets, so (c) was not needed. Superseded in part 2026-12-19: the owner moved the Stay in sync items (N2, N4, I4, I5, I10) from 1.4 to 1.7; 1.4 is unassigned |
 | D9 | Who creates characters. Options: (a) only the GM, who assigns it; (b) the GM, and a player for themselves (at most 3 per player per campaign, a campaign setting the GM can switch off). Recommended (b): the builder is most useful to the player; the server enforces the cap and the GM keeps the off switch (schema in C2.1) | C2.1, C3.2 | Product Manager, Software Architect | Decided 2026-12-16 by the owner at C0.7: (b) — the GM, and a player for themselves; at most 3 per player per campaign; a campaign setting the GM can switch off; the cap enforced by the server (schema in C2.1) |
 | D10 | PDF engine, after the C5.1 measurements. Options: (a) pure JavaScript library on the server; (b) the browser's print dialog; (c) headless browser on the server. Recommended (a), unless C5.1 shows a licence or size problem: small image, testable, the server controls the bytes and the projection | C5.2, C0.6 | Backend Architect, DevOps Automator | Decided 2026-12-16 by the owner at C0.7: (a) — a pure JavaScript server library: pdf-lib + @pdf-lib/fontkit (the C5.1 measurements: +1.5 MB bundled vs +695 MB for a headless browser, ~93 ms per three-page render, byte-deterministic; no licence problem; `docs/qa/pdf-engine-spike.md`) |
 | D11 | How strict the rules are. Options: (a) block illegal builds for everyone; (b) block for players, GM can override with a visible note and a history entry; (c) warn only. Recommended (b), the same "DM is the referee" principle as the tracker | C1.3, C2.2 | Game Designer | Decided 2026-12-16 by the owner at C0.7: (c) — warn only. A build that breaks a tier A rule is never refused; it saves with visible warnings ("not checked"/violation markers stay on the sheet). Consequence: the GM-override path is not built (there is nothing to override); `build.overrides` is dropped from the data model; the level-up wizard still cannot skip a step, but no rule violation blocks saving. The spec's "a player cannot save an illegal build" sentence is superseded by this decision |
