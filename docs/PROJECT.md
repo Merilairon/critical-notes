@@ -1103,7 +1103,7 @@ These come from the 1.3.1 certification (G3.1). They are small, independent of t
 **Depends on**: C5.4, C4.2
 **Gap accepted by the owner in writing (2026-12-19)**: the first-evening test was NOT run for 1.5 — no three outside players were available. The owner accepted the untested C0.1 success measure (a legal level-1 character in under 15 minutes without outside help) in writing in the release conversation and directed the release to proceed to G4.4. The follow-up is filed in §7 (first-evening test, owner arranges the people). `docs/qa/character-first-evening.md` was not created.
 
-### [ ] Task G4.4: Release 1.5 certification
+### [x] Task G4.4: Release 1.5 certification
 **Owner**: Reality Checker · **QA**: **Owner (human)**
 **Description**: Evidence for every 1.5 item that was built: full gate, `pnpm e2e` three times and against Docker, phone project, restore drill with a populated sheet table (and the restore drill test against the built bundle: `pnpm gate:drill`, both tests passing, none skipped; H1.2), upgrade from a populated 1.4 (or 1.3.x) volume, all golden characters, PDF checks, the live visibility checks. Stretch tasks that were not built are moved to §7 with a note.
 **Acceptance Criteria**: every success measure in C0.1 MET or the gap accepted by the owner in writing
