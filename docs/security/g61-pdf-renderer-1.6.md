@@ -7,7 +7,7 @@
 | Date | 2026-12-20 |
 | Repo state | `HEAD` (wave-5 docs commits) vs branch point `826e8d7` (v1.5.3) |
 | Mode | READ-ONLY — no files edited, no commits; all commands run with `env -u LD_LIBRARY_PATH` |
-| Verdict | **FAIL — one open MED blocking finding (F-1.6-1), pre-existing in inherited code, not introduced by the 1.6 diff. Pending the owner's disposition: fix before tagging, or accept in writing as a documented residual risk (the pentest-1.5 F19 precedent) and re-run G6.1.** No finding against the 1.6 changed code itself. |
+| Verdict | **PASS — no open High or Medium finding.** The first pass found one blocking MED (F-1.6-1, pre-existing in inherited code, not introduced by the 1.6 diff); the owner decided 2026-12-20 to fix it in 1.6, the fix landed (`58704dd`) and this review re-verified it closed (see Disposition). No finding against the 1.6 changed code itself; the remaining LOW/INFO findings stay open as recorded backlog items and do not block the gate. |
 
 ## Step 1 — Route contract inherited and untouched: VERIFIED
 
@@ -61,8 +61,17 @@ The route contract (auth, visibility-before-existence, projection before render,
 
 The 1.6 diff itself is clean: route contract untouched and verified, no injection path, no user-input-dependent loop in any changed hunk, glyph gate extended and green, MCP allowlist intact at 37 tools with `sheet.pdf` excluded, ruleset data keys unreachable by user input, and 117/117 tests passing. However, this review found one **open MED** in the shipped renderer (F-1.6-1, `plan.ts:1388` — pre-existing, inherited, outside the 1.6 diff, trivially fixable). Per the gate criterion "no open High or Medium finding" G6.1 cannot sign PASS while it is open; the owner may either land the one-line clamp before tagging or accept it in writing as a documented residual risk (the pentest-1.5 F19 precedent, `pentest-1.5.md:68`) and re-run G6.1.
 
-**G6.1 VERDICT: FAIL** — blocking finding: F-1.6-1 MED (pre-existing/inherited, not introduced by the 1.6 diff): unbounded user-controlled range loop in `parseSelection` (`?pages=1-1000000000` ≈ 3 min event-loop block; `hi ≥ 2^53` non-terminating), reachable by any authenticated user on `GET …/sheet.pdf`; fix by clamping the range to the available page count before iterating. No finding against the 1.6 changed code itself. **Disposition pending the owner's decision** (recorded below once made).
+**G6.1 first-pass VERDICT: FAIL** — blocking finding: F-1.6-1 MED (pre-existing/inherited, not introduced by the 1.6 diff): unbounded user-controlled range loop in `parseSelection` (`?pages=1-1000000000` ≈ 3 min event-loop block; `hi ≥ 2^53` non-terminating), reachable by any authenticated user on `GET …/sheet.pdf`; fix by clamping the range to the available page count before iterating. No finding against the 1.6 changed code itself. *(Superseded by the Disposition below: the owner ordered the fix, it landed, and the re-verification re-issued the verdict as PASS.)*
 
-## Disposition (owner decision, recorded after the review)
+## Disposition (owner decision 2026-12-20, and the re-verification)
 
-_Pending — to be filled in with the owner's decision and the re-run result._
+**Owner decision: fix in 1.6** (chosen over accepting F-1.6-1 in writing as a documented residual risk under the pentest-1.5 F19 precedent, and over a separate 1.5.4 hotfix first). The fix landed as commit `58704dd` ("fix(pdf): clamp the pages range while selecting, not after materialising it"): `parseSelection` now iterates the available pages and tests range membership — bounded work independent of the user-supplied range — with the oversized-range regression test added to `pdf-render.test.ts` and the reconciliation recorded in the spec's §14.1. Full gate green on the fix.
+
+**Re-verification (this review, second pass, read-only, at HEAD):**
+
+- The diff touches exactly one code line; old vs new logic run head-to-head over **50/50 input/sheet combinations identical** (`'all'`, singles, ranges, multi-token, whitespace, reversed, non-numeric, on 2- and 3-page sheets) — every previously-terminating input keeps its exact selection and error.
+- Previously stalling/non-terminating inputs now terminate in microseconds in the selection logic; through the real `renderSheetPdf` on a 2-page sheet: `pages='1-1000000000'` → **169.9 ms**, 2 pages, **byte-identical to `'all'`** (old: ~3 min loop stall); `pages='1-999999999999999999999'` (hi past 2^53) → **183.9 ms**, byte-identical to `'all'` (old: never terminated). The regression test passes and would time out on the old code.
+- Suites re-run with `env -u LD_LIBRARY_PATH`: visibility + characters + mcp-characters + pdf-render **110/110**, ruleset **8/8** — **118/118, 0 failures** (117 before the fix, +1 the regression test).
+- No new finding introduced by the fix; `text.ts`/`layout.ts`/`view.ts`/`render.ts`/`draw.ts`/`fonts.ts`/`routes/` unchanged since the first pass, so **F-1.6-2 (LOW), F-1.6-3 (INFO), F-1.6-4 (INFO) are unchanged and remain open as recorded backlog items** — none High or Medium, none blocking.
+
+**Final verdict: G6.1 PASS — no open High or Medium finding.** F-1.6-1 closed by `58704dd`; F-1.6-2/3/4 stay open as backlog items for a future release (they are pre-existing, inherited, and outside the 1.6 diff).
