@@ -34,3 +34,7 @@ test-results/
 
 # Kept e2e run artifacts (e2e/run-keep.sh, F1.3): dated folders with logs and traces — never commit (rules text)
 /test-artifacts/
+
+# graphify knowledge graph: only graph.json is tracked; cache, locks and machine-local files stay out
+graphify-out/*
+!graphify-out/graph.json
