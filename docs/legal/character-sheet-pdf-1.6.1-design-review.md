@@ -61,3 +61,45 @@ F1 accepted as correct: the diamond markers contradicted the project's own signe
 **Honest gaps (unchanged):** page 2/3 idioms (spellcasting, continuations) not covered by the mockup; the §7 every-page footer rule binds the built renderer, not this one-page artifact; the 2014 form not pixel-compared; the 2024 sample inspected facts-only in round 1.
 
 **Signed:** Legal Compliance Checker, 2026-12-20 — **SIGNED**. The D35 §4 gate is satisfied for the corrected design; **S1 (spec amendment) may start.** The built-result re-verification against C0.2 §3 remains an exit criterion of the 1.6.1 release process (the G6.2 pattern).
+
+---
+
+# Round 3 — S1 spec amendment review (2026-12-20)
+
+| | |
+|---|---|
+| Reviewed | `docs/design/character-sheet-pdf.md` §16 + revision-header rows at commit `151719a`; cross-checked against `apps/server/src/pdf/` (layout.ts, draw.ts, labels.ts), the signed round-2 mockup script, and git history |
+| Boundary | C0.2 §3, §6, §7; binding L8 / P1.2 conditions; round-1 F1 and round-2 O1 records |
+| Result | **RETURNED** — three blocking findings (F1–F3, spec-text and gate structure) plus three errata (E1–E3). **All C0.2 §3 expression checks PASS** — nothing in §16 drifts toward the not-allowed column. |
+
+**Plain answer on §16.7 (asked directly):** the pages 2–3 gap must be closed before sign-off, as written. Idiom-level specification of pages 2–3 is acceptable for an S1 sign-off **only if** a binding legal re-sign of S2's detailed page 2–3/continuation coordinates is added as a gate before S3 evidence (the P2.1-step-6 pattern), with G7.1 re-verifying all pages. Neither §16.7, §16.10, nor `plans/1.6.1.md` recorded that gate. Close it either by adding the explicit S2 legal re-sign gate, or by putting the full page 2–3 coordinates in §16 now.
+
+## Blocking findings
+
+- **F1 — §16.1 (and the revision-header Status row) misstate what is superseded vs invariant.** Verified contradictions: "§2.1 page constants" listed invariant, but §16.3 changes side margins to 36 pt both sizes (§2.1: A4 37.64 / Letter 46.00) and content width to CW = pageWidth − 72 (A4 523.28 / Letter 540) vs §2.1/D1's W = 520 pt identical for both sizes — only page boxes/heights, top margin T and footer band F truly survive. "§2.2 coordinate system" listed invariant, but §16.3 uses page-absolute top-down coordinates while §2.2's origin is content-box-relative (`pdfX = leftMargin + x; pdfY = pageHeight − T − y`). §2.4 (A4 flex gaps, Letter binding envelope) is superseded by §16.3's identical-vertical-rhythm rule but appears in neither list. "§2.5 ink tokens" listed invariant, but §2.5 says "No other value exists… There is no fill" and defines G25 separators, while §16 introduces zebra fills (0.94) and inverted black fills and drops G25. "§9 frozen footer" listed invariant, but §16.4's footer row contradicts §9's geometry (§9: 6.5 pt, x 0 w 430, three lines at baselines 26/18/10 pt above bottom, plus the "p N of M" page label and the 30 pt rule line; §16.4: 5.8 pt centred at 34/26.5 pt, no page label, no rule line) — the frozen **wording** is invariant (legally required, present); the **geometry** is superseded and the page-label disposition must be stated. §0 D1–D3 (W = 520 both sizes; column spans; three inks/no fill) are superseded in part and unlisted. The header Status row and §16.1 also disagreed on §2.3. **Required:** one accurate superseded/invariant list, identical in §16.1 and the header.
+- **F2 — §16.3 coordinate wording.** "x from the left margin" miswords the page-absolute x used throughout §16.4 (the signed mockup script draws at page-absolute M = 36). Must read "x from the page left edge" (or convert all x values to content-relative). As written, an implementer combining "invariant §2.2" with §16.4 would shift every element right by the side margin.
+- **F3 — §16.7 gap ungated** (see plain answer above): add the explicit S2 legal re-sign gate for detailed page 2–3/continuation coordinates before S3 evidence, or include the coordinates now.
+
+## Errata (same editing pass)
+
+- **E1** §16.4 footer: "further lines 7.5 pt apart upward" — the signed mockup stacks wrap lines *downward* toward the page bottom (34, 26.5, 19… pt above bottom). Add the line cap so the lowest baseline respects the 10 pt print floor.
+- **E2** §16.4 skills leader "to value x − 4" — the signed script ends the leader at value x − 5 (1 pt erratum).
+- **E3** §16.4 fixed strings: beyond the correctly flagged "mark with a tick when gained", the idiom introduces **"CHARACTER SHEET", "SUCCESSES", "FAILURES", and the "Save " prefix**, none yet in `labels.ts` (grep-verified). Checked against the not-allowed column: all generic/functional words or mechanics terminology; none WotC-distinctive; no edition strings or year literals. **Allowed** — but all fixed strings must route through `labels.ts` and the glyph gate.
+
+## Checks that passed (verified, not assumed)
+
+- §16.2/§16.4 expression vs C0.2 §3: monochrome only; no ornament, frames, corner art, watermarks, banners or imitated color scheme; clearly distinguishable from both official forms; §16.4's point grid matches the signed round-2 mockup script element-by-element (only E1/E2 deviate).
+- §16.5 dotted primitive: claim verified against code — `LineOp` has no `dash` field; the planned optional-`dash` extension is correctly scoped plain geometry.
+- §16.6 markers: §3.3 circle idiom retained, diamonds barred with the F1 record.
+- §16.8 content contract: git-verified — no 1.6.1 commit touches `apps/`; `view.ts`, route, `labels.ts` unchanged; no edition strings or year literals in `apps/server/src/pdf/`; D16/D20/D33/D34 stand **as claims** (but see the Game Designer checklist: the §16.4 grid itself drops live content — the claims and the grid disagree).
+- §16.9 provenance: consistent with the D35 record and the round-2 verified distinctions.
+- New label "mark with a tick when gained": own wording, British spelling, allowed; correctly flagged to join the glyph-gate set (E3 extends this to all new fixed strings).
+- Footer wording frozen and present. Round-2 O1 follow-up verified resolved (commit `1b08908`). §16.10 QA block format proper; S2 correctly blocked until both sign-offs.
+
+## Honest gaps
+
+- Page 2–3 detailed coordinates not yet reviewable (F3). The 2014 form not pixel-compared; the 2024 sample inspected facts-only in round 1. Spec-internal arithmetic beyond the point grid belongs to the Game Designer QA row.
+
+**Signed:** Legal Compliance Checker, 2026-12-20 — **RETURNED** pending F1–F3 (E1–E3 recommended in the same pass). The C0.2 §3 expression boundary itself is clean; re-sign expected on resubmission of the corrected text. S2 remains blocked per §16.10.
+
+**Companion QA (same round):** the Game Designer checklist also returned **FAIL** — the §16.4 grid, derived from the one-page design mockup, drops live 1.6.0 content (proficiency-bonus plate, passive scores, conditions/exhaustion/concentration, proficiencies & languages, HP current/temp, coins, "Lv N" tags, identity-pair enumeration incl. `terminology.race`), cuts skills to 12 of 18, specifies a single stats arrangement where D16 requires both layouts behind `groupedStats`, omits the D20 data key restatement and `exhaustionCap`/`terminology.race`/`backgroundFeat`/`weaponMastery`/`backgroundAbilityScores`, duplicates treasure on pages 1 and 2, and deviates from §3.3 (death-save circles/squares) without recording it. Verdict and blocking items recorded in spec §16.10. **S1 is in rework; both reviews must pass on resubmission.**

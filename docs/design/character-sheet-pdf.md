@@ -697,6 +697,8 @@ Per the P1.2 legal review ([character-sheet-pdf-1.6-direction-review.md](../lega
 
 ## 16. Release 1.6.1 styling amendment (S1, 2026-12-20) — the masthead-and-rule point grid
 
+> **IN REWORK — round-3 reviews RETURNED this draft (2026-12-20). Do not implement from this revision.** Legal round 3: RETURNED (F1 supersession/invariant lists, F2 coordinate wording, F3 pages 2–3 gate; errata E1–E3) — all C0.2 §3 expression checks passed. Game Designer: FAIL — the §16.4 grid was derived from the one-page design mockup and drops live 1.6.0 content (full inventory, both D16 layouts, all 18 skills required). See §16.10. A corrected revision will be resubmitted to both reviewers.
+
 ### 16.1 Status and supersession
 
 This section is the S1 amendment of [plans/1.6.1.md](../plans/1.6.1.md), implementing owner decision **D35** (PROJECT.md §8): the owner-approved original design language, designed in-session from scratch with **no third-party reference files** (provenance and permission: [legal/character-sheet-pdf-1.6.1-design-approval.md](../legal/character-sheet-pdf-1.6.1-design-approval.md); design signed by the Legal Compliance Checker in round 2 — [review record](../legal/character-sheet-pdf-1.6.1-design-review.md)).
@@ -785,7 +787,7 @@ Proficiency markers remain the **§3.3 signed idiom: filled circle d 4** (`marke
 
 | Role | Verdict | Record |
 |---|---|---|
-| Legal Compliance Checker (C0.2 §3 re-sign of the amended spec) | _pending — round 3 review of §16_ | to be appended to [legal/character-sheet-pdf-1.6.1-design-review.md](../legal/character-sheet-pdf-1.6.1-design-review.md) |
-| Game Designer (ruleset keys, no rules number changed, content contract intact) | _pending_ | to be recorded here |
+| Legal Compliance Checker (C0.2 §3 re-sign of the amended spec) | **RETURNED — round 3 (2026-12-20)**: F1 supersession/invariant lists inaccurate (§16.1 vs header disagree; §2.1/§2.2/§2.4/§2.5/§9 geometry actually superseded); F2 "x from the left margin" must read page-left-edge; F3 pages 2–3 idiom gap needs a binding S2 legal re-sign gate before S3 evidence or full coordinates now. Errata: E1 footer wrap stacks downward + 10 pt floor cap; E2 skills leader ends value x − 5; E3 new fixed strings ("CHARACTER SHEET", "SUCCESSES", "FAILURES", "Save " prefix) allowed but must route through labels.ts + glyph gate. All C0.2 §3 expression checks PASSED. | [legal/character-sheet-pdf-1.6.1-design-review.md](../legal/character-sheet-pdf-1.6.1-design-review.md) round 3 |
+| Game Designer (ruleset keys, no rules number changed, content contract intact) | **FAIL — round 3 (2026-12-20)**: §16.4 derived from the one-page mockup subset, not the full content contract. Blocking: restore proficiency-bonus plate, passive scores, conditions/exhaustion/concentration (keyed to `exhaustionCap`), proficiencies & languages, HP current/temp write-ins, coins line, "Lv N" feature tags, identity pairs incl. `terminology.race`; specify BOTH D16 layouts behind `features.groupedStats` with all 18 SKILL_ROWS; treasure page 2 only; restate D20 `terminology.inspiration` and enumerate `backgroundFeat`/`weaponMastery`/`backgroundAbilityScores`; record/follow §3.3 death-save circle-successes/square-failures (mockup deviated); enumerate the page-2/3 section inventory in §16.7; British "grey"/"colour" in prose. PASS items kept: no rules numbers changed, D33/D34, data rule, marker legality. | recorded here; companion note in the legal review file round 3 |
 
-_S1 is done when both sign-offs are recorded here and in the review file; S2 (renderer restyle) is blocked until then (plans/1.6.1.md §3)._
+_S1 is in rework: both reviews returned the `151719a` draft. S2 (renderer restyle) stays blocked until a corrected §16 passes both reviews on resubmission (plans/1.6.1.md §3)._
