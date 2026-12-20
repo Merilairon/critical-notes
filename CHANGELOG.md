@@ -9,6 +9,39 @@ Before you update, read the entries between your version and the new one, and
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-20
+
+Character-sheet PDF layout revision: the exported sheet's layout is re-done against the owner's sample
+forms — same content contract, same renderer and route contracts, same deterministic bytes. Presentation
+only — **no database migration, no schema change** (`SHEET_VERSION` stays 1), so updating from a populated
+1.5.3 volume loses nothing; back up first as for any update ([Updating](README.md#updating)) and update as
+usual.
+
+### Changed
+
+- **Page 1 — identity band.** Size and Experience points join as blank write-in boxes (always printed,
+  payload-independent: the stored snapshot carries neither value, so nothing new is stored).
+- **Page 1 — stats row, two layouts selected by ruleset data.** 2014 campaigns keep the list arrangement
+  (ability boxes, separate saving-throws, passive-scores and skills boxes, re-proportioned); 2024 campaigns
+  get the grouped layout — each ability box carries its own save row and governing skills, with a passive
+  strip beneath. The choice arrives as a ruleset feature flag, never an edition string in the renderer.
+- **Page 1 — combat row and attacks.** The inspiration box's label comes from ruleset terminology
+  ("Inspiration" / "Heroic Inspiration") with its write-in square centred beneath the label; the attacks
+  table's second column head reads "Bonus / DC" (the payload's bonus string prints as given — save DCs do
+  not ride in it today).
+- **Page 2 — new write-in row.** Physical description (age, height, weight, eyes, skin, hair), treasure
+  (four lines) and attunement (three lines, matching the app's attunement limit of 3) print as blank
+  write-in lines; Extra features moves down and shrinks to make room. Long extra-features text reaches the
+  continuation pages earlier, under the same overflow ladder.
+- **Fixed (found by the re-done golden-image evidence; pre-existing since 1.5):** the death-saves label no
+  longer overprints the snapshot note on page 1; continuation feature rows keep the gap after the "Lv N"
+  tag ("Lv 4 Bonus…", not "Lv 4Bonus…"); the combined-multiclass note no longer overprints the 8th/9th
+  slot-column heads on the spellcasting page.
+
+Unchanged, stated plainly: the PDF is still **not a tagged PDF** (the web sheet remains the accessible
+surface), spell descriptions still default on, the play-tracking fields and the rest state still print
+blank, and the attribution footer still prints on every page.
+
 ## [1.5.3] - 2026-12-20
 
 Tracking-band phone compaction: on a phone, the character page's rest controls move behind a collapsed
@@ -695,7 +728,8 @@ What to test:
 The changes in 1.0.0 are listed in the draft above, under "Unreleased". A release candidate publishes only the tag
 `1.0.0-rc.1`; it does not move `1.0` or `latest`.
 
-[Unreleased]: https://github.com/Merilairon/critical-notes/compare/v1.5.3...HEAD
+[Unreleased]: https://github.com/Merilairon/critical-notes/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/Merilairon/critical-notes/compare/v1.5.3...v1.6.0
 [1.5.3]: https://github.com/Merilairon/critical-notes/compare/v1.5.2...v1.5.3
 [1.5.2]: https://github.com/Merilairon/critical-notes/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/Merilairon/critical-notes/compare/v1.5.0...v1.5.1
