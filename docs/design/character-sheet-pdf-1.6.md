@@ -147,7 +147,7 @@ is inherited unchanged (§6f: content contract, C5.2 renderer contract, C5.3 rou
 |---|---|---|---|
 | L1 | **Page model** | Keep three content pages (table sheet · character/story · spellcasting) + continuation pages; do not merge to the 2024 two-page model | The C5.3 `pages` option contract (`1` / `1–2` / `3`, server-side clamping) is inherited unchanged; our payload carries what the 2024 merge has no room for (three passives, the D14 tracking band, ruleset-conditional page-2 boxes, per-class spell blocks) |
 | L2 | **Stats row** — the centrepiece revision | **Decided (OD1 → D16): ruleset-dependent.** 2014 campaigns keep the 18-row skills list + separate saves box (re-proportioned); 2024 campaigns group each ability's save and skills under its ability box. The choice arrives as a `RulesetFeatures` flag in the ruleset data — never an edition string in the PDF folder. The owner accepted the consequence: two stats-row layouts and doubled golden evidence for that row | The samples disagree here; familiarity was the owner's call, and the owner chose per-ruleset familiarity over one code path |
-| L3 | **Identity band** | Keep the six fields; **decided (OD2 → D17): add Size and XP boxes**, each printed only when the payload carries the value (XP absent → no box, never an empty one); P2.1 verifies whether the derived snapshot already carries size | Both samples carry XP and the 2024 form carries size; our payload is the constraint, not the samples |
+| L3 | **Identity band** | Keep the six fields; **decided (OD2 → D17, amended by D33 2026-12-20): add Size and XP boxes as blank write-in boxes** — the payload carries neither value (verified at v1.5.3), so D17 is amended to the D18/D19 pattern: always printed, payload-independent, no derived fields, no `SHEET_VERSION` question, no Upgrade note | Both samples carry XP and the 2024 form carries size; our payload is the constraint, not the samples — and the owner chose the payload-independent pattern |
 | L4 | **Combat row and tracking** | Keep AC / initiative / speed / proficiency bonus / inspiration / HP / hit dice as plain boxes; no shield field, no shaped boxes; hit-dice spent and all D14 tracking stay printed blank; **decided (OD5 → D20):** add `terminology.inspiration` ('Inspiration' / 'Heroic Inspiration') — the label arrives as ruleset data, never copied from the form | Legal boundary (§5); D14 field ownership (C0.4 §2) unchanged |
 | L5 | **Attacks table** | Adopt a combined "bonus / DC" column and keep the notes column; verify with the Game Designer that save-based DCs ride in the payload's bonus string (it is free text) — if not, the column prints what the payload gives, no schema change in 1.6 | The 2024 form's combined column is a grouping idea (§5); merging cantrips into the attacks table needs per-spell attack data — out of scope |
 | L6 | **Spell page** | Keep the per-level grouped lists, slot circles and change-timing labels; **do not** adopt the 2024 flat spell table (casting time / range / C-R-M per spell) in 1.6 — `ViewSpell` carries name + description only, so the table would print empty columns; file the enrichment (derived snapshot + `SHEET_VERSION` question) to the Product Manager backlog | §6f expects no database change; the flat table is a data project, not a layout project |
@@ -163,7 +163,7 @@ All seven decided by the owner on 2026-12-20; recorded in [PROJECT.md §8](../PR
 | # | Decision | Answer (D ref) | Blocks |
 |---|---|---|---|
 | OD1 | Stats-row presentation (L2) | **Ruleset-dependent** (D16): 2014 keeps the 18-row list + separate saves; 2024 groups save + skills under each ability; a `RulesetFeatures` flag carries the choice. Two layouts and doubled golden evidence accepted | P2.1, P3.1 |
-| OD2 | Size and XP boxes (L3) | **Add both** (D17), each printed only when the payload carries the value | P2.1 |
+| OD2 | Size and XP boxes (L3) | **Add both** (D17), **amended 2026-12-20 by D33**: blank write-in boxes, always printed, payload-independent (the payload carries neither value — verified at v1.5.3) | P2.1 |
 | OD3 | Physical-description band (L7) | **Add the band** (D18) — blank write-in lines | P2.1 |
 | OD4 | Treasure / attunement areas (L7) | **Add write-in areas now** (D19) — the defer recommendation overridden | P2.1 |
 | OD5 | Inspiration terminology key | **Add `terminology.inspiration`** (D20) — 'Inspiration' / 'Heroic Inspiration' | P2.1, P3.1 |
@@ -180,13 +180,13 @@ pagination) → `render.ts` (plan → pdf-lib bytes) — means a layout revision
 |---|---|
 | `apps/server/src/pdf/plan.ts` (1360 lines) | **The bulk of the work**: new page stacks, box geometry and type sizes per the re-specified grid; the continuation section order re-mapped to the new page structure; the §7.1 overflow ladder unchanged in principle |
 | `apps/server/src/pdf/labels.ts` | New/changed fixed strings (e.g. L2 row labels, L5 column head, D20 terminology consumption); every new string joins the glyph-gate set |
-| `apps/server/src/pdf/view.ts` | Surface the decided payload fields (D17 size/XP — D18/D19 are blank write-in lines, no payload needed); `ViewSpell` and `ViewAttack` shapes unchanged (L5/L6) |
+| `apps/server/src/pdf/view.ts` | **Unchanged** — D33 settled D17 as blank write-in lines (no payload fields needed, like D18/D19); `ViewSpell` and `ViewAttack` shapes unchanged (L5/L6) |
 | `layout.ts`, `draw.ts`, `text.ts`, `fonts.ts`, `render.ts` | Expected **unchanged**: the op model (text/rect/hairline/circle ops, wrap/fit, font embedding, fixed dates) already covers everything §6 proposes; touched only if P2.1's spec needs a new primitive |
 | `apps/server/src/routes/characters.ts` (`GET .../sheet.pdf`, line 331 at v1.5.3 — was 313 when this doc was written; 1.5.2's C3.4 rest route shifted it) | **Unchanged** — the C5.3 route contract is inherited |
 | `apps/server/test/pdf-render.test.ts` (+ `pdf-text.ts` helper) | Re-baselined: golden/byte tests, page counts, determinism, glyph gate, size budget against the new layout |
 | `e2e/characters-sheet.spec.ts` (PDF legs) | Updated where page-count or content expectations change (L1 keeps the model, so likely minor) |
 | `docs/design/character-sheet-pdf.md` | Re-done by P2.1 (D21); this document is its input, not a replacement |
-| `docs/STATUS.md`, `CHANGELOG.md`, README | Updated at release by P5.1; no Upgrade note if no schema change (only D17 could require new stored fields — then the `SHEET_VERSION` question returns to the owner) |
+| `docs/STATUS.md`, `CHANGELOG.md`, README | Updated at release by P5.1; no Upgrade note expected — D33 settled D17 as payload-independent blank write-in lines, so no schema change is foreseen |
 
 ## 9. What the samples explicitly do not change
 
