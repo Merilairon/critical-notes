@@ -656,12 +656,17 @@ deviations are expected on paper and are not print-pass failures; anything outsi
 | AT-1 column geometry (§4.4) | As written | colX {4, 120, 180, 274}, colW {112, 56, 90, 66}, head "BONUS / DC" — implemented exactly as specced |
 | EF-1 (§5) | As written | Row 5 at tops[4], h 118, prose availability 118 − 16 − 4; the continuation order and ladder unchanged |
 | Skills without a payload total (§4.2a/b) | As written (1.5 behaviour preserved) | The payload's `derived.skills` record is partial; rows whose key the payload does not carry print the **name only, no total** — the renderer consumes the stored snapshot and never re-derives (C5.2). Unchanged from 1.5; verified in the P3.1 spot-check |
+| Death-saves label baseline (§4.5) | **As written (fixed in the code — P4.1 defect round 1)** | 1.5 drew the label baseline at `at + 30` (y 496); §4.5 places the label box at y 494–502 (baseline at its bottom = 502, the row convention), and the 496 baseline overprinted the snapshot note's second line on every page 1. Found by the P4.1 golden-image evidence; fixed to `at + 36`. Pre-existing since 1.5 (byte-identical code, identical row tops) |
+| Continuation feature-row tag gap (§7.3) | **As written (fixed in the code — P4.1 defect round 1)** | Page 1's `featureRow` advances 4 pt after the "Lv N" tag; the continuation section drew tag and name as adjacent runs, so the text layer read "Lv 4Bonus…". Fixed with a trailing space in the tag run — the gap now renders and extracts ("Lv 4 Bonus…") |
+| Combined-pool note row (§6 SL-1) | **As written (fixed in the code — P4.1 defect round 1)** | §6 places the multiclass note with the heading ("SPELL SLOTS — COMBINED" plus the note); 1.5 drew it on the column-head row (`top + 22`), right-aligned into the 8TH/9TH heads. Fixed to the heading baseline. Pre-existing since 1.5; page 3 otherwise unchanged |
 
 P3.1 evidence: full gate green (typecheck, lint, 692 tests incl. the five new §1.6 layout tests);
 Game Designer spot-check — 37/37 payload-fidelity checks PASS on both rulesets (every ability score,
 modifier, save total, passive and payload-carried skill total prints exactly as stored, in both the
 list and the grouped layout); route file untouched (`git diff --stat` confined to `plan.ts`,
 `labels.ts`, `view.ts`, `ruleset/index.ts`, `pdf-render.test.ts`).
+
+P4.1 defect round 1 (2026-12-20): the re-done golden-image evidence ([docs/qa/character-pdf-evidence-1.6.md](../qa/character-pdf-evidence-1.6.md)) found the three pre-existing code-vs-spec deviations recorded in the rows above — all in inherited regions, all fixed in `plan.ts` to the signed grid, gate green, evidence re-rendered and re-inspected PASS.
 
 ## 15. Provenance record (P1.2 binding condition 1) and 1.6 QA records
 

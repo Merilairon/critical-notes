@@ -567,8 +567,10 @@ function planTrackingBand(ops: Op[], at: number, view: PdfView): void {
   ops.push(text(x0, at + 10, TYPE.heading.size, labelPieces(PAGE1_LABELS.atTheTable), 'k', TYPE.heading.tracking));
   const note = wrapText(TRACKING_NOTE, 156, TYPE.small.size, 'regular').lines;
   note.forEach((l, i) => ops.push(text(x0, at + 12 + 8 + i * TYPE.small.leading, TYPE.small.size, l.pieces)));
-  // death saves
-  ops.push(text(x0, at + 30, TYPE.boxLabel.size, labelPieces(PAGE1_LABELS.deathSaves)));
+  // death saves — §4.5 places the label box at y 494–502 (baseline at its bottom, the row
+  // convention); 1.5 drew the baseline at at + 30, overprinting the snapshot note's second line
+  // (found by the P4.1 golden-image evidence, brought back to the signed grid)
+  ops.push(text(x0, at + 36, TYPE.boxLabel.size, labelPieces(PAGE1_LABELS.deathSaves)));
   for (let i = 0; i < 3; i++) {
     ops.push(emptyShape(414 + i * 12, at + 32.5, 9, false));
     ops.push(emptyShape(458 + i * 12, at + 32.5, 9, true));
@@ -1059,7 +1061,10 @@ function planSlotTable(ops: Op[], x: number, w: number, top: number, sc: NonNull
     if (i > 0) ops.push(separator(cx - gutter / 2, top + 14, cx - gutter / 2, top + 116));
   }
   if (sc.multiclass) {
-    ops.push(text(x + w - 4 - textWidth(labelPieces(PAGE3_LABELS.combinedNote), TYPE.small.size), top + 22, TYPE.small.size, labelPieces(PAGE3_LABELS.combinedNote, 'regular'), 'g50'));
+    // §6 SL-1: the note belongs to the heading row ("SPELL SLOTS — COMBINED" plus the note); 1.5
+    // drew it on the column-head row (top + 22), right-aligned into the 8TH/9TH heads (found by
+    // the P4.1 golden-image evidence, brought back to the signed grid)
+    ops.push(text(x + w - 4 - textWidth(labelPieces(PAGE3_LABELS.combinedNote), TYPE.small.size), top + TYPE.heading.size, TYPE.small.size, labelPieces(PAGE3_LABELS.combinedNote, 'regular'), 'g50'));
   }
   void log;
 }
@@ -1088,7 +1093,9 @@ function featuresSection(items: { name: string; level: number | null; descriptio
   const units: FlowUnit[] = [{ kind: 'heading', line: flowLine([run(labelPieces(SECTION_CONTINUED(SECTION_TITLES.features).toUpperCase()), TYPE.heading.size)], 16) }];
   for (const f of items) {
     const nameRuns: FlowRun[] = [];
-    if (f.level !== null) nameRuns.push(run(labelPieces(LEVEL_TAG(f.level)), 8));
+    // the trailing space is the tag/name gap (page 1's featureRow advances 4 pt); without it the
+    // text layer reads "Lv 4Bonus…" (found by the P4.1 golden-image evidence)
+    if (f.level !== null) nameRuns.push(run(labelPieces(`${LEVEL_TAG(f.level)} `), 8));
     nameRuns.push(run(log.pieces(f.name, 'semibold', 'feature name'), TYPE.body.base));
     const hasDesc = descriptions === 'on' && (f.description ?? '') !== '';
     units.push({ kind: 'list', lines: [flowLine(nameRuns, 14)], atomic: true, keepNext: hasDesc });
