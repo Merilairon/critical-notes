@@ -59,6 +59,8 @@ the §8 text-layer contract holds. The Chrome/pdf.js leg below should include a 
 
 The owner closes these legs or accepts the gap in writing, as with the 1.5 record (§4 there).
 
+**Review set generated 2026-12-20 (G6.2, at the owner's request):** 14 PDFs rendered from the certified tree `83499a4` into `/home/baetensjan/cn-1.6-pdf-review/` (outside the repository, per the data rule) with a `REVIEW-README.txt` checklist — both rulesets × both sizes × both descriptions modes, the stress40 continuations in both modes and both layouts, the 80-char name, the pact multiclass on Letter, and the CJK-name export for the Chrome leg. Byte sizes match the P4.1 certified evidence exactly (determinism). The legs above await the owner's report; the push and the `v1.6.0` tag wait for the owner's go-ahead after this review.
+
 ## 5. Artifacts
 
 Per the data rule, no screenshots or rendered pages are kept in the repository; the exports and
