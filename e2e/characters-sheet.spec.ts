@@ -361,18 +361,62 @@ test('the phone treatment: 390 and 320 px (as the character owner sees it)', asy
     const phone = await context.newPage();
     await phone.goto(`/c/${cid}/p/${wrenId}`);
     const sheet = phone.locator('cn-character-sheet');
-    // The build sections sit in their own collapsed details; the tracking band stays outside, visible
-    const details = sheet.locator('details');
-    await expect(details).toHaveJSProperty('open', false);
-    await expect(details.locator('summary')).toContainText('Character sheet');
-    await expect(details.locator('summary')).toContainText('AC');
-    await expect(sheet.getByLabel('Play tracking')).toBeVisible();
-    await expect(details.getByLabel('Play tracking')).toHaveCount(0);
-    // No sideways scroll, every control at least 44 px, every field 16 px and 44 px tall (phone-layout §9).
+    const band = sheet.getByLabel('Play tracking');
+    // The build sections sit in their own collapsed details; the tracking band stays outside them, visible
+    const buildDetails = sheet.locator('details', { hasText: 'Character sheet' });
+    await expect(buildDetails).toHaveJSProperty('open', false);
+    await expect(buildDetails.locator('summary')).toContainText('Character sheet');
+    await expect(buildDetails.locator('summary')).toContainText('AC');
+    await expect(band).toBeVisible();
+    await expect(buildDetails.getByLabel('Play tracking')).toHaveCount(0);
+    // 1.5.3 (D29–D31): the combat rows stay always visible; the rest group sits behind its own disclosure
+    // inside the band — default collapsed on every load, no stored preference
+    await expect(band.getByRole('group', { name: 'Death saves of Wren the Bold' })).toBeVisible();
+    const restDisclosure = band.locator('details');
+    await expect(restDisclosure).toHaveCount(1);
+    await expect(restDisclosure).toHaveJSProperty('open', false);
+    const restSummary = restDisclosure.locator('summary');
+    await expect(restSummary).toContainText('Rest and resources');
+    await expect(restSummary).toContainText('slot level'); // the digest lists the pools present
+    await expect(restDisclosure.getByRole('button', { name: 'Short rest' })).not.toBeVisible();
+    // No sideways scroll, every control at least 44 px, every field 16 px and 44 px tall (phone-layout §9),
+    // measured with the disclosure closed (the default) and open (the disclosed controls measured too).
     // The facet form's inline reference links are measured too (F2.2 gave them the 44 px touch target).
     await expectNoSidewaysScroll(phone, `sheet ${where}`);
-    expect(await smallTargets(phone), `targets ${where}`).toEqual([]);
-    expect(await smallFields(phone), `fields ${where}`).toEqual([]);
+    expect(await smallTargets(phone), `targets ${where} closed`).toEqual([]);
+    expect(await smallFields(phone), `fields ${where} closed`).toEqual([]);
+    // Open the disclosure: the rest group appears, every disclosed control still meets the floor
+    await restSummary.click();
+    await expect(restDisclosure).toHaveJSProperty('open', true);
+    await expect(restDisclosure.getByRole('button', { name: 'Short rest' })).toBeVisible();
+    await expectNoSidewaysScroll(phone, `sheet ${where} open`);
+    expect(await smallTargets(phone), `targets ${where} open`).toEqual([]);
+    // A write through a disclosed control: the same one write path, and the disclosure stays open
+    // across the answer's re-render (the open state is signal-held, not a DOM default)
+    const slots = restDisclosure.getByRole('group', { name: 'Spell slots of Wren the Bold' });
+    await slots.getByRole('button', { name: 'Spend one more 1st-level slot of Wren the Bold' }).click();
+    await expect(slots.getByText('1/2')).toBeVisible();
+    await expect(restDisclosure).toHaveJSProperty('open', true);
+    // The write persists; a reload returns the disclosure to its collapsed default (D31)
+    await phone.reload();
+    await expect(restDisclosure).toHaveJSProperty('open', false);
+    await restSummary.click();
+    await expect(slots.getByText('1/2')).toBeVisible();
+    // A long rest through the disclosed button resets the pools, so the next width's leg starts clean
+    await restDisclosure.getByRole('button', { name: 'Long rest' }).click();
+    await expect(slots.getByText('0/2')).toBeVisible();
+    // Keyboard operation: Enter on the focused summary toggles (native details semantics), focus never body.
+    // The disclosure is open here (opened above): Enter closes it, Enter opens it again.
+    await restSummary.focus();
+    await phone.keyboard.press('Enter');
+    await expect(restDisclosure).toHaveJSProperty('open', false);
+    await phone.keyboard.press('Enter');
+    await expect(restDisclosure).toHaveJSProperty('open', true);
+    expect(await phone.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY');
+    // Click toggles too, and focus stays on the summary, never body
+    await restSummary.click();
+    await expect(restDisclosure).toHaveJSProperty('open', false);
+    expect(await phone.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY');
     await context.close();
   }
 });

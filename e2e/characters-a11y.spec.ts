@@ -69,7 +69,11 @@ async function openSheet(page: Page, path: string) {
   // The band renders with the details, so by the time it is up the summary exists: phone widths collapse
   // the details (phone-layout) — open them, so axe sees the whole sheet, not just the band
   await expect(sheet.getByRole('heading', { name: 'Play tracking' })).toBeVisible();
-  const summary = sheet.locator('details > summary');
+  // 1.5.3: the band's rest group has its own disclosure on phone — open it too, so axe sees the disclosed
+  // controls; each details is matched by its own summary text, never by DOM order
+  const restSummary = sheet.locator('cn-tracking-band details > summary');
+  if (await restSummary.isVisible()) await restSummary.click();
+  const summary = sheet.locator('details', { hasText: 'Character sheet' }).locator('summary');
   if (await summary.isVisible()) await summary.click();
   await expect(sheet.getByRole('heading', { name: 'Wizard 1 · Acolyte · Human' })).toBeVisible();
   await expect(sheet.getByRole('heading', { name: 'Skills' })).toBeVisible();
@@ -103,6 +107,25 @@ for (const theme of THEMES) {
       }
     });
   }
+}
+
+// 1.5.3 (B3.1): the new rest disclosure at 200 % text — axe clean in both themes at 390 px with the
+// disclosure open (200 % text as the B1.1 harness emulates it: the root font-size doubled)
+for (const theme of THEMES) {
+  test(`axe: the sheet view at 200 % text, ${theme} theme, 390 px — 0 violations`, async ({ page }) => {
+    const fresh = await themedPage(page, theme, { name: '390', width: 390, height: 844 });
+    try {
+      await fresh.addInitScript(() => {
+        document.documentElement.style.fontSize = '32px';
+      });
+      await openSheet(fresh, `/c/${cid}/p/${charId}`);
+      await expect(fresh.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^(?!.*dark)/);
+      const results = await new AxeBuilder({ page: fresh }).include('cn-character-sheet').analyze();
+      expect(results.violations, results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`).join('\n')).toEqual([]);
+    } finally {
+      await fresh.close();
+    }
+  });
 }
 
 // The level-up wizard (C4.1, extended for G4.2): EVERY dialog state axe must see — the entry phase, each choice

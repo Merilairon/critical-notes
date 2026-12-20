@@ -340,8 +340,9 @@ test('the phone treatment: the wizard at 390 px keeps every target 44 px and nev
   const phone = await context.newPage();
   await phone.goto(`/c/${cid}/p/${fenId}`);
   const sheet = phone.locator('cn-character-sheet');
-  // The build section is collapsed on the phone; the entry lives inside it
-  await sheet.locator('details').locator('summary').click();
+  // The build section is collapsed on the phone; the entry lives inside it (matched by its own summary
+  // text — 1.5.3 added the band's rest disclosure as another details inside the sheet)
+  await sheet.locator('details', { hasText: 'Character sheet' }).locator('summary').click();
   await sheet.getByRole('button', { name: 'Level up' }).click();
   const dialog = phone.getByRole('dialog', { name: /Level up/ });
   await expect(dialog).toContainText('Choose how this character advances.');

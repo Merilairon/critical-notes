@@ -1,6 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { LayoutService } from '../../core/layout.service';
 import { TrackingBand } from './tracking-band';
 import type { SheetDto } from './sheet-view';
 
@@ -25,8 +27,15 @@ const CONDITIONS = [
   { uid: 'condition:poisoned|phb', name: 'Poisoned', source: 'phb', edition: 'classic' },
 ];
 
-function mount(canEdit = true, value = sheet()) {
-  TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+function mount(canEdit = true, value = sheet(), phone = false) {
+  TestBed.configureTestingModule({
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      // The phone treatment keys off LayoutService.phone; the test DOM has no matchMedia, so mock the signal
+      ...(phone ? [{ provide: LayoutService, useValue: { phone: signal(true), compact: signal(false), drawerOpen: signal(false) } }] : []),
+    ],
+  });
   const fixture = TestBed.createComponent(TrackingBand);
   fixture.componentRef.setInput('campaignId', 'c1');
   fixture.componentRef.setInput('sheet', value);
@@ -295,5 +304,106 @@ describe('TrackingBand rest group (C3.4)', () => {
     await settle();
     expect((stale[0] as SheetDto).revision).toBe(9);
     http.verify();
+  });
+});
+
+describe('TrackingBand rest disclosure (1.5.3, D29–D31)', () => {
+  const REST = {
+    slots: { max: [2], spent: [0] },
+    pact: null,
+    hitDice: [{ classUid: 'class:bladeslinger|tst', name: 'Bladeslinger', faces: 10, max: 1, spent: 0 }],
+    resources: [{ classUid: 'class:bladeslinger|tst', className: 'Bladeslinger', key: 'rage', label: 'Rage', max: 2, spent: 0, short: 'none' }],
+  };
+  const withRest = (over: Record<string, unknown> = {}) => sheet({ rest: REST, ...over });
+  const openDisclosure = (fixture: ReturnType<typeof TestBed.createComponent<TrackingBand>>, el: HTMLElement) => {
+    const details = el.querySelector('details')!;
+    details.open = true;
+    details.dispatchEvent(new Event('toggle'));
+    fixture.detectChanges();
+  };
+
+  it('renders no disclosure wrapper on desktop — the rest rows sit directly in the band', () => {
+    const { el } = mount(true, withRest());
+    expect(el.querySelector('details')).toBeNull();
+    expect(el.querySelector('summary')).toBeNull();
+    expect(el.textContent).toContain('Short rest');
+    expect(el.querySelector('[aria-label="Rest of Wren"]')).not.toBeNull();
+  });
+
+  it('on phone renders the rest group inside a collapsed details with the summary and its digest', () => {
+    const { el } = mount(true, withRest(), true);
+    const details = el.querySelector('details')!;
+    expect(details).not.toBeNull();
+    expect(details.open).toBe(false); // default collapsed on every load (D31: no stored preference)
+    const summary = details.querySelector('summary')!;
+    expect(summary.textContent).toContain('Rest and resources');
+    expect(summary.textContent).toContain('1 slot level · 1 hit-die pool · 1 resource');
+    // the combat rows stay outside the disclosure, always visible
+    expect(el.querySelector('[aria-label="Death saves of Wren"]')!.closest('details')).toBeNull();
+    expect(el.querySelector('[aria-label="Conditions of Wren"]')!.closest('details')).toBeNull();
+    expect(details.querySelector('[aria-label="Rest of Wren"]')).not.toBeNull();
+    expect(details.querySelector('[aria-label="Spell slots of Wren"]')).not.toBeNull();
+  });
+
+  it('the digest pluralizes and lists pact magic', () => {
+    const rest = {
+      slots: { max: [2, 3], spent: [0, 0] },
+      pact: { max: 2, slotLevel: 1, spent: 0 },
+      hitDice: [REST.hitDice[0]!, { classUid: 'class:warlock|tst', name: 'Warlock', faces: 8, max: 2, spent: 0 }],
+      resources: [REST.resources[0]!, { ...REST.resources[0]!, key: 'ki', label: 'Ki Points' }],
+    };
+    const { el } = mount(true, withRest({ rest }), true);
+    expect(el.querySelector('summary')!.textContent).toContain('2 slot levels · pact · 2 hit-die pools · 2 resources');
+  });
+
+  it('mirrors the native toggle into the open signal', () => {
+    const { fixture, el } = mount(true, withRest(), true);
+    openDisclosure(fixture, el);
+    expect((fixture.componentInstance as unknown as { restOpen: () => boolean }).restOpen()).toBe(true);
+    expect(el.querySelector('details')!.open).toBe(true);
+  });
+
+  it('ignores the toggle on desktop — no disclosure is rendered there', () => {
+    const { fixture, el } = mount(true, withRest(), false);
+    expect(el.querySelector('details')).toBeNull();
+    const band = fixture.componentInstance as unknown as { onRestToggle: (open: boolean) => void; restOpen: () => boolean };
+    band.onRestToggle(true);
+    expect(band.restOpen()).toBe(false);
+  });
+
+  it('a write through a disclosed control keeps the disclosure open across the re-render', async () => {
+    const { fixture, el, http } = mount(true, withRest(), true);
+    openDisclosure(fixture, el);
+    el.querySelector<HTMLButtonElement>('[aria-label="Spend one more 1st-level slot of Wren"]')!.click();
+    fixture.detectChanges();
+    const req = http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1/sheet' });
+    const answer = withRest({ rest: { ...REST, slots: { max: [2], spent: [1] } }, revision: 4 });
+    req.flush({ sheet: answer });
+    await settle();
+    fixture.componentRef.setInput('sheet', answer); // the parent adopts the answer; the band re-renders
+    fixture.detectChanges();
+    expect(el.querySelector('details')!.open).toBe(true);
+    expect(el.textContent).toContain('1/2');
+  });
+
+  it('the never-body guard moves focus to the summary when an interacted disclosure re-renders over body', async () => {
+    const { fixture, el } = mount(true, withRest(), true);
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    expect(document.activeElement).toBe(document.body);
+    // the user reached the disclosure (the template's focusin binding arms the guard)
+    (fixture.componentInstance as unknown as { restFocusInside: boolean }).restFocusInside = true;
+    fixture.componentRef.setInput('sheet', withRest({ revision: 4 })); // a fresh sheet re-renders the band
+    fixture.detectChanges();
+    await settle(); // the queueMicrotask
+    expect(document.activeElement).toBe(el.querySelector('summary'));
+  });
+
+  it('the guard does not steal focus when the user never touched the disclosure', async () => {
+    const { fixture } = mount(true, withRest(), true);
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    fixture.componentRef.setInput('sheet', withRest({ revision: 4 }));
+    fixture.detectChanges();
+    await settle();
+    expect(document.activeElement).toBe(document.body);
   });
 });

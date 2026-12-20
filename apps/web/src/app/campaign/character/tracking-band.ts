@@ -1,6 +1,8 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked, viewChild, type ElementRef } from '@angular/core';
 import type { SheetCondition } from '@cn/shared';
 import { errorMessage } from '../../core/http.interceptor';
+import { LayoutService } from '../../core/layout.service';
 import { SheetService, StaleSheetError, type RestSpendInput, type TrackingInput } from './sheet.service';
 import { conditionName, describeRestChanges, describeTrackingChanges, exhaustionCapOf, noOpSentence, restViewOf, shortRestHint, slotOrdinal, type OptionDto, type SheetDto } from './sheet-view';
 
@@ -8,7 +10,7 @@ import { conditionName, describeRestChanges, describeTrackingChanges, exhaustion
 type Busy = 'successes' | 'failures' | 'exhaustion' | 'conditions' | 'concentration' | 'rest' | 'slots' | 'pact' | 'hitDice' | 'resources' | null;
 
 /**
- * The play-tracking band (D14, docs/design/character-builder-ui.md §7): always visible to every reader of the
+ * The play-tracking band (D14, docs/design/character-builder-ui.md §7): visible to every reader of the
  * PC page, its controls enabled only for the character's owner and the GM (the server re-checks). Death saves
  * follow tracker 4.1's anatomy exactly — `aria-hidden` pips, the visible "2 of 3" words, `−/+` steppers as the
  * 44 px targets; conditions are chips from the ruleset's vocabulary plus an add picker; exhaustion is a
@@ -17,12 +19,16 @@ type Busy = 'successes' | 'failures' | 'exhaustion' | 'conditions' | 'concentrat
  * buttons and the spend steppers of every pool the sheet tracks (spell slots per level, pact slots, hit dice
  * per class, the class resources) — each stepper writes through the same sheet-update route as tracking
  * (partial input, the server validates against the derived maxima) and each rest through POST .../rest.
- * Nothing is optimistic: the server's answer re-renders the band and the polite live region says the sentence.
- * A stale write (409) hands the fresh sheet up — the band re-renders with it and the editor re-applies; the
- * write is never auto-replayed.
+ * 1.5.3 (D29–D31, §7's amendment): the combat rows stay always visible on every width; on phone (the
+ * LayoutService phone query — the same signal the sheet's own `<details>` keys off) the rest group sits
+ * behind a native `<details>` disclosure, default collapsed, no stored preference; on desktop no wrapper is
+ * rendered at all, so the desktop DOM is unchanged. Nothing is optimistic: the server's answer re-renders
+ * the band and the polite live region says the sentence. A stale write (409) hands the fresh sheet up — the
+ * band re-renders with it and the editor re-applies; the write is never auto-replayed.
  */
 @Component({
   selector: 'cn-tracking-band',
+  imports: [NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section
@@ -151,6 +157,28 @@ type Busy = 'successes' | 'failures' | 'exhaustion' | 'conditions' | 'concentrat
         </div>
 
         @if (hasRest()) {
+          @if (isPhone()) {
+            <!-- 1.5.3 (D29–D31): on phone the rest group sits behind its own disclosure — default collapsed, no stored preference; desktop renders no wrapper at all -->
+            <details class="rounded-lg border border-line" [open]="restOpen()" (toggle)="onRestToggle($any($event.target).open)" (focusin)="restFocusInside = true">
+              <summary #restSummary class="flex min-h-[44px] cursor-pointer items-center gap-x-2 px-3 py-1 text-sm">
+                <span class="cn-chevron" aria-hidden="true">▸</span>
+                <span class="shrink-0 font-semibold">Rest and resources</span>
+                @if (restDigest(); as d) {<span class="ml-auto min-w-0 text-xs text-muted">{{ d }}</span>}
+              </summary>
+              <div class="flex flex-col gap-y-2 p-3 pt-1">
+                <ng-container [ngTemplateOutlet]="restGroups" />
+              </div>
+            </details>
+          } @else {
+            <ng-container [ngTemplateOutlet]="restGroups" />
+          }
+        }
+      </div>
+      @if (!canEdit()) {
+        <p class="mt-2 text-xs text-muted" [id]="uid + '-reason'">Only the owner or the GM may change this during play.</p>
+      }
+    </section>
+    <ng-template #restGroups>
           <!-- C3.4: the rest group — the buttons and one stepper per tracked pool, all through the one write path -->
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1" role="group" [attr.aria-label]="'Rest of ' + name()">
             <span class="w-20 shrink-0 text-muted">Rest</span>
@@ -214,12 +242,7 @@ type Busy = 'successes' | 'failures' | 'exhaustion' | 'conditions' | 'concentrat
               </span>
             </div>
           }
-        }
-      </div>
-      @if (!canEdit()) {
-        <p class="mt-2 text-xs text-muted" [id]="uid + '-reason'">Only the owner or the GM may change this during play.</p>
-      }
-    </section>
+    </ng-template>
   `,
 })
 export class TrackingBand {
@@ -242,13 +265,21 @@ export class TrackingBand {
   readonly announce = output<string>();
 
   private readonly api = inject(SheetService);
+  private readonly layout = inject(LayoutService);
   protected readonly busy = signal<Busy>(null);
   protected readonly pickerOpen = signal(false);
   protected readonly concSaved = signal(false);
+  /** 1.5.3 (D29): the phone treatment keys off the same signal the sheet's own `<details>` uses. */
+  protected readonly isPhone = this.layout.phone;
+  /** 1.5.3 (D31): the disclosure's open state for this page view only — no stored preference, none across loads. */
+  protected readonly restOpen = signal(false);
+  /** 1.5.3: set once the user's focus enters the rest disclosure — arms the never-body guard below. */
+  protected restFocusInside = false;
   private concDraft: string | null = null;
   private concTimer: ReturnType<typeof setTimeout> | undefined;
   private concSavedTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly addConditionBtn = viewChild<ElementRef<HTMLButtonElement>>('addBtn');
+  private readonly restSummary = viewChild<ElementRef<HTMLElement>>('restSummary');
   private readonly conditionSelect = viewChild<ElementRef<HTMLSelectElement>>('conditionSelect');
   private readonly conditionNote = viewChild<ElementRef<HTMLInputElement>>('conditionNote');
   protected readonly uid = `cn-band-${nextId++}`;
@@ -267,6 +298,23 @@ export class TrackingBand {
   protected readonly hasRest = computed(() => this.sheet().rest !== undefined);
   protected readonly shortRestHint = shortRestHint;
 
+  /** 1.5.3: the disclosure summary's digest — the pools present, never spent state (play data the live region announces as diffs). */
+  protected readonly restDigest = computed(() => {
+    const view = this.rest();
+    const parts: string[] = [];
+    const slots = this.slotSteppers().length;
+    if (slots) parts.push(`${slots} slot level${slots === 1 ? '' : 's'}`);
+    if (view.pact) parts.push('pact');
+    if (view.hitDice.length) parts.push(`${view.hitDice.length} hit-die pool${view.hitDice.length === 1 ? '' : 's'}`);
+    if (view.resources.length) parts.push(`${view.resources.length} resource${view.resources.length === 1 ? '' : 's'}`);
+    return parts.join(' · ');
+  });
+
+  /** 1.5.3: the native `<details>` toggle — the signal mirrors the DOM so a re-render keeps the user's state. */
+  protected onRestToggle(open: boolean) {
+    if (this.isPhone()) this.restOpen.set(open);
+  }
+
   /** C3.4: the slot steppers — one per slot level that has slots, each with its index into the spent array. */
   protected slotSteppers() {
     const view = this.rest();
@@ -281,6 +329,18 @@ export class TrackingBand {
       this.sheet();
       untracked(() => {
         if (this.pickerOpen()) this.pickerOpen.set(false);
+      });
+    });
+    // 1.5.3 never-body guard (the builder's D23 pattern): a fresh sheet that removed the focused control
+    // inside the disclosure (a pool disappeared, or the rest group itself) hands focus to the summary — or,
+    // when the disclosure is gone, to the condition add button — never to body.
+    effect(() => {
+      this.sheet();
+      untracked(() => {
+        if (this.restFocusInside && (document.activeElement === document.body || document.activeElement === null)) {
+          this.restFocusInside = false;
+          queueMicrotask(() => (this.restSummary()?.nativeElement ?? this.addConditionBtn()?.nativeElement)?.focus());
+        }
       });
     });
   }
