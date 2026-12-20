@@ -42,3 +42,22 @@ The mockup marks proficiency with **filled diamonds** beside saving throws and s
 ## Round 1 disposition (session record, 2026-12-20)
 
 F1 accepted as correct: the diamond markers contradicted the project's own signed L8 decision and P1.2 binding condition 2, and the "official forms use circles" justification was wrong for the 2024 form. The mockup was corrected to the project's already-signed marker idiom (spec §3.3: proficiency = filled circle d 4 — `markerProficient` in `layout.ts`), the provenance notes in the D35 record and `DESIGN-NOTES.txt` were amended, and the corrected mockup was returned to the Legal Compliance Checker for re-sign (round 2, appended below when received). Everything else in the design was untouched.
+
+---
+
+# Round 2 — re-review of the corrected mockup (2026-12-20)
+
+| | |
+|---|---|
+| Reviewed | corrected `mockup-page1-a4.pdf` (28,272 bytes, sha256 `feb9bbb9…f89cd`), `mockup-script-reference.mts`, `DESIGN-NOTES.txt`; amended records (D35 row, approval note, round-1 note) |
+| Result | **SIGNED** — F1 verifiably fixed and all round-1 passes re-confirmed. One records condition (O1), since satisfied. |
+
+**F1 disposition — fixed, verified three ways:** (1) script — `diamond()` gone, `profMarker()` calls `page.drawCircle({…, size: 2, color: K})`, identical to `markerProficient` in `layout.ts`; only the marker function, its two call sites and the header comment changed. (2) Content stream — exactly **8 filled circle paths, each 4.0 × 4.0 pt** (3 proficient saves DEX/INT/WIS + 5 proficient skills Arcana/History/Investigation/Religion/Nature); **zero diamond-shaped paths**. (3) Visual render — filled circles in place, no diamonds anywhere.
+
+**Round-1 passes re-confirmed:** monochrome (0 non-gray pixels of 1,171,170; only black/G50/0.94-zebra/white operators); fonts only the embedded OFL Source Sans 3 faces; footer `FOOTER_ATTRIBUTION` verbatim in the text layer; content rule (choices and numbers only, names only, British spelling); the rest of the idiom unchanged; records amended accurately.
+
+**Observation O1 (records condition, satisfied 2026-12-20):** five stale "diamond marker" passages in `docs/plans/1.6.1.md` (Theme, S1 step, S3.1 evidence) and `docs/PROJECT.md` (§1 release-table 1.6.1 row, §6j) were corrected to the §3.3 circle idiom before S1, so the spec amendment and evidence inherit the signed marker. (App-UI diamond pips in `tracker-ui.md`/`character-builder-ui.md` are outside this PDF-boundary review's scope.)
+
+**Honest gaps (unchanged):** page 2/3 idioms (spellcasting, continuations) not covered by the mockup; the §7 every-page footer rule binds the built renderer, not this one-page artifact; the 2014 form not pixel-compared; the 2024 sample inspected facts-only in round 1.
+
+**Signed:** Legal Compliance Checker, 2026-12-20 — **SIGNED**. The D35 §4 gate is satisfied for the corrected design; **S1 (spec amendment) may start.** The built-result re-verification against C0.2 §3 remains an exit criterion of the 1.6.1 release process (the G6.2 pattern).
