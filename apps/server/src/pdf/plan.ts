@@ -1385,7 +1385,10 @@ function parseSelection(spec: 'all' | string, available: (1 | 2 | 3)[]): (1 | 2 
       const lo = Number(range[1]);
       const hi = Number(range[2]);
       if (lo > hi) throw new PdfPagesRangeError(`The pages value "${spec}" has a reversed range.`);
-      for (let n = lo; n <= hi; n++) selected.add(n);
+      // G6.1 F-1.6-1 (fixed in 1.6): select by testing the available pages, never by materialising the
+      // user-supplied range — a huge lo-hi used to stall the event loop for minutes and a hi past 2^53
+      // never terminated. Every previously-terminating input keeps its exact selection.
+      for (const n of available) if (n >= lo && n <= hi) selected.add(n);
     } else if (single) {
       selected.add(Number(single[1]));
     } else {

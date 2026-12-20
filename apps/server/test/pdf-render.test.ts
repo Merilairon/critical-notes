@@ -335,4 +335,17 @@ describe('C5.2 the `pages` option: server-side clamping (C0.5 §8)', () => {
     // clamping, not erroring: '1-9' keeps the pages that exist
     expect((await renderSheetPdf(simple2014, { pages: '1-9' })).pageCount).toBe(2);
   });
+
+  it('an oversized range clamps in bounded work instead of materialising the range (G6.1 F-1.6-1)', async () => {
+    // Inherited defect fixed in 1.6: parseSelection looped lo..hi before clamping, so '1-1000000000'
+    // stalled the event loop for minutes and a hi past 2^53 never terminated (this test would time
+    // out on the old code). The selection now iterates the available pages, and every
+    // previously-terminating input keeps its exact output — byte-identical to 'all' here.
+    const all = await renderSheetPdf(simple2014, { pages: 'all' });
+    for (const pages of ['1-1000000000', '1-999999999999999999999']) {
+      const r = await renderSheetPdf(simple2014, { pages });
+      expect(r.pageCount).toBe(all.pageCount);
+      expect(Buffer.from(r.bytes).equals(Buffer.from(all.bytes))).toBe(true);
+    }
+  });
 });
