@@ -143,3 +143,4 @@ The decision the owner takes in D12 (options in PROJECT.md §8) should settle, a
 - [ ] No rules text in fixtures, traces, screenshots or docs (standing §4 rule; checked in C5.4's doc that
       screenshots stay out of the repo)
 - [ ] The descriptions default follows the D12 answer (on by default; C5.2, C5.3)
+- [x] The 1.6 direction reviewed against §3 (P1.2, signed 2026-12-20 — [character-sheet-pdf-1.6-direction-review.md](character-sheet-pdf-1.6-direction-review.md)); the point-grid spec re-sign (P2.1) and the built-result re-verification (G6.2) remain open exit criteria

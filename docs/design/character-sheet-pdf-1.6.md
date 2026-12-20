@@ -6,7 +6,7 @@
 | Date | 2026-12-20; the owner's sample PDFs arrived 2026-12-18 in `docs/sample/` |
 | Inputs | `docs/sample/Character_Sheet_2014.pdf`, `docs/sample/Character_Sheet_2024.pdf` (owner's reference copies — **gitignored, not in the repository**); [character-sheet-pdf.md](character-sheet-pdf.md) (the 1.5 as-built layout spec, C0.6); [../legal/character-sheet.md](../legal/character-sheet.md) (C0.2 brief); [../qa/character-pdf-check.md](../qa/character-pdf-check.md) (C5.4); the renderer in `apps/server/src/pdf/` |
 | Owner / QA | Senior Project Manager (this analysis) · direction reviewed by Legal Compliance Checker and UI Designer; owner decisions OD1–OD7 decided 2026-12-20 (§7) |
-| Status | **Direction decided by the owner 2026-12-20** (OD1–OD7 → [PROJECT.md §8](../PROJECT.md) D16–D22; §7 below records each answer). The detailed re-specification of [character-sheet-pdf.md](character-sheet-pdf.md) is task P2.1. Nothing here changes code. |
+| Status | **Direction decided by the owner 2026-12-20** (OD1–OD7 → [PROJECT.md §8](../PROJECT.md) D16–D22; §7 below records each answer; D17 amended by D33 and the rest-state question settled by D34, both 2026-12-20). **P1.1 accepted and P1.2 signed 2026-12-20** ([legal review](../legal/character-sheet-pdf-1.6-direction-review.md); QA verification in [../qa/sample-analysis-verification-1.6.md](../qa/sample-analysis-verification-1.6.md)). The detailed re-specification of [character-sheet-pdf.md](character-sheet-pdf.md) is task P2.1 (wave 2, next). Nothing here changes code. |
 
 ## 1. What the samples are, and how they may be handled
 
