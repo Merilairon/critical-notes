@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Task | C0.6 in [PROJECT.md §6c](../PROJECT.md); [1.5 plan §4 wave 2](../plans/1.5.md); **revised in place by P2.1 (release 1.6)** — [plans/1.6.md](../plans/1.6.md), owner decision D21 |
-| Date | 2026-12-17 (1.5); **revised 2026-12-20 (P2.1)**; inputs: [character-sheet.md](character-sheet.md) (C0.4), [character-rules.md](character-rules.md) (C0.3), [pdf-engine-spike.md](../qa/pdf-engine-spike.md) (C5.1), [character-sheet.md (legal)](../legal/character-sheet.md) (C0.2), [character-sheet-pdf-1.6.md](character-sheet-pdf-1.6.md) (the 1.6 direction) |
+| Task | C0.6 in [PROJECT.md §6c](../PROJECT.md); [1.5 plan §4 wave 2](../plans/1.5.md); **revised in place by P2.1 (release 1.6)** — [plans/1.6.md](../plans/1.6.md), owner decision D21; **amended by S1 (release 1.6.1)** — [plans/1.6.1.md](../plans/1.6.1.md), owner decision D35 |
+| Date | 2026-12-17 (1.5); **revised 2026-12-20 (P2.1)**; **S1 amendment 2026-12-20 (1.6.1)**; inputs: [character-sheet.md](character-sheet.md) (C0.4), [character-rules.md](character-rules.md) (C0.3), [pdf-engine-spike.md](../qa/pdf-engine-spike.md) (C5.1), [character-sheet.md (legal)](../legal/character-sheet.md) (C0.2), [character-sheet-pdf-1.6.md](character-sheet-pdf-1.6.md) (the 1.6 direction), [character-sheet-pdf-1.6.1-design-approval.md](../legal/character-sheet-pdf-1.6.1-design-approval.md) (the D35 approved design + provenance) |
 | Owner / QA | UI Designer / Legal Compliance Checker, Game Designer (1.5 and 1.6 alike) |
-| Status | **Revision 1.6 (P2.1, 2026-12-20) — this document now specifies the 1.6 layout; the 1.5 text is in git history (D21).** Implements owner decisions D16–D22 + D33/D34 (PROJECT.md §8): two stats-row layouts behind `ruleset.features.groupedStats` (D16); Size and Experience-points blank write-in boxes (D17 as amended by D33); the page-2 physical-description band and treasure/attunement write-in areas (D18/D19); `terminology.inspiration` (D20); the combined Bonus / DC attacks column (direction L5); rest state stays printed blank (D34). Direction accepted at P1.1 and signed at P1.2 ([review note](../legal/character-sheet-pdf-1.6-direction-review.md)); this spec's legal re-sign and Game Designer check are recorded in §12 and §15. The 1.5 record is preserved: QA pass 1 applied 2026-12-17 (legal sign-off granted — the §9 footer wording is frozen); D8–D12 decided at C0.7 (2026-12-16): D10 confirms pdf-lib; D12 — **PDF descriptions default ON** (§1, §7.5). The C5.2/C5.3 contracts are inherited unchanged (§1, §9, §11). |
+| Status | **Revision 1.6 (P2.1, 2026-12-20) — this document now specifies the 1.6 layout; the 1.5 text is in git history (D21).** Implements owner decisions D16–D22 + D33/D34 (PROJECT.md §8): two stats-row layouts behind `ruleset.features.groupedStats` (D16); Size and Experience-points blank write-in boxes (D17 as amended by D33); the page-2 physical-description band and treasure/attunement write-in areas (D18/D19); `terminology.inspiration` (D20); the combined Bonus / DC attacks column (direction L5); rest state stays printed blank (D34). Direction accepted at P1.1 and signed at P1.2 ([review note](../legal/character-sheet-pdf-1.6-direction-review.md)); this spec's legal re-sign and Game Designer check are recorded in §12 and §15. The 1.5 record is preserved: QA pass 1 applied 2026-12-17 (legal sign-off granted — the §9 footer wording is frozen); D8–D12 decided at C0.7 (2026-12-16): D10 confirms pdf-lib; D12 — **PDF descriptions default ON** (§1, §7.5). The C5.2/C5.3 contracts are inherited unchanged (§1, §9, §11). **Amended 2026-12-20 by S1 (release 1.6.1, owner decision D35):** §16 specifies the owner-approved original "masthead-and-rule" styling idiom (design signed by the Legal Compliance Checker, round 2 — [review record](../legal/character-sheet-pdf-1.6.1-design-review.md)) and **supersedes the §4–§7 box geometry where they conflict**; the invariant sections (§1, §2.1–§2.3, §2.5, §3, §8–§11) are unchanged. |
 | Format | Follows [tracker-ui.md](tracker-ui.md) (decisions table, box inventory) and [phone-layout.md](phone-layout.md) (decision-table style) |
 
 This document is the complete layout specification of the exported character-sheet PDF. It is an
@@ -694,3 +694,98 @@ Per the P1.2 legal review ([character-sheet-pdf-1.6-direction-review.md](../lega
 - **Payload-permitting claims verified at v1.5.3:** `sheetDerivedSchema` carries no size, XP or physical-description fields, so ID-7/ID-8/PD-1 print blank as specced.
 - **L5 finding (recorded in §4.4):** save-based DCs do not ride in `derived.attacks[].bonus` today — `validate.ts` builds attacks from equipment weapons only, so the string is always a signed weapon bonus. Per L5's own fallback the combined column prints what the payload gives; **no schema change in 1.6**; the head wording stands for a future payload carrying a DC entry. Flagged to the Product Manager backlog as the data project that would make the DC half real.
 - **D34 confirmed:** no rest-state content anywhere in the revision; §4.5 untouched.
+
+## 16. Release 1.6.1 styling amendment (S1, 2026-12-20) — the masthead-and-rule point grid
+
+### 16.1 Status and supersession
+
+This section is the S1 amendment of [plans/1.6.1.md](../plans/1.6.1.md), implementing owner decision **D35** (PROJECT.md §8): the owner-approved original design language, designed in-session from scratch with **no third-party reference files** (provenance and permission: [legal/character-sheet-pdf-1.6.1-design-approval.md](../legal/character-sheet-pdf-1.6.1-design-approval.md); design signed by the Legal Compliance Checker in round 2 — [review record](../legal/character-sheet-pdf-1.6.1-design-review.md)).
+
+- **Superseded where they conflict:** the §4–§7 box geometry (the 1.6.0 plain-grid arrangement). The content contract, section inventory and section order are unchanged — only the drawing idiom and its geometry are re-specified here.
+- **Unchanged (invariant):** §1 input contract; §2.1 page constants; §2.2 coordinate system; §2.3 column grid concept (re-derived per §16.3); §2.5 ink tokens (monochrome only); §3 fonts, type scale and **§3.3 markers** (the signed circle idiom — see §16.6); §8 coverage fallback; §9 frozen footer; §10 ruleset differences; §11 determinism/budget/accessibility; §7.1 overflow ladder and §7.3 continuation order **in principle** (re-mapped to the new idiom per §16.7).
+- **Monochrome, print-safe** (C0.2 §3 allowed row): ink is K (black), G50 (gray) and a light zebra fill (0.94 gray) only. No color.
+
+### 16.2 The idiom (element inventory, all original expression)
+
+| Element | Idiom |
+|---|---|
+| Masthead | Full-width inverted black band; character name knocked out white; class/level at the right; heavy + thin double rule beneath |
+| Identity line | Label-over-value pairs separated by thin vertical rules |
+| Section headers | Tracked small-caps label + heavy rule to the margin + thin rule beneath — **no boxed headers** |
+| Ability plates | Heavy **top** rule, thin sides/bottom, large score, modifier in an inverted black tab; save line beneath with the §3.3 circle marker |
+| Combat stat plates | Heavy **bottom** rule (inverted hierarchy vs ability plates) |
+| Skills | Two columns, dotted leaders, light zebra banding, circle markers, values right-aligned |
+| Write-in fields | **Dotted baselines** (Size, XP, Inspiration, Equipment, Treasure, physical description) — distinct from solid borders, pen-writable |
+| Tracking squares | Simple squares (C0.2 §3 allowed row) under the header idiom, with the frozen snapshot note |
+| Attacks table | Inverted header row (black fill, white labels), zebra rows, thin separators |
+| Proficiency marker | The signed §3.3 idiom — **filled circle d 4** (§16.6; diamonds are barred, F1) |
+| Footer | The frozen §9 attribution, wrapped and centred |
+
+### 16.3 Derivation rules (both paper sizes)
+
+- Coordinates are **top-down y from the page top** and **x from the left margin**; the PDF conversion is `pdfY = pageHeight − y` (baselines) and `pdfRectY = pageHeight − y − h` (rectangles), per §2.2.
+- Margins are **36 pt** on all sides, both sizes. Content width **CW = pageWidth − 72** (A4: 523.28 pt, right edge 559.28; US Letter: 540 pt, right edge 576). Page heights per §2.1 (A4 841.89, Letter 792).
+- **All horizontal extents derive from CW** (plate widths, column widths, rule extents to the right margin, table column fractions). **The vertical rhythm (every top-down y below) is identical on both paper sizes.**
+- Reference values below are A4; Letter substitutes CW = 540 and right edge 576 in every horizontal derivation.
+
+### 16.4 Page 1 point grid (A4 reference values)
+
+| Element | Geometry (top-down y, pt) |
+|---|---|
+| Masthead band | Rect x 36, y 36, w CW, h 46, filled K. Name baseline y 67 (17 pt semibold, white, x 48). Right block: "CHARACTER SHEET" tracked 7 pt semibold white, baseline y 56, right-aligned at right−12; class/level 8.5 pt white, baseline y 72, right-aligned at right−12 |
+| Double rule | Heavy 1.5 pt K at y 86, full CW; thin 0.5 pt G50 at y 90, full CW |
+| Identity line | Label baselines y 107 (6 pt semibold G50, tracked 0.4); value baselines y 118 (8.5 pt K); pairs flow from x 36 with 10 pt gaps; 0.5 pt G50 vertical separators y 102–120 between pairs (none after the last) |
+| Size / XP write-ins | Labels baseline y 132 (6 pt semibold G50 tracked); dotted baselines at y 142 (0.7 pt K, dash [1,2] — §16.5): SIZE x 36→276; EXPERIENCE POINTS label x 306, line x 306→right |
+| Section header (idiom) | Label baseline y+8 (7.5 pt semibold K, tracked 0.6); heavy 1.2 pt K rule at y+5.5 from label end + 8 to right; thin 0.5 pt G50 rule at y+11 full CW; content starts y+17 |
+| Ability plates | Section header at y 152 (content from 169). Plates top y 173, h 62; w = (CW − 5×8)/6 (A4: 80.55), gap 8. Heavy 1.5 pt K top rule at y 173; 0.5 pt G50 rect border. Name baseline y 186 (6 pt semibold G50, centred); score baseline y 211 (15 pt semibold K, centred); modifier tab rect h 12 w 30 centred, top y 218, filled K, text baseline y 227.5 (7.5 pt semibold white, centred). Save line: marker centre y 247, text baseline y 249 (7 pt semibold K); marker = §3.3 filled circle d 4 for proficient saves, none otherwise |
+| Skills | Section header at y 259 (content from 276). Rows from y 278, row h 13, 6 rows per column; column w = (CW − 16)/2 (A4: 253.64), gap 16. Zebra fill 0.94 gray on odd rows (full column w, row h). Name baseline row+9.5 (8 pt K) at x+3 (+9 if marked); circle marker centre (x+5.5, row+9) for proficient; dotted leader 0.5 pt G50 dash [1,2] at row+9 from name end + 4 to value x − 4; value baseline row+9.5 (8 pt semibold K), right-aligned at column right − 3 |
+| Combat stat plates | Section header at y 366 (content from 383). Plates top y 387, h 38; w = (CW − 4×10)/5 (A4: 96.66), gap 10. 0.5 pt G50 rect border; heavy 1.5 pt K **bottom** rule at y 425. Label baseline y 399 (6 pt semibold G50, centred); value baseline y 417 (12.5 pt semibold K, centred). Plates: Armour class, Initiative, Speed, Hit points, Hit dice |
+| Inspiration write-in | Label baseline y 445 (6 pt semibold G50 tracked) at x 36; dotted baseline y 455, x 36→186 (0.7 pt K dash [1,2]); note "mark with a tick when gained" baseline y 455 at x 194 (6 pt G50) — new fixed label, glyph-gate set extended |
+| Death saves | Section header at y 465 (content from 482). Squares 9×9 pt, 0.75 pt K stroke, top y 483: successes at x 98/113/128, failures at x 218/233/248; labels "SUCCESSES" x 36, "FAILURES" x 166, baselines y 489 (6 pt semibold G50 tracked). Frozen §4.5 snapshot note baseline y 490 at x 286 (6 pt G50) |
+| Attacks table | Section header at y 485 (content from 502). Header row top y 504, h 14, filled K; labels baseline y 514 (6.5 pt semibold white, tracked 0.5) at column x + 6. Columns at CW fractions 0 / 0.40 / 0.55 / 0.75 / 1 from x 36 (Attack, Bonus / DC, Damage, Notes). Data row top y 518, h 15, zebra fill 0.94; cell baselines y 528.5 (8 pt; bonus semibold); 0.5 pt G50 separator at y 533 |
+| Features & traits | Section header at y 545 (content from 562). Feature name baseline y 571 (8.5 pt semibold K) at x 36; payload text follows the §7 ladder in the idiom's text style |
+| Equipment | Section header at y 582 (content from 599). Rows from y 601, row h 15, 3 rows per column, two columns (w as skills). Item baseline row+10 (8 pt K) at column x; dotted baseline row+12 (0.7 pt K dash [1,2]) from item end + 5 to column right − 3 |
+| Treasure | Section header at y 656 (content from 673). Dotted baselines (0.7 pt K dash [1,2]) at y 685, 700, 715, full CW — blank write-in lines (D19) |
+| Footer | §9 frozen attribution, wrapped at 5.8 pt G50, centred, baselines 34 pt and 26.5 pt above the page bottom (further lines 7.5 pt apart upward) |
+
+### 16.5 The dotted-line primitive (planned op-model extension)
+
+The idiom's write-in baselines and skill leaders are **dotted**, which the 1.6.0 op model cannot express. S1 specifies the extension explicitly (planned, not silent growth — plans/1.6.1.md §1):
+
+- The `line` op gains an optional `dash` field: a dash array in pt, e.g. `[1, 2]` (1 pt dash, 2 pt gap).
+- Specified uses: write-in baselines **0.7 pt K, dash [1, 2]**; skill/equipment leaders **0.5 pt G50, dash [1, 2]**.
+- `draw.ts` maps `dash` to pdf-lib's `dashArray`; absence of `dash` reproduces the 1.6.0 solid line byte-for-byte.
+- No other op-model change is permitted by this amendment; any further primitive need returns to S1.
+
+### 16.6 Markers (signed §3.3 idiom retained)
+
+Proficiency markers remain the **§3.3 signed idiom: filled circle d 4** (`markerProficient` in `layout.ts`; expertise = circle in a ring, half = half-filled circle). The first 1.6.1 mockup used filled diamonds; the round-1 legal review **returned** them (F1) — the 2024 official form uses diamond pips in the same role, and binding decision L8 plus P1.2 binding condition 2 classify diamond pips as not-allowed. Diamonds are barred from spec and renderer; the circle idiom is the signed marker. Record: [legal/character-sheet-pdf-1.6.1-design-review.md](../legal/character-sheet-pdf-1.6.1-design-review.md).
+
+### 16.7 Pages 2–3 and continuation pages (idiom application)
+
+- **Page 2 (the character):** same masthead (name + "continued" marker per §7.3 wording), same section-header idiom for every section; the D18/D19 write-in row (physical description, treasure, attunement) prints as **dotted baselines** per §16.4/§16.5 instead of solid hairlines; features and equipment follow the §16.4 idioms.
+- **Page 3 (spellcasting):** same masthead and header idiom; the spell table uses the §16.4 attacks-table idiom (inverted header row, zebra rows, thin separators); slot boxes keep their §6 geometry re-styled to the plate grammar (heavy top rule, inverted value tab) — detailed coordinates derive by the §16.3 rules.
+- **Continuation pages (page 4+):** masthead band with the §7.3 "continued on page N" wording in the right block; section headers per the idiom; the overflow ladder (§7.1) and continuation order (§7.3) are unchanged in principle.
+- **Honest gap (recorded for QA):** the approved mockup covers page 1 only; the page 2/3 application above is specified at idiom level with derivation rules, and its detailed point coordinates are finalized in the S2 implementation review (plans/1.6.1.md S2) before the S3 evidence. The round-2 legal sign-off covers the page-1 idiom; the built-result re-verification (G7.1) covers all pages.
+
+### 16.8 What does not change
+
+- The **content contract** (§1): same payload, same sections, same order; `view.ts` unchanged.
+- **D16** (two stats-row layouts behind `ruleset.features.groupedStats`) — both layouts re-styled to the plate grammar, flag unchanged. **D20** (`terminology.inspiration`) unchanged. **D33/D34**: Size/XP and rest state still print blank; the new dotted baselines are the write-in idiom for the same blank fields.
+- The **C5.2 renderer contract** (determinism, glyph gate, byte budget) and **C5.3 route contract** — inherited unchanged; the route file is not touched.
+- The **frozen footer** (§9), the **blank D14 band** with its snapshot note, the **no-edition-string / no-year-literal** rules for `apps/server/src/pdf/`, and the **data rule** (§4 of the plan: no rules text in fixtures or evidence).
+
+### 16.9 Provenance and distinguishability (C0.2 §3)
+
+- **No third-party reference file informed any element** (D35 provenance rule): not the WotC forms, not the Heroquill sheets, not the relabeled copies verified in-session not to be the owner's work. The design was drawn from scratch in-session; the generating script is preserved outside the repository (`/home/baetensjan/cn-1.6.1-design-review/mockup-script-reference.mts`).
+- **Deliberate distinctions from the official forms** (each verified in the round-2 legal review): inverted full-width masthead instead of name boxes/banner plates; rule-based section headers instead of boxed/chamfered headers; heavy-top vs heavy-bottom plate grammar; **circle markers per the signed §3.3 idiom** (diamonds barred, F1); dotted write-in baselines instead of the forms' line boxes; dotted-leader zebra skill rows; inverted table header rows; no corner art, frames, watermarks, banners or imitated color scheme; monochrome only.
+- The result must remain **clearly distinguishable from the official form** — this section's geometry is the specification of that distinguishability, and the G7.1 built-result re-verification checks it.
+
+### 16.10 QA sign-off (S1)
+
+| Role | Verdict | Record |
+|---|---|---|
+| Legal Compliance Checker (C0.2 §3 re-sign of the amended spec) | _pending — round 3 review of §16_ | to be appended to [legal/character-sheet-pdf-1.6.1-design-review.md](../legal/character-sheet-pdf-1.6.1-design-review.md) |
+| Game Designer (ruleset keys, no rules number changed, content contract intact) | _pending_ | to be recorded here |
+
+_S1 is done when both sign-offs are recorded here and in the review file; S2 (renderer restyle) is blocked until then (plans/1.6.1.md §3)._
