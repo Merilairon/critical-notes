@@ -32,3 +32,11 @@ Every item of the definition of done with its evidence. Logs and scripts are on 
   (verify → gate → publish), verify the image and the GitHub Release, and record the shipment in
   `docs/STATUS.md` as a docs commit afterwards.
 - G4.3 (the three outside players) stays out of scope per D26, as in 1.5.2.
+
+## Shipment record (appended after the owner's go-ahead, 2026-12-20)
+
+- `main` pushed (`2c0e175..76e3ce9`); CI and CodeQL green on the push.
+- Tag `v1.5.3` pushed (on `76e3ce9`); the release workflow green end to end (run `50659582777`: check tag/version/changelog → typecheck/lint/test/build → publish).
+- GitHub Release `v1.5.3` published (not a draft) with the changelog notes.
+- Image `ghcr.io/merilairon/critical-notes:1.5.3`: multi-arch OCI index (`linux/amd64`, `linux/arm64`), pulled without credentials, runs as `node`, `/api/health` → `{"ok":true,"version":"1.5.3"}`; `latest` and `1.5` point at the same digest (`sha256:980e95d1…`).
+- Shipment recorded in `docs/STATUS.md` and `docs/PROJECT.md` (§1, §6i, §7) as a docs commit.
