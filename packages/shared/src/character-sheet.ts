@@ -13,6 +13,7 @@
  * code (C2.2), never in this schema.
  */
 import * as z from 'zod';
+import { RESOURCE_KEYS } from '@cn/fivetools';
 import { rulesetSchema } from './campaign';
 import { ABILITY_KEYS } from './facets';
 
@@ -180,6 +181,31 @@ export type SheetLevelUpLogEntry = z.output<typeof sheetLevelUpLogEntrySchema>;
 export const sheetLevelUpLogSchema = z.array(sheetLevelUpLogEntrySchema).max(20);
 
 /**
+ * The spent rest state (C3.4) — the rest_state column and the sheet-update path's rest input. Only what was
+ * SPENT is stored; the maxima are derived on every read from the build and the class data, so a rules-data
+ * change moves the maxima without touching stored state. Every field is optional (a partial input keeps the
+ * omitted fields) and bounded; the service refuses spends beyond the derived maxima. The resource keys are
+ * single-sourced in @cn/fivetools (RESOURCE_KEYS).
+ */
+export const restSpentSchema = z.object({
+  /** Non-pact spell slots spent per level (index 0 = 1st), at most the 9 slot levels. */
+  slots: z.array(z.number().int().min(0).max(99)).max(9).optional(),
+  /** Pact-magic slots spent (one pool; pact magic is separate from the slot table). */
+  pact: z.number().int().min(0).max(99).optional(),
+  /** Hit dice spent per class entry (a multiclass character has one pool per class). */
+  hitDice: z
+    .array(z.object({ classUid: uid, spent: z.number().int().min(0).max(20) }))
+    .max(20)
+    .optional(),
+  /** Class resources spent per class entry and resource key. */
+  resources: z
+    .array(z.object({ classUid: uid, key: z.enum(RESOURCE_KEYS), spent: z.number().int().min(0).max(99) }))
+    .max(20)
+    .optional(),
+});
+export type RestSpent = z.output<typeof restSpentSchema>;
+
+/**
  * The stored sheet payload — the `character_sheets` JSON columns and the `page_revisions.sheet_payload`
  * snapshot. The row's `revision` column (the stale-write check) is deliberately not part of the payload: it is
  * compared, never stored inside the JSON. `gmNotes` is GM-only; the player projection removes it (C2.2).
@@ -196,6 +222,8 @@ export const characterSheetSchema = z.object({
   exhaustion: sheetExhaustionSchema.default(0),
   concentration: z.string().max(200).default(''),
   gmNotes: z.string().max(2000).default(''),
+  /** C3.4: the spent rest state; defaulted so payloads written before it parse unchanged (SHEET_VERSION stays 1). */
+  restState: restSpentSchema.default({}),
 });
 export type CharacterSheetPayload = z.output<typeof characterSheetSchema>;
 export type CharacterSheetInput = z.input<typeof characterSheetSchema>;

@@ -11,7 +11,8 @@
  * started again: same users and campaign and page, the image byte for byte, the search index rebuilt, old sessions gone,
  * work done after the backup gone, a login with the old password works. When the real 5etools clone is present (read-only),
  * a character sheet is created before the backup and read back byte-identical after the restore (G4.4: the restore drill
- * with a populated sheet table); without the clone (CI) that step is logged as skipped and the rest of the drill is unchanged.
+ * with a populated sheet table), with a rest spend stored so the rest_state column is proven to survive too (C3.4);
+ * without the clone (CI) that step is logged as skipped and the rest of the drill is unchanged.
  * Exit 0 = passed, 1 = failed (with the reason).
  */
 import { spawn, spawnSync } from 'node:child_process';
@@ -188,6 +189,13 @@ async function main() {
     });
     expect(character.status === 201, `a character with a sheet is created (${JSON.stringify(character.json).slice(0, 300)})`);
     sheetPageId = character.json.page.id;
+    // C3.4: a rest spend before the backup, so the rest_state column is populated and the byte-identical
+    // comparison below proves it survived (a level-1 wizard has two 1st-level slots; one is spent)
+    const spend = await admin1.req('PATCH', `/api/campaigns/${cid}/pages/${sheetPageId}/sheet`, {
+      revision: character.json.sheet.revision,
+      rest: { slots: [1] },
+    });
+    expect(spend.status === 200 && spend.json.sheet.rest.slots.spent[0] === 1, `a rest spend is stored before the backup (${JSON.stringify(spend.json).slice(0, 300)})`);
     const sheetBefore = await admin1.req('GET', `/api/campaigns/${cid}/pages/${sheetPageId}/sheet`);
     expect(sheetBefore.status === 200 && JSON.stringify(sheetBefore.json).includes('class:wizard|phb'), 'the sheet reads back before the backup');
     sheetBeforeBody = JSON.stringify(sheetBefore.json);
@@ -238,7 +246,7 @@ async function main() {
   expect(none.json.pages.length === 0, 'the search index has no hit for work that was rolled back');
 
   if (hasData) {
-    step = 'the character sheet survived the backup and restore (G4.4)';
+    step = 'the character sheet and its rest state survived the backup and restore (G4.4, C3.4)';
     const sheetAfter = await after.req('GET', `/api/campaigns/${cid}/pages/${sheetPageId}/sheet`);
     expect(sheetAfter.status === 200, 'the sheet reads back after the restore');
     expect(JSON.stringify(sheetAfter.json) === sheetBeforeBody, 'the sheet is byte-identical after the restore (the character_sheets row survived)');

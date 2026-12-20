@@ -71,7 +71,11 @@ const bladeslinger = {
   spellcastingAbility: 'int',
   cantripProgression: CANTRIPS,
   preparedSpells: '<$level$> + <$int_mod$>',
-  classTableGroups: [{ title: 'Slots', rowsSpellProgression: FULL_SLOTS }],
+  classTableGroups: [
+    { title: 'Slots', rowsSpellProgression: FULL_SLOTS },
+    // C3.4: a resource column, so the rest tests exercise the column association (a real class table's shape)
+    { title: 'Resources', colLabels: ['Rages'], rows: [[2], [2], [2], [2], [3], [3], [3], [3], [3], [4], [4], [4], [4], [4], [4], [4], [4], [4], [4], [4]] },
+  ],
   classFeatures: refs('Bladeslinger', bladeslingerFeatures, ['Blade Path', 'Blade Path feature']),
   startingProficiencies: {
     skills: [{ any: 2 }],

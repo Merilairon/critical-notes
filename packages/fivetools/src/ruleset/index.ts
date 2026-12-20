@@ -164,7 +164,7 @@ export function rulesetForEdition(edition: Edition): Ruleset {
 
 export { classicEncounterRules, modernEncounterRules, classicMultiplier, CLASSIC_DAILY_XP } from './encounter';
 export type { EncounterRules, EncounterResult, EncounterCreature, EncounterTierInfo } from './encounter';
-export { classicCharacterRules, modernCharacterRules, EXHAUSTION_CAPS } from './character';
+export { classicCharacterRules, modernCharacterRules, EXHAUSTION_CAPS, RESOURCE_KEYS } from './character';
 export type {
   CharacterRules,
   CreationStepId,
@@ -175,4 +175,7 @@ export type {
   MulticlassCasterEntry,
   PactTableRow,
   PreparedFormula,
+  ResourceKey,
+  RestRecovery,
+  ClassResourceRule,
 } from './character';

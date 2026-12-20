@@ -44,8 +44,8 @@ export interface PactTableRow {
 }
 
 /** The trackable class resources of the rest rules (C3.4), bounded by the owner's decision D23. */
-export type ResourceKey = 'rage' | 'ki' | 'sorcery' | 'inspiration' | 'channelDivinity';
-export const RESOURCE_KEYS: readonly ResourceKey[] = ['rage', 'ki', 'sorcery', 'inspiration', 'channelDivinity'];
+export const RESOURCE_KEYS = ['rage', 'ki', 'sorcery', 'inspiration', 'channelDivinity'] as const;
+export type ResourceKey = (typeof RESOURCE_KEYS)[number];
 
 /** What a short rest recovers of a resource: nothing, one use, or all spent uses. A long rest always recovers all. */
 export type RestRecovery = 'none' | 'one' | 'all';

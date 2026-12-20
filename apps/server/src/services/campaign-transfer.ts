@@ -157,6 +157,7 @@ export class CampaignTransfer {
               exhaustion: sheet.exhaustion,
               concentration: sheet.concentration,
               gmNotes: sheet.gmNotes,
+              restState: sheet.restState,
             }
           : null,
         props: p.props,

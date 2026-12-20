@@ -242,6 +242,7 @@ export class PageService {
       exhaustion: row.exhaustion,
       concentration: row.concentration,
       gmNotes: row.gmNotes,
+      restState: row.restState as CharacterSheetPayload['restState'],
     };
   }
 
@@ -263,6 +264,7 @@ export class PageService {
       exhaustion: p.exhaustion,
       concentration: p.concentration,
       gmNotes: p.gmNotes,
+      restState: p.restState,
       revision,
     };
     tx.insert(characterSheets)

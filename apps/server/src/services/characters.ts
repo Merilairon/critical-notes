@@ -17,6 +17,7 @@
 import { and, desc, eq, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import {
   applyLevelUp,
+  applyRest,
   getRuleset,
   RULESET_IDS,
   indexCharacterContent,
@@ -24,19 +25,26 @@ import {
   listAvailable,
   listSubclasses,
   makeEditionContext,
+  mergeSpent,
   planLevelUp,
+  readClass,
+  restViewOf,
   selectableSpecies,
   stableStringify,
   validateBuild,
+  validateSpent,
   type BuildError,
   type CampaignPolicy,
   type CharacterBuild,
   type CharacterContent,
   type CharacterSheet as EngineSheet,
+  type ClassOptions,
+  type DerivedSheet,
   type EditionContext,
   type LevelUpChoices,
   type LevelUpPlan,
   type ResolvedEntity,
+  type RestView,
   type Ruleset,
   type RulesetId,
   type SourceInfo,
@@ -44,7 +52,7 @@ import {
 
 /** The ruleset id of a stored campaign/sheet string; an unknown value falls back to the first ruleset. */
 const rulesetIdOf = (value: string): RulesetId => ((RULESET_IDS as readonly string[]).includes(value) ? (value as RulesetId) : RULESET_IDS[0]!);
-import { SHEET_VERSION, type CharacterSheetPayload, type SheetCondition } from '@cn/shared';
+import { SHEET_VERSION, type CharacterSheetPayload, type RestSpent, type SheetCondition } from '@cn/shared';
 import type { AppDb } from '../db';
 import { characterFacets, characterSheets, campaignMembers, pageRevisions, pages, trackers } from '../db/schema';
 import { audit } from '../lib/audit';
@@ -121,6 +129,8 @@ export interface CharacterSheetDto {
   conditions: SheetCondition[];
   exhaustion: number;
   concentration: string;
+  /** C3.4: the rest state as the sheet answers it — maxima derived from the build and the class data, spent from `restState`. */
+  rest: RestView;
   /** Never present in a player's response. */
   gmNotes?: string;
 }
@@ -139,6 +149,7 @@ const payloadOf = (row: SheetRow): CharacterSheetPayload => ({
   exhaustion: row.exhaustion,
   concentration: row.concentration,
   gmNotes: row.gmNotes,
+  restState: row.restState as CharacterSheetPayload['restState'],
 });
 
 /** The engine's sheet (build + derived + level-up log) from a stored payload. */
@@ -200,6 +211,8 @@ export interface SheetUpdateInput {
     exhaustion?: number;
     concentration?: string;
   };
+  /** C3.4: partial rest spends — omitted fields keep their current values; each spend is validated against the derived maxima. */
+  rest?: RestSpent;
 }
 
 export class CharacterService {
@@ -325,7 +338,7 @@ export class CharacterService {
   }
 
   /** The player projection (§6): a player never receives `gmNotes`. */
-  private dto(pageId: string, row: SheetRow | undefined, gm: boolean): CharacterSheetDto | null {
+  private dto(pageId: string, row: SheetRow | undefined, gm: boolean, policy: CampaignPolicy): CharacterSheetDto | null {
     if (!row) return null;
     const payload = payloadOf(row);
     const sheet: CharacterSheetDto = {
@@ -340,9 +353,36 @@ export class CharacterService {
       conditions: payload.conditions,
       exhaustion: payload.exhaustion,
       concentration: payload.concentration,
+      rest: this.restView(payload, policy),
       ...(gm ? { gmNotes: payload.gmNotes } : {}),
     };
     return sheet;
+  }
+
+  /**
+   * The rest view of a stored payload (C3.4): the maxima derived on every read from the build and the class
+   * data (through the campaign's policy, like every character read), the spent state from `restState`. A class
+   * the data no longer has resolves to null and its resources are simply not tracked — an honest gap, never a
+   * guess. The per-call cache keeps one `readClass` per class uid.
+   */
+  private restView(payload: CharacterSheetPayload, policy: CampaignPolicy): RestView {
+    const ruleset = this.rulesetOf(payload.ruleset);
+    const content = this.contentFor(policy);
+    const cache = new Map<string, ClassOptions | null>();
+    const resolveClass = (uid: string): ClassOptions | null => {
+      if (!cache.has(uid)) {
+        const entity = content.classes.find((e) => e.uid === uid) ?? null;
+        cache.set(uid, entity ? readClass(entity, content, ruleset) : null);
+      }
+      return cache.get(uid) ?? null;
+    };
+    return restViewOf({
+      build: payload.build as unknown as CharacterBuild,
+      derived: payload.derived as unknown as Pick<DerivedSheet, 'slots' | 'pact' | 'abilities'>,
+      spent: payload.restState,
+      resolveClass,
+      rules: ruleset.character,
+    });
   }
 
   /**
@@ -352,7 +392,7 @@ export class CharacterService {
   read(campaignId: string, viewer: Viewer, pageId: string, policy: CampaignPolicy): { sheet: CharacterSheetDto | null; drift: boolean } {
     this.pcPage(campaignId, pageId);
     const row = this.sheetRow(pageId);
-    const sheet = this.dto(pageId, row, viewer.gm);
+    const sheet = this.dto(pageId, row, viewer.gm, policy);
     if (!row) return { sheet, drift: false };
     const payload = payloadOf(row);
     const ruleset = this.rulesetOf(payload.ruleset);
@@ -370,11 +410,11 @@ export class CharacterService {
    * export costs one render, not a re-validation. A PC page without a sheet row (a legacy character) is
    * refused with the builder's own words — the web disables the button the same way (C0.5 §6.3).
    */
-  exportSheet(campaignId: string, viewer: Viewer, pageId: string): { title: string; sheet: CharacterSheetPayload } {
+  exportSheet(campaignId: string, viewer: Viewer, pageId: string, policy: CampaignPolicy): { title: string; sheet: CharacterSheetPayload } {
     const page = this.pcPage(campaignId, pageId);
     const row = this.sheetRow(pageId);
     if (!row) throw badRequest('This character has no sheet yet; build this character first');
-    const sheet = this.dto(pageId, row, viewer.gm)!;
+    const sheet = this.dto(pageId, row, viewer.gm, policy)!;
     return {
       title: page.title,
       sheet: {
@@ -387,6 +427,7 @@ export class CharacterService {
         conditions: sheet.conditions,
         exhaustion: sheet.exhaustion,
         concentration: sheet.concentration,
+        restState: payloadOf(row).restState,
         // Always empty: the PDF never carries GM notes, whoever exports (the renderer ignores the
         // field; hardening so the documented input contract holds for a GM export too).
         gmNotes: '',
@@ -432,6 +473,7 @@ export class CharacterService {
       exhaustion: 0,
       concentration: '',
       gmNotes: input.gmNotes ?? '',
+      restState: {},
     };
     const title = input.title?.trim() || (validation.sheet.build as unknown as CharacterBuild).name?.trim() || 'New character';
     const page = this.deps.pages.create(
@@ -451,7 +493,7 @@ export class CharacterService {
     );
     // One source of equipment (C0.4 §4): the chosen starting equipment and gold go into the inventory
     this.grantEquipment(campaignId, page.id, validation.sheet.build as unknown as CharacterBuild);
-    return { page, sheet: this.dto(page.id, this.sheetRow(page.id), viewer.gm)! };
+    return { page, sheet: this.dto(page.id, this.sheetRow(page.id), viewer.gm, policy)! };
   }
 
   // endregion
@@ -527,7 +569,7 @@ export class CharacterService {
     // The stale check (§9): the revision the client edited against the sheet row's; the current sheet travels with the 409
     const expected = row ? row.revision : page.revision;
     if (input.revision !== expected) {
-      throw conflict('This character was changed by someone else', { current: this.dto(pageId, row, viewer.gm) });
+      throw conflict('This character was changed by someone else', { current: this.dto(pageId, row, viewer.gm, policy) });
     }
 
     let payload: CharacterSheetPayload | null = row ? payloadOf(row) : null;
@@ -548,6 +590,7 @@ export class CharacterService {
         exhaustion: payload?.exhaustion ?? 0,
         concentration: payload?.concentration ?? '',
         gmNotes: payload?.gmNotes ?? '',
+        restState: payload?.restState ?? {},
       };
     }
     if (input.tracking) {
@@ -561,7 +604,17 @@ export class CharacterService {
       };
       if (input.build === undefined) cause = 'character_tracking';
     }
-    if (!payload) throw badRequest('Nothing to update: send a build, tracking fields or GM notes');
+    if (input.rest !== undefined) {
+      if (!payload) throw notFound('This character has no sheet yet');
+      // C3.4: a spend is refused when it exceeds the derived maximum (an honest refusal, never a silent
+      // clamp); a partial input keeps the omitted fields (mergeSpent). Validated against the payload as it
+      // stands now — a build edit in the same request has already replaced it, so the maxima are the new ones.
+      const problem = validateSpent(this.restView(payload, policy), input.rest);
+      if (problem) throw badRequest(problem);
+      payload = { ...payload, restState: mergeSpent(payload.restState, input.rest) as CharacterSheetPayload['restState'] };
+      if (input.build === undefined && input.tracking === undefined) cause = 'character_tracking';
+    }
+    if (!payload) throw badRequest('Nothing to update: send a build, tracking fields, rest spends or GM notes');
     if (input.gmNotes !== undefined) payload = { ...payload, gmNotes: input.gmNotes };
 
     // TWO 409 payload shapes can leave a sheet write (C4.2's level-up reload UI must handle both; `levelUp` below shares them):
@@ -580,7 +633,7 @@ export class CharacterService {
     // One source of equipment: a build edit grants only what the previous build did not already carry
     // (an adopted legacy character — no row — gets its chosen starting equipment granted in full)
     if (input.build !== undefined) this.grantEquipment(campaignId, pageId, payload!.build as unknown as CharacterBuild, previousBuild);
-    return this.dto(pageId, this.sheetRow(pageId), viewer.gm)!;
+    return this.dto(pageId, this.sheetRow(pageId), viewer.gm, policy)!;
   }
 
   /** D14: the condition list is validated against the campaign's condition entities (the fixed vocabulary), like facet validation. */
@@ -597,6 +650,35 @@ export class CharacterService {
     const cap = this.rulesetOf(ruleset).character.exhaustionCap;
     if (level > cap) throw badRequest(`Exhaustion only goes up to ${cap} in these rules`);
     return level;
+  }
+
+  // endregion
+
+  // region Rest (C3.4: spends ride the sheet update above; the rest itself is one write path)
+
+  /**
+   * A short or long rest (C3.4): the recovery the ruleset declares is applied to the spent state and written
+   * as ONE `pages.update` transaction with the lighter `character_tracking` cause (D24: rests and spends take
+   * the D14 tracking line, not history revisions of their own). The maxima are derived on every read, never
+   * stored, so a rest cannot drift from the rules data; a rest that spends nothing recovers nothing and is
+   * still recorded. The stale check is the sheet row's revision, like every sheet write.
+   */
+  rest(campaignId: string, viewer: Viewer, pageId: string, input: { revision: number; type: 'short' | 'long' }, ctx: WriteContext, policy: CampaignPolicy): CharacterSheetDto {
+    const page = this.pcPage(campaignId, pageId);
+    const row = this.requireSheet(campaignId, pageId);
+    if (input.revision !== row.revision) throw conflict('This character was changed by someone else', { current: this.dto(pageId, row, viewer.gm, policy) });
+
+    const payload = payloadOf(row);
+    const next = applyRest(this.restView(payload, policy), input.type, this.rulesetOf(payload.ruleset).character);
+    const nextPayload: CharacterSheetPayload = { ...payload, restState: next as CharacterSheetPayload['restState'] };
+    this.deps.pages.update(
+      campaignId,
+      pageId,
+      { revision: page.revision, sheet: { payload: nextPayload, facets: facetWriteOf(engineSheetOf(nextPayload)) } },
+      { ...ctx, cause: 'character_tracking' },
+      this.playerVisible(campaignId, viewer),
+    );
+    return this.dto(pageId, this.sheetRow(pageId), viewer.gm, policy)!;
   }
 
   // endregion
@@ -620,7 +702,7 @@ export class CharacterService {
   levelUp(campaignId: string, viewer: Viewer, pageId: string, input: { revision: number; choices: LevelUpChoices }, ctx: WriteContext, policy: CampaignPolicy): CharacterSheetDto {
     const page = this.pcPage(campaignId, pageId);
     const row = this.requireSheet(campaignId, pageId);
-    if (input.revision !== row.revision) throw conflict('This character was changed by someone else', { current: this.dto(pageId, row, viewer.gm) });
+    if (input.revision !== row.revision) throw conflict('This character was changed by someone else', { current: this.dto(pageId, row, viewer.gm, policy) });
 
     const payload = payloadOf(row);
     const result = applyLevelUp(engineSheetOf(payload), input.choices, this.contentFor(policy), this.rulesetOf(payload.ruleset));
@@ -639,14 +721,15 @@ export class CharacterService {
     // One source of equipment: a level-up whose merged build gained equipment entries or gold (a new class's
     // starting kit/lines) grants exactly those; an unchanged equipment list grants nothing
     this.grantEquipment(campaignId, pageId, result.sheet.build as unknown as CharacterBuild, payload.build as unknown as CharacterBuild);
-    return this.dto(pageId, this.sheetRow(pageId), viewer.gm)!;
+    return this.dto(pageId, this.sheetRow(pageId), viewer.gm, policy)!;
   }
 
   /**
    * Undoes the LATEST level-up (C4.2): build, derived numbers and the level-up log return to the state the
    * history stored just before that level-up, and the facet write-through follows — one `pages.update`
    * transaction with a `character_undo` cause, a new history revision, never a rewrite. Play state is NOT
-   * rewound: death saves, conditions, exhaustion, concentration and GM notes stay as they are now (the
+   * rewound: death saves, conditions, exhaustion, concentration, GM notes and the rest state (C3.4) stay as
+   * they are now (the
    * level-up never touched them, and a tick made after it must survive the undo); `hpCurrent` is the
    * tracker's and is never written here either. Equipment is untouched too — a level-up grants none
    * (see `grantEquipment`), so there is nothing to take back.
@@ -656,10 +739,10 @@ export class CharacterService {
    * revision stored — a body edit or a tracking tick does NOT refuse, they leave those untouched); the
    * client's revision is stale (409 with the current sheet, the same shape `levelUp` answers).
    */
-  undoLevelUp(campaignId: string, viewer: Viewer, pageId: string, input: { revision: number; levelUpRevision: number }, ctx: WriteContext): CharacterSheetDto {
+  undoLevelUp(campaignId: string, viewer: Viewer, pageId: string, input: { revision: number; levelUpRevision: number }, ctx: WriteContext, policy: CampaignPolicy): CharacterSheetDto {
     const page = this.pcPage(campaignId, pageId);
     const row = this.requireSheet(campaignId, pageId);
-    if (input.revision !== row.revision) throw conflict('This character was changed by someone else', { current: this.dto(pageId, row, viewer.gm) });
+    if (input.revision !== row.revision) throw conflict('This character was changed by someone else', { current: this.dto(pageId, row, viewer.gm, policy) });
 
     const payload = payloadOf(row);
     const log = (payload.levelUpLog ?? []) as { revision?: unknown }[];
@@ -681,7 +764,7 @@ export class CharacterService {
 
     const restored: CharacterSheetPayload = { ...payload, build: before.build, derived: before.derived, levelUpLog: before.levelUpLog };
     this.deps.pages.update(campaignId, pageId, { revision: page.revision, sheet: { payload: restored, facets: facetWriteOf(engineSheetOf(restored)) } }, { ...ctx, cause: 'character_undo' }, this.playerVisible(campaignId, viewer));
-    return this.dto(pageId, this.sheetRow(pageId), viewer.gm)!;
+    return this.dto(pageId, this.sheetRow(pageId), viewer.gm, policy)!;
   }
 
   /** The sheet payload a page revision stored, or null when that revision carries none. */

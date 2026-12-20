@@ -12,7 +12,7 @@ import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import { performance } from 'node:perf_hooks';
-import { sheetBuildSchema, sheetConditionsSchema, sheetDeathSavesSchema, sheetExhaustionSchema, visibilitySchema, type PageVisibility } from '@cn/shared';
+import { restSpentSchema, sheetBuildSchema, sheetConditionsSchema, sheetDeathSavesSchema, sheetExhaustionSchema, visibilitySchema, type PageVisibility } from '@cn/shared';
 import { requireUser, type AppEnv } from '../auth/session';
 import { writeContext } from '../auth/write-context';
 import { audit } from '../lib/audit';
@@ -131,6 +131,7 @@ const sheetUpdateInput = z.object({
   build: sheetBuildSchema.optional(),
   gmNotes: z.string().max(2000).optional(),
   tracking: trackingInput.optional(),
+  rest: restSpentSchema.optional(),
 });
 
 const levelUpPreviewInput = z.object({ classUid: z.string().min(1).max(300) });
@@ -164,6 +165,9 @@ const levelUpChoicesInput = z.object({
 });
 
 const levelUpInput = z.object({ revision: z.number().int().min(1), choices: levelUpChoicesInput });
+
+/** C3.4: the rest a character takes — the type decides the recovery, the revision is the stale-write check. */
+const restInput = z.object({ type: z.enum(['short', 'long']), revision: z.number().int().min(1) });
 
 const sheetBodyLimit = bodyLimit({
   maxSize: MAX_SHEET_BODY_BYTES,
@@ -265,6 +269,20 @@ export function characterRoutes(deps: { campaigns: CampaignService; characters: 
 
   // endregion
 
+  // region Rest (C3.4): one write path, the same permission as every sheet write; deliberately off the MCP allowlist
+
+  app.post('/:campaignId/pages/:pageId/rest', sheetBodyLimit, validate('json', restInput), (c) => {
+    const ctx = member(c);
+    const pageId = c.req.param('pageId');
+    canEditSheet(ctx, pageId);
+    const input = c.req.valid('json');
+    const sheet = characters.rest(ctx.campaignId, ctx.viewer, pageId, input, writeContext(c, 'character', !ctx.viewer.gm), ctx.policy);
+    audit('character.rested', { campaignId: ctx.campaignId, pageId, actor: uid(c), type: input.type });
+    return c.json({ sheet });
+  });
+
+  // endregion
+
   // region Level-up (the plan is pure and rate-limited; apply is a transactional write with a `level_up` revision)
 
   app.post('/:campaignId/pages/:pageId/level-up/preview', sheetBodyLimit, validate('json', levelUpPreviewInput), (c) => {
@@ -293,7 +311,7 @@ export function characterRoutes(deps: { campaigns: CampaignService; characters: 
     const ctx = member(c);
     const pageId = c.req.param('pageId');
     canEditSheet(ctx, pageId);
-    const sheet = characters.undoLevelUp(ctx.campaignId, ctx.viewer, pageId, c.req.valid('json'), writeContext(c, 'character_undo', !ctx.viewer.gm));
+    const sheet = characters.undoLevelUp(ctx.campaignId, ctx.viewer, pageId, c.req.valid('json'), writeContext(c, 'character_undo', !ctx.viewer.gm), ctx.policy);
     audit('character.level_up_undone', { campaignId: ctx.campaignId, pageId, actor: uid(c) });
     return c.json({ sheet });
   });
@@ -323,7 +341,7 @@ export function characterRoutes(deps: { campaigns: CampaignService; characters: 
     // Requests refused earlier — an invisible page, a bad size or descriptions value — never reach the hit
     // and spend nothing (G4.1 corrected the comment that listed them here).
     EXPORT_LIMIT.hit(uid(c));
-    const { title, sheet } = characters.exportSheet(ctx.campaignId, ctx.viewer, pageId);
+    const { title, sheet } = characters.exportSheet(ctx.campaignId, ctx.viewer, pageId, ctx.policy);
     let rendered: PdfRenderResult;
     try {
       rendered = await renderWithDeadline(() => renderSheetPdf(sheet, { size, pages: c.req.query('pages') ?? 'all', descriptions }));
