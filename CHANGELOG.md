@@ -9,6 +9,56 @@ Before you update, read the entries between your version and the new one, and
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-20
+
+Character follow-ups: rests and resources on the sheet, MCP tools for characters, a settings-page toggle for
+player character building, and the phone target-size fix for the facet form's reference links. One additive
+database migration (SQLite `0010`, PostgreSQL `0006`) — back up first, then update as usual.
+
+### Upgrade notes
+
+1. **Back up first**, as for any update ([Updating](README.md#updating)): a database migration runs when the
+   server starts (SQLite `0010`, PostgreSQL `0006`) and database changes cannot be undone. The migration only
+   adds — one `rest_state` column on `character_sheets` (default `'{}'`, the spent rest state) — so updating
+   from a populated 1.5.x volume loses nothing; every existing sheet keeps working and simply has nothing
+   spent yet.
+2. Update as usual: Docker `docker compose pull && docker compose up -d`; without Docker, check out the tag,
+   run `pnpm install && pnpm build`, and restart the server.
+
+### Added
+
+- **Rests and resources on the character sheet.** The tracking band gains **Short rest** and **Long rest**
+  buttons and spend steppers for every pool the sheet tracks: spell slots per level, pact-magic slots, hit dice
+  per class, and the bounded list of class resources (rage, ki or focus points, sorcery points, bardic
+  inspiration, channel divinity). The server derives every maximum from the build and the class data and
+  refuses a spend beyond it; a rest applies exactly what the character's ruleset recovers (2014 and 2024
+  differ: rage returns one use on a short rest only in 2024, hit dice return up to half in 2014 and all in
+  2024, pact slots return on a short rest in both). Rests and spends take the same lighter history line as the
+  other tracking edits. Not automated: NPC and monster rests, level down, and class resources outside that
+  list. The PDF is unchanged — rest state is web-only play state and prints blank like the other tracking
+  fields.
+- **MCP tools for characters.** An assistant can now `get_character_sheet` (read) and `level_up_character`
+  (write) through the same permission rule and player projection as the web app. The PDF export, the sheet
+  writes, the level-up preview and undo and the rest route stay off the allowlist.
+- **A settings-page toggle for player character building.** The campaign settings page (GM and co-DM only) gains
+  a Characters section with the `playersCanCreateCharacters` switch; when it is off, the player's builder
+  entries hide with an explanation and the server refuses the build, as before.
+
+### Fixed
+
+- **The facet form's inline reference links are 44 px targets on a phone.** The class, species, background and
+  subclass links (measured 46–93 × 20 px) get the standing touch treatment — desktop rendering unchanged.
+
+### Known limits
+
+- The character PDF is still **not a tagged PDF**, and the play-tracking fields (including rest state) still
+  print blank — the web sheet is the accessible, current surface.
+- The §14.2 editor-distance figure was re-measured with the tracking band in place: the page editor's top sits
+  at 1148 px at 390×844 against the 700 px design budget (the always-visible band's wrapping rows cost 530 px).
+  The compaction fix is filed as a follow-up; it does not block this release.
+- The G4.3 first-evening test (three outside players) was not run; the owner re-accepted the gap in writing on
+  2026-12-20, and it stays open as a follow-up.
+
 ## [1.5.1] - 2026-12-19
 
 An emergency security release: it closes every open dependency advisory and code-scanning alert that
@@ -617,7 +667,8 @@ What to test:
 The changes in 1.0.0 are listed in the draft above, under "Unreleased". A release candidate publishes only the tag
 `1.0.0-rc.1`; it does not move `1.0` or `latest`.
 
-[Unreleased]: https://github.com/Merilairon/critical-notes/compare/v1.5.1...HEAD
+[Unreleased]: https://github.com/Merilairon/critical-notes/compare/v1.5.2...HEAD
+[1.5.2]: https://github.com/Merilairon/critical-notes/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/Merilairon/critical-notes/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/Merilairon/critical-notes/compare/v1.3.3...v1.5.0
 [1.3.3]: https://github.com/Merilairon/critical-notes/compare/v1.3.2...v1.3.3
