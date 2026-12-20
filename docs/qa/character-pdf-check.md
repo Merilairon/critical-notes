@@ -8,6 +8,8 @@
 | Method | Live exports against the bundled server (`apps/server/dist/main.mjs`, a throwaway data folder) with real 5etools content, then host-tool checks (poppler: `pdfinfo`, `pdffonts`, `pdftotext`, `pdftoppm`) plus the browser-side contract already pinned in `e2e/characters-sheet.spec.ts` (the PDF popover's dynamic page list and the download headers) |
 | Status | Checked in this environment, with the environment limits named in §4 — three legs of the plan's check list (Firefox/pdf.js, a system viewer, real paper) need the owner's machine or a person; they are **not** checked off here |
 
+**D21 note (added 2026-12-20, P2.1):** the layout contract [character-sheet-pdf.md](../design/character-sheet-pdf.md) was revised in place for release 1.6 — **the §-references in this document (§2, §5, §9, §12–§13) describe the 1.5 layout**, preserved in git history. The 1.6 re-check is task P4.2 of [plans/1.6.md](../plans/1.6.md), which re-runs this method against the revised grid and updates this document (or files a 1.6 sibling).
+
 ## 1. What was exported
 
 Two legal level-1 characters (identifiers only, no rules text): a 2014 Wizard with spells and a 2024 Fighter, each through `GET .../pages/:pid/sheet.pdf` in **both paper sizes**:

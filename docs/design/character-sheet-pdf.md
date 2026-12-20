@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Task | C0.6 in [PROJECT.md §6c](../PROJECT.md); [1.5 plan §4 wave 2](../plans/1.5.md) |
-| Date | 2026-12-17; inputs: [character-sheet.md](character-sheet.md) (C0.4), [character-rules.md](character-rules.md) (C0.3), [pdf-engine-spike.md](../qa/pdf-engine-spike.md) (C5.1), [character-sheet.md (legal)](../legal/character-sheet.md) (C0.2) |
-| Owner / QA | UI Designer / Legal Compliance Checker, Game Designer |
-| Status | Design for C5.2 (renderer) and C5.3 (endpoint). No code in this task. QA pass 1 applied 2026-12-17 (verdict: acceptable as wave-2 evidence): legal sign-off granted — the §9 footer wording is frozen — and the pass's findings were applied as specification corrections. D8–D12 decided by the owner at C0.7 (2026-12-16, PROJECT.md §8): D10 confirms pdf-lib; D12 accepts the brief's position with one change — **PDF descriptions default ON** (§1, §7.5). The sign-off of the Legal Compliance Checker against §12 is an acceptance criterion. |
+| Task | C0.6 in [PROJECT.md §6c](../PROJECT.md); [1.5 plan §4 wave 2](../plans/1.5.md); **revised in place by P2.1 (release 1.6)** — [plans/1.6.md](../plans/1.6.md), owner decision D21 |
+| Date | 2026-12-17 (1.5); **revised 2026-12-20 (P2.1)**; inputs: [character-sheet.md](character-sheet.md) (C0.4), [character-rules.md](character-rules.md) (C0.3), [pdf-engine-spike.md](../qa/pdf-engine-spike.md) (C5.1), [character-sheet.md (legal)](../legal/character-sheet.md) (C0.2), [character-sheet-pdf-1.6.md](character-sheet-pdf-1.6.md) (the 1.6 direction) |
+| Owner / QA | UI Designer / Legal Compliance Checker, Game Designer (1.5 and 1.6 alike) |
+| Status | **Revision 1.6 (P2.1, 2026-12-20) — this document now specifies the 1.6 layout; the 1.5 text is in git history (D21).** Implements owner decisions D16–D22 + D33/D34 (PROJECT.md §8): two stats-row layouts behind `ruleset.features.groupedStats` (D16); Size and Experience-points blank write-in boxes (D17 as amended by D33); the page-2 physical-description band and treasure/attunement write-in areas (D18/D19); `terminology.inspiration` (D20); the combined Bonus / DC attacks column (direction L5); rest state stays printed blank (D34). Direction accepted at P1.1 and signed at P1.2 ([review note](../legal/character-sheet-pdf-1.6-direction-review.md)); this spec's legal re-sign and Game Designer check are recorded in §12 and §15. The 1.5 record is preserved: QA pass 1 applied 2026-12-17 (legal sign-off granted — the §9 footer wording is frozen); D8–D12 decided at C0.7 (2026-12-16): D10 confirms pdf-lib; D12 — **PDF descriptions default ON** (§1, §7.5). The C5.2/C5.3 contracts are inherited unchanged (§1, §9, §11). |
 | Format | Follows [tracker-ui.md](tracker-ui.md) (decisions table, box inventory) and [phone-layout.md](phone-layout.md) (decision-table style) |
 
 This document is the complete layout specification of the exported character-sheet PDF. It is an
@@ -15,6 +15,8 @@ official WotC form: no art, no logos, no licensed fonts, no decorative frames, n
 ([C0.2 §3](../legal/character-sheet.md)). All dimensions are in **PostScript points (pt)**, all text is
 black-and-white print-safe, and every box's coordinates are given so C5.2 can implement the grid without
 further design work.
+
+**Revision 1.6 (P2.1, 2026-12-20):** §4–§6 carry the revised grids; every new or changed box is marked with its owner decision, and §15 records the per-box provenance the P1.2 legal review requires. Everything not marked as revised is the 1.5 specification, unchanged.
 
 ## 0. Decisions in one page
 
@@ -31,6 +33,17 @@ further design work.
 | D9 | **The C0.2 attribution footer prints on every page**, 6.5 pt, in the bottom 34 pt band, with a right-aligned page label. | C0.2 §7: pages are printed and handed out separately. |
 | D10 | **Determinism and budget:** creation and modification dates fixed to a constant; byte-identical output for the same payload; under 1 MB for the 40-feature stress case. | C5.1 §6; C0.4 §7. |
 | D11 | **No edition string in the layout.** Ruleset differences arrive as `ruleset.terminology` / `ruleset.features` keys and as payload values (§10). The PDF folder is outside the lint guard's ignores and keeps the guard green. | PROJECT §4 lint rule; C0.4 §1. |
+
+### 0.1 Revision decisions (1.6, P2.1 — keyed by owner decision, PROJECT.md §8)
+
+| Owner decision | Revision | Why |
+|---|---|---|
+| **D16** (stats row) | **Two stats-row layouts behind one flag** (§4.2): 2014 keeps the 18-row skills list + separate saves box, re-proportioned into the shared slot; 2024 groups each ability's save and skills under its ability box. `ruleset.features.groupedStats` selects; the page stack is identical either way | Owner D16 (2026-12-20): per-ruleset familiarity; one page stack, flag-switched internals |
+| **D17 as amended by D33** (identity) | **Identity band grows to h 104** with a full-width write-in row: Size and Experience points as blank write-in boxes (§4.1, ID-7/ID-8) — always printed, payload-independent | Owner D33 (2026-12-20): the payload carries neither value, so the boxes are blank write-in lines like D18/D19 — no derived fields, no `SHEET_VERSION` question |
+| **D18 / D19** (page 2) | **Page 2 gains a write-in row** (§5.1): the physical-description band (six labelled hairlines) plus treasure and attunement write-in areas; EF-1 moves down and shrinks | Owner D18/D19: blank lines need no payload; the samples show players expect these areas |
+| **L5** (attacks, direction) | **Attacks gain a combined Bonus / DC column** (§4.4): the payload's free-text bonus string prints as given | Direction L5; no schema change in 1.6 |
+| **D20** (inspiration label) | **The CB-5 label is ruleset data** (§4.3, §10): `terminology.inspiration` ('Inspiration' / 'Heroic Inspiration'), wrapping inside the box by pure text fitting | Owner D20; no edition string in the PDF folder |
+| **D34** (rest state) | **No layout change**: rest state stays printed blank under the inherited D14 contract (§4.5) | Owner D34 (2026-12-20): the revision re-arranges only |
 
 ## 1. Input contract (what the renderer may read)
 
@@ -108,8 +121,7 @@ heights below are given against **Letter (H = 722)**; Letter is the binding enve
 gap(A4) = 8 + Δ / n,  n = number of inter-row gaps on the page
 ```
 
-Δ divides exactly: page 1 has 5 gaps (each becomes 17.978 pt), page 2 has 3 (24.63 pt), page 3 has 2
-(32.945 pt). Row heights never change; only the gaps grow, so a section's internal coordinates never
+Δ divides exactly: page 1 has 5 gaps (each becomes 17.978 pt), page 2 has **4** (20.47 pt — the 1.6 write-in row of §5.1 added one gap; 1.5 had 3 at 24.63 pt), page 3 has 2 (32.945 pt). Row heights never change; only the gaps grow, so a section's internal coordinates never
 shift. Continuation pages absorb Δ into their body height (§7.3). The renderer walks each page's stack
 in order and computes y cumulatively; the y values in §4–§6 are the Letter reference values.
 
@@ -189,18 +201,18 @@ form appears anywhere. Labels are British spelling ("Armour class"), matching th
 
 ## 4. Page 1 — the table sheet
 
-Stack (Letter reference; gaps 8 pt, A4 per §2.4):
+Stack (Letter reference; gaps 8 pt, A4 per §2.4). **1.6 note:** the identity band grows +36 pt and the stats row shrinks −36 pt, so **every row from the combat row down keeps its exact 1.5 y value**:
 
 | y | h | Row |
 |---|---|---|
-| 0 | 68 | Identity band |
-| 76 | 296 | Stats row: abilities / saves + passive / skills |
-| 380 | 78 | Combat row |
-| 466 | 104 | Attacks (left) · Play-tracking band (right) |
+| 0 | 104 | Identity band — 1.6: + Size / Experience points write-in row (ID-7/ID-8, owner D33) |
+| 112 | 260 | Stats row — two layouts behind `ruleset.features.groupedStats` (owner D16): 2014 list + separate saves · 2024 grouped (§4.2) |
+| 380 | 78 | Combat row (unchanged position; CB-5 label is ruleset data per owner D20) |
+| 466 | 104 | Attacks (left, combined Bonus / DC column per direction L5) · Play-tracking band (right) |
 | 578 | 40 | Proficiencies & languages strip |
 | 626 | 96 | Equipment (left) · Features & traits (right) |
 
-### 4.1 Identity band
+### 4.1 Identity band (y 0, h 104 — 1.6: three rows, was h 68)
 
 | Box | x | y | w | h | Font | Size | Content |
 |---|---|---|---|---|---|---|---|
@@ -210,20 +222,48 @@ Stack (Letter reference; gaps 8 pt, A4 per §2.4):
 | ID-4 Species | 216 | 36 | 120 | 32 | SS3R | 10 | **Label = `ruleset.terminology.race`**, printed as given ('Race' on 2014, 'Species' on 2024 — §10); the value is the payload's display string — the merged "Elf (Drow)" on 2014, the species name on 2024 |
 | ID-5 Background | 344 | 36 | 112 | 32 | SS3R | 10 | Background display name |
 | ID-6 Alignment | 464 | 36 | 56 | 32 | SS3R | 10 | Alignment text |
+| ID-7 Size | 0 | 72 | 256 | 32 | — | — | **Blank write-in (owner D17 as amended by D33):** label "SIZE" (SS3SB 7 caps) at top-left (x 6, y 76); one 0.5 pt G50 hairline at y 96 from x 6 to x 250. **Always printed empty** — the payload carries no size value (verified at v1.5.3); no ladder, no overflow |
+| ID-8 Experience points | 264 | 72 | 256 | 32 | — | — | **Blank write-in (owner D17 as amended by D33):** label "EXPERIENCE POINTS" (SS3SB 7 caps) at top-left (x 270, y 76); one 0.5 pt G50 hairline at y 96 from x 270 to x 514. **Always printed empty** — the payload carries no XP value (verified at v1.5.3); no ladder, no overflow |
+
+Rows 1–2 (y 0–68) are the unchanged 1.5 grid; row 3 (y 72–104) is the 1.6 full-width write-in row beneath them. Both new labels join the fixed label set (§3.4) and the glyph gate (§8).
 
 **Identity overflow (ID-2…ID-6):** these fields overflow realistically — a multiclass string such as
 "Fighter 5 (Champion) / Wizard 5 (Evocation)" (43 chars, ~195–215 pt at 10 pt) does not fit ID-2's
 176 pt. All identity values follow the same ladder as the name (§7.2): shrink to an 8 pt floor, then
 truncate with "…", with the full value printed in the full-values block on the first continuation page.
 
-### 4.2 Stats row (y 76, h 296)
+### 4.2 Stats row (y 112, h 260) — two layouts behind one flag (owner D16)
 
-| Box | x | y | w | h | Font | Size | Content |
-|---|---|---|---|---|---|---|---|
-| ST-1 Ability scores | 0 | 76 | 168 | 296 | — | — | Heading "ABILITY SCORES" (SS3SB 10 caps, y 76–92). Six boxes 80 × 84 at x {0, 88}, y {96, 188, 280}: ability name (SS3SB 8 caps, centred, top), score (SS3R 20, centred), modifier (SS3R 13, centred, bottom) |
-| ST-2 Saving throws | 176 | 76 | 168 | 172 | — | — | Heading "SAVING THROWS" y 76–92; six rows h 25 at y 96: marker (§3.3) at x 184, save name (SS3R 8.5), total (SS3SB 10, right-aligned at x 336) |
-| ST-3 Passive scores | 176 | 256 | 168 | 116 | — | — | Heading "PASSIVE SCORES" y 256–272; three rows h 30 at y 276 (Perception, Investigation, Insight): name SS3R 8.5, total SS3SB 10 right |
-| ST-4 Skills | 352 | 76 | 168 | 296 | — | — | Heading "SKILLS" y 76–92; eighteen rows h 15 at y 94 (last ends 364): marker, skill name (SS3R 8.5), total (SS3SB 10 right at x 512); legend line at y 365 (6.5 pt, ends 372 at the box edge) |
+The slot is shared: **both layouts occupy y 112–372 (h 260)**; `ruleset.features.groupedStats` selects the internals (§10). Both real rulesets carry a definite value — 2014 `false`, 2024 `true` — asserted by a unit test like the SP-2/SP-3 invariant (§5). No edition string appears in the PDF folder; the flag is data.
+
+**4.2a List layout (flag `false` — 2014): the 1.5 arrangement, re-proportioned into the shared slot.**
+
+| Box | x | y | w | h | Content |
+|---|---|---|---|---|---|
+| ST-1 Ability scores | 0 | 112 | 168 | 260 | Heading "ABILITY SCORES" (SS3SB 10 caps, y 112–128). Six boxes 80 × 76 at x {0, 88}, y {132, 212, 292} (pitch 80): ability name (SS3SB 8 caps, centred, top), score (SS3R 20, centred), modifier (SS3R 13, centred, bottom). Box height tightened from the 1.5 84 pt to fit the shared slot; type sizes unchanged |
+| ST-2 Saving throws | 176 | 112 | 168 | 164 | Heading "SAVING THROWS" y 112–128; six rows h 24 at y 130 (last ends 274): marker (§3.3) at x 184, save name (SS3R 8.5), total (SS3SB 10, right-aligned at x 336) |
+| ST-3 Passive scores | 176 | 284 | 168 | 88 | Heading "PASSIVE SCORES" y 284–300; three rows h 22 at y 302 (Perception, Investigation, Insight): name SS3R 8.5, total SS3SB 10 right at x 336 |
+| ST-4 Skills | 352 | 112 | 168 | 260 | Heading "SKILLS" y 112–128; eighteen rows h 12.5 at y 130 (last ends 355): marker at x 360, skill name (SS3R 8.5), total (SS3SB 10 right at x 512); legend line at y 357 (6.5 pt, ends 364). Row pitch tightened from the 1.5 15 pt; font sizes unchanged — legibility re-checked at P4.1/P4.2 |
+
+**4.2b Grouped layout (flag `true` — 2024): each ability box carries its own save and skills.**
+
+Six group boxes on the same 168 pt spans, in canonical ability order — two grid rows plus a passive strip:
+
+| Box | x | y | w | h | Skills under the ability |
+|---|---|---|---|---|---|
+| GR-1 Strength | 0 | 112 | 168 | 96 | Athletics |
+| GR-2 Dexterity | 176 | 112 | 168 | 96 | Acrobatics, Sleight of Hand, Stealth |
+| GR-3 Constitution | 352 | 112 | 168 | 96 | none |
+| GR-4 Intelligence | 0 | 216 | 168 | 124 | Arcana, History, Investigation, Nature, Religion |
+| GR-5 Wisdom | 176 | 216 | 168 | 124 | Animal Handling, Insight, Medicine, Perception, Survival |
+| GR-6 Charisma | 352 | 216 | 168 | 124 | Deception, Intimidation, Performance, Persuasion |
+| PS-1…PS-3 Passive strip | 0 / 176 / 352 | 348 | 168 | 24 | Three boxes: label (SS3SB 7 caps, left, vertically centred) + total (SS3SB 10, right at x + 162) — "PASSIVE PERCEPTION", "PASSIVE INVESTIGATION", "PASSIVE INSIGHT"; the same three passives as the 1.5 ST-3, values unchanged |
+
+**Group anatomy (all GR boxes, w 168):** header h 34 — ability name (SS3SB 8 caps, centred, top 12 pt), then score (SS3R 20) and modifier (SS3R 13) centred on one baseline; a 0.5 pt G50 hairline under the header; one **save row** h 16 — marker (§3.3) at x + 8, label "Save" (SS3R 8.5) at x + 18, total (SS3SB 10) right-aligned at x + 160; then one **skill row** h 13 per governing skill — marker at x + 8, skill name (SS3R 8.5) at x + 18, total (SS3SB 10) right at x + 160. Content is top-aligned; boxes in a grid row share the row height, so shorter groups (Constitution) keep honest whitespace at the bottom. Content heights (header 34 + save 16 + n × 13 + 4 pad): STR 67, DEX 93, CON 54, INT 119, WIS 119, CHA 106 — each inside its row height (96 / 124) with slack.
+
+**The governing-ability map is mechanics data, identical for both real rulesets** (the eighteen skills and their abilities are the same in 2014 and 2024): STR — Athletics; DEX — Acrobatics, Sleight of Hand, Stealth; CON — none; INT — Arcana, History, Investigation, Nature, Religion; WIS — Animal Handling, Insight, Medicine, Perception, Survival; CHA — Deception, Intimidation, Performance, Persuasion. P3.1 places the map beside the existing skill vocabulary in `view.ts` (`SKILL_ROWS`/`SKILL_NAMES` — label data, not an edition string; the lint guard stays green). The Game Designer verifies the map at P2.1 QA; P3.1 spot-checks it against the golden characters.
+
+The new fixed strings of §4.2 ("Save", the "PASSIVE …" strip labels; ability and skill names reuse the existing vocabulary) join the fixed label set (§3.4) and the glyph gate (§8).
 
 ### 4.3 Combat row (y 380, h 78)
 
@@ -235,7 +275,7 @@ Seven boxes, label (SS3SB 7 caps) at top, value centred below:
 | CB-2 Initiative | 72 | 380 | 64 | 78 | SS3R | 20 | Derived (Dex); feat bonuses carry their by-hand marker (C14-C4) |
 | CB-3 Speed | 144 | 380 | 64 | 78 | SS3R | 20 | Feet, from the species data |
 | CB-4 Proficiency bonus | 216 | 380 | 64 | 78 | SS3R | 20 | Derived from total level (C0.3 §6) |
-| CB-5 Inspiration | 288 | 380 | 64 | 78 | — | — | **Blank** 12 pt square, 0.75 pt outline, centred — tracker-owned (C0.4 §2), printed blank |
+| CB-5 Inspiration | 288 | 380 | 64 | 78 | — | — | Label = **`ruleset.terminology.inspiration`** (owner D20: 'Inspiration' on 2014, 'Heroic Inspiration' on 2024 — §10), SS3SB 7 caps, **wrapping to at most two lines within the box by pure text fitting** (never an edition branch); **blank** 12 pt square, 0.75 pt outline, centred in the space beneath the label — tracker-owned (C0.4 §2), printed blank. Both label values join the glyph gate (§8) |
 | CB-6 Hit points | 360 | 380 | 96 | 78 | — | — | "Max N" (SS3SB 10, N = derived hpMax); two write-in lines beneath: "Current ____", "Temp ____" (labels SS3SB 7, lines 0.5 pt G50) — hpCurrent/hpTemp are tracker-owned, printed blank |
 | CB-7 Hit dice | 464 | 380 | 56 | 78 | SS3R | 13 | The hit-dice pool, e.g. "3d8"; mixed pools "3d8 + 2d6" shrink to floor 9, then continue (§7) |
 
@@ -243,7 +283,7 @@ Seven boxes, label (SS3SB 7 caps) at top, value centred below:
 
 | Box | x | y | w | h | Font | Size | Content |
 |---|---|---|---|---|---|---|---|
-| AT-1 Attacks | 0 | 466 | 344 | 104 | — | — | Heading "ATTACKS" y 466–482; column heads y 482 (SS3SB 7 caps): Name x 4 w 124, Bonus x 132 w 40, Damage x 176 w 90, Notes x 270 w 70; four rows h 18 at y 494 (SS3R 9): weapon name, attack bonus, damage string, property/notes. Attacks are a view over the inventory (C0.4 §4). A fifth+ entry stops at the box edge with the overflow marker at y 566 |
+| AT-1 Attacks | 0 | 466 | 344 | 104 | — | — | Heading "ATTACKS" y 466–482; column heads y 482 (SS3SB 7 caps): Name x 4 w 112, **Bonus / DC** x 120 w 56 (direction L5 — the combined column: the payload's free-text bonus string prints as given), Damage x 180 w 90, Notes x 274 w 66; four rows h 18 at y 494 (SS3R 9): weapon name, bonus/DC string, damage string, property/notes. Attacks are a view over the inventory (C0.4 §4). A fifth+ entry stops at the box edge with the overflow marker at y 566. **Game Designer finding (P2.1 QA, 2026-12-20):** save-based DCs do **not** ride in the bonus string today — `validate.ts` builds `derived.attacks` from equipment weapons only, so the string is always a signed weapon bonus ("+5"). Per L5's own fallback the column prints what the payload gives and **no schema change is made in 1.6**; the head wording stands so a future payload carrying a DC entry prints it |
 | AT-2 Play state | 352 | 466 | 168 | 104 | — | — | See §4.5; everything in it prints **blank** |
 
 ### 4.5 Play-tracking band (AT-2) — D14 fields, printed blank
@@ -279,14 +319,15 @@ tracker; the live death saves, conditions, exhaustion level and concentration ar
 
 ## 5. Page 2 — the character
 
-Stack (Letter):
+Stack (Letter). **1.6 note:** rows above y 500 are unchanged; the new write-in row takes y 500–596 and EF-1 moves down — page 2 now has **4 gaps** (§2.4):
 
 | y | h | Row |
 |---|---|---|
 | 0 | 132 | Species traits · Origin feat · Weapon mastery |
 | 140 | 188 | Background · Personality |
 | 336 | 156 | Appearance · Allies |
-| 500 | 222 | Extra features |
+| 500 | 96 | **1.6 write-in row (owner D18/D19):** Physical description · Treasure · Attunement — all blank write-in (§5.1) |
+| 604 | 118 | Extra features (1.5: y 500, h 222 — moved down and shrunk; see §13) |
 
 | Box | x | y | w | h | Font | Size | Content |
 |---|---|---|---|---|---|---|---|
@@ -302,7 +343,19 @@ rule covers any hypothetical mixed case: the row fills left to right — SP-1 at
 | PS-1 Personality | 264 | 140 | 256 | 188 | SS3R 9.5 | — | Heading "PERSONALITY"; four labelled blocks, each a label (SS3SB 7 caps: TRAITS, IDEALS, BONDS, FLAWS) + wrapped free text |
 | AP-1 Appearance | 0 | 336 | 256 | 156 | SS3R 9.5 | — | Heading "APPEARANCE"; free-text field, wrapped |
 | AL-1 Allies | 264 | 336 | 256 | 156 | SS3R 9.5 | — | Heading "ALLIES"; free-text field, wrapped |
-| EF-1 Extra features | 0 | 500 | 520 | 222 | SS3R 9.5 | — | Heading "EXTRA FEATURES"; the payload's free-text extra-features field (typed by the player for anything outside the structured lists). Distinct from the overflow of FT-1, which goes to a continuation page (§7), never here |
+| EF-1 Extra features | 0 | 604 | 520 | 118 | SS3R 9.5 | — | Heading "EXTRA FEATURES"; the payload's free-text extra-features field (typed by the player for anything outside the structured lists). Distinct from the overflow of FT-1, which goes to a continuation page (§7), never here. **1.6:** moved from y 500 h 222 to y 604 h 118 to make room for the write-in row — long free text continues to page 4+ earlier, same ladder (§7) |
+
+### 5.1 The write-in row (y 500, h 96) — owner D18/D19, all blank write-in
+
+Three plain boxes on the 1.5 grid rhythm (256 + 8 + 128 + 8 + 120 = 520). Every entry is a label plus a 0.5 pt G50 hairline — the same write-in idiom as the D14 band (§4.5). No payload field exists for any of these today (verified at v1.5.3), so every line prints empty; the boxes never overflow and never enter the continuation order (§7.3).
+
+| Box | x | y | w | h | Content |
+|---|---|---|---|---|---|
+| PD-1 Physical description | 0 | 500 | 256 | 96 | Heading "PHYSICAL DESCRIPTION" (SS3SB 10 caps, y 500–514). Six entries in two columns — column 1 at x 8 (w 112): AGE, HEIGHT, WEIGHT; column 2 at x 136 (w 112): EYES, SKIN, HAIR. Each entry: label (SS3SB 7 caps, h 8) with its hairline beneath; entries at y 518, 542, 566 (pitch 24), hairlines at y 529, 553, 577 spanning the column width. **Owner D18, payload-permitting:** a payload value would print on the line (SS3R 9.5, ladder §7.1 — shrink to floor, then "…"); no payload field exists today, so all six print blank |
+| TR-1 Treasure | 264 | 500 | 128 | 96 | Heading "TREASURE" (SS3SB 10 caps, y 500–514); four 0.5 pt G50 hairlines at y 522, 540, 558, 576 from x 272 to x 384. **Owner D19, payload-independent** — blank write-in lines like the D14 band |
+| AT-3 Attunement | 400 | 500 | 120 | 96 | Heading "ATTUNEMENT" (SS3SB 10 caps, y 500–514); three 0.5 pt G50 hairlines at y 522, 540, 558 from x 408 to x 512 — three write-in lines matching the app's attunement limit (`MAX_ATTUNED = 3`, `packages/shared/src/inventory.ts`; the Game Designer verifies, no number is printed). **Owner D19, payload-independent** |
+
+All new labels ("PHYSICAL DESCRIPTION", "AGE", "HEIGHT", "WEIGHT", "EYES", "SKIN", "HAIR", "TREASURE", "ATTUNEMENT") are our own plain wording (British spelling n/a — mechanics vocabulary), join the fixed label set (§3.4) and the glyph gate (§8).
 
 ## 6. Page 3 — spellcasting
 
@@ -393,6 +446,8 @@ bounded against any future schema change, not because a stored sheet can reach i
 | Content size | Base size (§3.2), never below the 7 pt floor — continuation is for volume, not density |
 | Page overflow | A section that overflows its continuation page continues onto the next continuation page, same heading, same rules |
 | Footer | On every continuation page (§9) |
+
+**1.6 note:** the new write-in boxes (ID-7, ID-8, PD-1, TR-1, AT-3) carry no overflowing content — blank hairlines or single-line values — and never enter the continuation order; the fixed section order above is unchanged. EF-1's reduced height (§5) means long extra-features text reaches the continuation pages earlier, under the same ladder.
 
 **The 40-feature stress case:** FT-1 shows the first 6 features (7th row becomes the marker); the
 remaining 34 print on one continuation page (two columns × ~50 rows at 9.5/11 — ample). Total output:
@@ -500,10 +555,16 @@ code contains no `'2014'`/`'2024'` comparison and keeps the edition-string lint 
 | Pact labels (SL-1, SL-2) | payload `spellcasting.pact.*` and change-timing labels | Slots box + "spells known" list label | Slots box + "prepared" list label; counts and slot level from the payload either way |
 | Half-caster level-1 slots, multiclass rounding, prepared counts | payload numbers (derived upstream, C0.3 §7.1–7.2) | e.g. Paladin 1: no 1st-level slots | Paladin 1: two 1st-level slots; round-up multiclass pools |
 | Languages (PL-1) | payload list | Species + background languages | The two origin-choice languages |
+| CB-5 label (§4.3) | **`ruleset.terminology.inspiration`** — owner D20, a new Terminology key (values 'Inspiration' / 'Heroic Inspiration'); wraps inside the 64 pt box by pure text fitting | "INSPIRATION" | "HEROIC INSPIRATION" (two lines) |
+| Stats-row arrangement (§4.2) | **`ruleset.features.groupedStats`** — owner D16, a new RulesetFeatures flag; both real rulesets definite (2014 `false`, 2024 `true`), unit-tested like the SP-2/SP-3 invariant | List layout: ST-1…ST-4 | Grouped layout: GR-1…GR-6 + passive strip |
+| ID-7 / ID-8 (Size, Experience points) | payload-independent — owner D33 (no key; the payload carries neither value) | Blank write-in | Blank write-in |
+| PD-1 / TR-1 / AT-3 (page-2 write-in row, §5.1) | PD-1 values payload-permitting (owner D18); TR-1/AT-3 payload-independent (owner D19); no payload fields exist today | Blank lines | Blank lines |
 
 Rule for C5.2: if a future ruleset difference needs a new box or label, it arrives as a new
 `RulesetFeatures` flag or `terminology` key plus a payload field — never as an edition comparison in
-the PDF folder.
+the PDF folder. **Owner D16 and D20 followed this rule in 1.6** (the flag and the key above); the
+governing-ability map of §4.2b is mechanics data identical for both rulesets, placed beside the
+existing skill vocabulary in `view.ts` — label data, not an edition comparison.
 
 ## 11. Determinism, budget, accessibility
 
@@ -522,12 +583,13 @@ the PDF folder.
 | C0.2 §3 row | This design |
 |---|---|
 | Allowed: original layout, familiar sections, own arrangement/boxes/proportions/typography | ✓ §2–§6: a point-grid form of plain rectangles on a 6-column grid; no ornament, corner art, frame, watermark or trade-dress element anywhere; the arrangement (identity → stats → combat → attacks+tracking → proficiencies → equipment/features; story page; spell page) is our own |
-| Not allowed: reproducing the WotC form's layout/ornament/decoration closely enough to be mistaken for it | ✓ No WotC form element is reproduced; nothing in this document references the official form's expression; the Legal Compliance Checker verifies independence from §2–§9 of this spec |
+| Not allowed: reproducing the WotC form's layout/ornament/decoration closely enough to be mistaken for it | ✓ No WotC form element is reproduced; nothing in this document references the official form's expression; the Legal Compliance Checker verifies independence from §2–§9 of this spec. **1.6:** all new geometry derives from the existing grid (§2) and our content needs — the per-box provenance record (§15) states the informing sample fact and why each result is our own expression (P1.2 condition) |
 | Allowed: our own wording for labels, headings, instructions | ✓ Every string is listed in §3.2–§3.4, §4–§6 and §10; game terms are uncopyrightable mechanics terminology; no slogan or distinctive instruction of the official form appears |
 | Not allowed: WotC's distinctive wording and slogans | ✓ None present (§3.4 wording rule) |
 | Allowed: plain black-and-white, A4 and US Letter | ✓ §2.1, §2.5: K/G50/G25 only, both page sizes, margins ≥ 36 pt |
 | Not allowed: any WotC logo, wordmark, cover art, sheet artwork or licensed font | ✓ No logos or art exist in the design; fonts are Source Sans 3 + Noto Sans SC, both SIL OFL 1.1 (§3.1), notices per C0.2 §6 |
 | Allowed: blank tracking boxes as simple squares and lines, printed empty | ✓ §4.5: circles, squares and hairlines only — no pip graphics, no distinctive death-save or pip-box styling; all printed blank with the snapshot note |
+| Allowed (1.6 write-in boxes): blank write-in lines as plain hairlines | ✓ §4.1 ID-7/ID-8 and §5.1 PD-1/TR-1/AT-3 are plain rectangles with 0.5 pt G50 hairlines — the same idiom as the D14 band; no shaped boxes, no pips, no sample styling; every new label is our own mechanics vocabulary and joins the glyph gate |
 | Not allowed: copying the official form's distinctive tracking graphics | ✓ §3.3 defines our own plain-geometry markers |
 | Allowed: attribution + trademark footer | ✓ §9: the C0.2 §7 wording, finalised, on every page |
 | Not allowed: any statement or implication the sheet is official, licensed or endorsed | ✓ The footer states "unofficial fan project"; the pipeline, file names and copy never imply otherwise |
@@ -535,6 +597,16 @@ the PDF folder.
 The **Legal Compliance Checker signs off against this table**; the sign-off is an acceptance criterion of
 C0.6. The C0.2 §9 checklist items for C5.2/C5.4 (footer on every rendered page, OFL-only embedding,
 notices updated, no rules text in fixtures) carry forward unchanged.
+
+**1.6 re-sign (P2.1 step 6, 2026-12-20) — SIGNED.** The Legal Compliance Checker re-checked the revised
+§4–§6 and §15 against this table and the four P1.2 conditions: (1) every new box is a plain rectangle
+with 0.5 pt G50 hairlines on the §2 grid — the allowed side; (2) the provenance record (§15) covers
+every new and changed box; (3) no sample coordinates, recognisable proportions, shaped boxes, pips,
+frames, artwork or sample wording anywhere in the revision — verified by diff inspection and by grep
+(the 2024 sample's 603 × 774 pt page size appears nowhere in this spec; our A4/US-Letter constants are
+the C0.2 §3-allowed standard sizes); (4) the footer (§9) is byte-untouched in the revision diff and
+every new label is our own mechanics vocabulary, listed for the glyph gate. The built-result
+re-verification at G6.2 remains an open exit criterion. QA challenge log: none outstanding.
 
 ## 13. Notes for the owner (C0.7)
 
@@ -546,10 +618,13 @@ full-name block). No layout change is needed; the owner decided D8–D12 at C0.7
 stands as a reading note for the C5.2 acceptance wording (or an amendment of PROJECT.md at its next
 scheduled edit).
 
+**1.6 note (P2.1, 2026-12-20):** page 2 trades on-page capacity for the owner-decided write-in row — EF-1 shrinks from 222 pt to 118 pt, so long extra-features text continues to page 4+ earlier (same ladder, §7); on page 1 the identity band's +36 pt and the stats row's −36 pt cancel, so every row from the combat row down keeps its exact 1.5 y value. No rules number changed anywhere in the revision; the Game Designer's checklist is recorded in §15.
+
 ## 14. Implementation notes (C5.2)
 
 The renderer is implemented; this section records, for C5.4's print pass, the points where the
-implementation and the letter of this spec were reconciled. "Accepted deviation" means the renderer's
+implementation and the letter of this spec were reconciled. The table below records the **1.5**
+implementation; the 1.6 renderer revision (P3.1) appends its own rows. "Accepted deviation" means the renderer's
 behaviour is the reference for C5.4 unless this spec is amended first; "as written" means the code was
 brought back to the spec.
 
@@ -567,3 +642,27 @@ brought back to the spec.
 
 C5.4 checks the rendered golden characters against §4–§6 with this table in hand: the accepted
 deviations are expected on paper and are not print-pass failures; anything outside this table is.
+
+## 15. Provenance record (P1.2 binding condition 1) and 1.6 QA records
+
+Per the P1.2 legal review ([character-sheet-pdf-1.6-direction-review.md](../legal/character-sheet-pdf-1.6-direction-review.md)): per box, which sample fact (if any) informed the arrangement, and why the result is our own expression. **No sample coordinates, recognisable proportions, shaped boxes, pips, frames, artwork or sample wording appear anywhere in this specification** (P1.2 conditions 2–3); all new geometry derives from the §2 grid and our content needs.
+
+| Box / element | Informing sample fact (direction §4) | Why the result is our own expression |
+|---|---|---|
+| Stats row, grouped layout (GR-1…GR-6 + passive strip, §4.2b) | The 2024 form groups each ability's save and skills under the ability (direction §4 "Skills presentation"; owner D16) | Our 6-column grid and 168 pt spans; our group anatomy (header / save row / skill rows); our type scale; canonical ability order; shared row heights with honest whitespace. Derived from our eighteen-skill content — no sample coordinates or proportions copied |
+| Stats row, list layout (ST-1…ST-4, §4.2a) | None new — inherited from our own 1.5 design, re-proportioned into the shared 260 pt slot (owner D16) | Our own 1.5 arrangement (C0.6, already signed against C0.2 §3); only row pitches tightened, font sizes unchanged |
+| ID-7 Size, ID-8 Experience points (§4.1) | Both samples carry XP; the 2024 form carries Size (direction §4 "Identity fields" / "Size"; owner D17 as amended by D33) | A full-width write-in row beneath the unchanged 1.5 identity grid; our label style and hairline idiom; no sample box geometry |
+| AT-1 Bonus / DC column (§4.4) | The 2024 form combines attack bonus and save DC in one column (direction §4 "Attacks"; direction L5) | Our column widths on the 344 pt box, our head wording "Bonus / DC", payload free text as the content — no schema change |
+| PD-1 physical-description band (§5.1) | The 2014 form carries an age/height/weight/eyes/skin/hair band (direction §4 "Physical description"; owner D18) | Two-column label + hairline strip on our grid; our heading and label wording; blank lines per our D14 write-in philosophy |
+| TR-1 Treasure, AT-3 Attunement (§5.1) | The 2014 form has a treasure box; the 2024 form has magic-item attunement slots (direction §4 "Treasure / attunement"; owner D19) | Plain hairline write-in areas with our headings; three attunement lines matching our own app rule (`MAX_ATTUNED = 3`); no box styling copied |
+| CB-5 label (§4.3) | The 2024 rules term 'Heroic Inspiration' (direction §4 "Inspiration label"; owner D20) | The label arrives as ruleset terminology data; the box is our 1.5 plain box with its blank square; wrapping is pure text fitting |
+| All other boxes | None — inherited unchanged from our own 1.5 specification | Our own 1.5 design (C0.6), already signed against C0.2 §3; the 1.5 text is in git history (D21) |
+
+### 15.1 Game Designer checklist (P2.1 step 6, 2026-12-20) — PASSED
+
+- **Every ruleset-conditional element has its data key:** ID-4/SP-1 `terminology.race`, SP-2 `features.backgroundFeat`, SP-3 `features.weaponMastery`, BG-1 payload presence, AT-2 `ruleset.character.exhaustionCap`, pact labels payload — all unchanged; **new:** CB-5 `terminology.inspiration` (D20) and the stats row `features.groupedStats` (D16), both specced in §10 with the invariant unit test required (both real rulesets definite, like SP-2/SP-3).
+- **Governing-ability map verified:** 1 + 3 + 0 + 5 + 5 + 4 = 18 skills, matching the eighteen `SKILL_ROWS` keys in `view.ts`; standard 5e abilities, identical for 2014 and 2024; placement beside `SKILL_ROWS`/`SKILL_NAMES` confirmed as label data (no edition string).
+- **No rules number changed:** exhaustion reference unchanged; passive scores unchanged (same three, payload values); proficiency markers, death saves, slot circles untouched; the new boxes print labels and hairlines only — no rules numbers. Attunement: three write-in lines match `MAX_ATTUNED = 3` (`packages/shared/src/inventory.ts:8`), verified in code; no number printed.
+- **Payload-permitting claims verified at v1.5.3:** `sheetDerivedSchema` carries no size, XP or physical-description fields, so ID-7/ID-8/PD-1 print blank as specced.
+- **L5 finding (recorded in §4.4):** save-based DCs do not ride in `derived.attacks[].bonus` today — `validate.ts` builds attacks from equipment weapons only, so the string is always a signed weapon bonus. Per L5's own fallback the combined column prints what the payload gives; **no schema change in 1.6**; the head wording stands for a future payload carrying a DC entry. Flagged to the Product Manager backlog as the data project that would make the DC half real.
+- **D34 confirmed:** no rest-state content anywhere in the revision; §4.5 untouched.
