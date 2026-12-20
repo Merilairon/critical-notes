@@ -371,10 +371,9 @@ test.describe('the phone project leg', () => {
     await sheet.locator('details', { hasText: 'Character sheet' }).locator('summary').click();
     await expect(sheet.getByRole('heading', { name: /Fighter/ })).toBeVisible();
     await expectNoSidewaysScroll(phone, 'character sheet');
-    // `cn-facet-form` is skipped for targets, as in characters-sheet.spec.ts's phone leg: its inline reference
-    // links (class/species/background) are the pre-existing secondary text links under 44 px — the known gap
-    // listed in docs/STATUS.md (Characters section), not hidden here.
-    expect(await smallTargets(phone, 'cn-facet-form'), 'targets').toEqual([]);
+    // The facet form's inline reference links are measured too (F2.2 gave them the 44 px touch target),
+    // as in characters-sheet.spec.ts's phone leg.
+    expect(await smallTargets(phone), 'targets').toEqual([]);
     expect(await smallFields(phone), 'fields').toEqual([]);
     // A viewer gets no Level up button (D18) but keeps the PDF entry
     await expect(sheet.getByRole('button', { name: 'Level up' })).toHaveCount(0);

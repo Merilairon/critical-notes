@@ -1178,6 +1178,16 @@ cn-query-results {
   .cn-qcols-actions .cn-btn {
     flex: 1;
   }
+  /* F2.2: the facet form's inline reference links (class, species, background, subclass) sit in their own
+     picker box, not in running text, so on touch they are standalone targets and get the 44 px minimum
+     (phone-layout D4) like .cn-title-link above; desktop rendering is unchanged. The link keeps its name
+     (WCAG 2.5.3 label-in-name): only the box grows. */
+  cn-facet-form cn-ref-picker a.cn-link {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 @container frame (max-width: 29.99rem) {
   .cn-query-config {

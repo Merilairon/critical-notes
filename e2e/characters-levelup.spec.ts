@@ -346,7 +346,7 @@ test('the phone treatment: the wizard at 390 px keeps every target 44 px and nev
   const dialog = phone.getByRole('dialog', { name: /Level up/ });
   await expect(dialog).toContainText('Choose how this character advances.');
   await expectNoSidewaysScroll(phone, 'level-up entry');
-  expect(await smallTargets(phone, 'cn-facet-form'), 'targets entry').toEqual([]);
+  expect(await smallTargets(phone), 'targets entry').toEqual([]);
   expect(await smallFields(phone), 'fields entry').toEqual([]);
   // The steps too: the what-changes screen, the feat step's selects, and the manual HP input
   await dialog.getByRole('radio', { name: 'Advance in Fighter' }).click();
@@ -357,7 +357,7 @@ test('the phone treatment: the wizard at 390 px keeps every target 44 px and nev
   await asiPhone.getByRole('radio', { name: '+1 in two abilities' }).click();
   await expect(asiPhone.locator('select').first()).toBeVisible();
   await expectNoSidewaysScroll(phone, 'level-up feat');
-  expect(await smallTargets(phone, 'cn-facet-form'), 'targets feat').toEqual([]);
+  expect(await smallTargets(phone), 'targets feat').toEqual([]);
   expect(await smallFields(phone), 'fields feat').toEqual([]);
   await dialog.getByRole('button', { name: 'Next: Hit points' }).click();
   await dialog.getByRole('radio', { name: 'Type the gain' }).click();

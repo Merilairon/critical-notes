@@ -280,10 +280,9 @@ test('the phone treatment: 390 and 320 px (as the character owner sees it)', asy
     await expect(sheet.getByLabel('Play tracking')).toBeVisible();
     await expect(details.getByLabel('Play tracking')).toHaveCount(0);
     // No sideways scroll, every control at least 44 px, every field 16 px and 44 px tall (phone-layout §9).
-    // `cn-facet-form` is skipped for targets: its inline reference links (class/species/background, now populated by
-    // the sheet's facet write-through) are pre-existing secondary text links under 44 px — reported, not hidden here.
+    // The facet form's inline reference links are measured too (F2.2 gave them the 44 px touch target).
     await expectNoSidewaysScroll(phone, `sheet ${where}`);
-    expect(await smallTargets(phone, 'cn-facet-form'), `targets ${where}`).toEqual([]);
+    expect(await smallTargets(phone), `targets ${where}`).toEqual([]);
     expect(await smallFields(phone), `fields ${where}`).toEqual([]);
     await context.close();
   }
