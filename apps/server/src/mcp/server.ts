@@ -5,6 +5,7 @@ import type { AppEnv, InternalAuth } from '../auth/session';
 import { Api } from './api';
 import { INSTRUCTIONS } from './instructions';
 import { campaignTools } from './tools/campaign';
+import { characterTools } from './tools/characters';
 import { libraryTools } from './tools/library';
 import { pageTools } from './tools/pages';
 import { playTools } from './tools/play';
@@ -16,6 +17,7 @@ export function buildMcpServer(app: Hono<AppEnv>, auth: InternalAuth): McpServer
   const server = new McpServer({ name: MCP_SERVER_NAME, title: 'Critical Notes', version: '1.0.0' }, { instructions: INSTRUCTIONS });
   const tools = new Tools(server, new Api(app, auth), auth.scope === 'write');
   campaignTools(tools);
+  characterTools(tools);
   pageTools(tools);
   playTools(tools);
   libraryTools(tools);

@@ -741,11 +741,16 @@ describe('the PDF export (task C5.3)', () => {
     expect(await renderWithDeadline(async () => fake, RENDER_BUDGET_MS)).toBe(fake);
   });
 
-  it('never joins the MCP allowlist: the PDF is a download, not a tool surface (C0.4 §8)', () => {
-    for (const path of ['/api/campaigns/c1/pages/p1/sheet.pdf', '/api/campaigns/c1/pages/p1/sheet.pdf?size=letter', '/api/campaigns/c1/pages/p1/sheet'])
+  it('joins the MCP allowlist exactly for the sheet read and the level-up (C6.1), never for its neighbours', () => {
+    // C6.1: the two routes the character tools need
+    expect(isAllowed('GET', '/api/campaigns/c1/pages/p1/sheet')).toBe(true);
+    expect(isAllowed('POST', '/api/campaigns/c1/pages/p1/level-up')).toBe(true);
+    // The PDF is a download, not a tool surface (C0.4 §8); the sheet writes, the level-up preview and undo
+    // and the rest route (C3.4) stay off — an assistant never exports a PDF or writes around the validator
+    for (const path of ['/api/campaigns/c1/pages/p1/sheet.pdf', '/api/campaigns/c1/pages/p1/sheet.pdf?size=letter'])
       expect(isAllowed('GET', path), path).toBe(false);
-    // C4.1/C4.2: the level-up writes are web routes too, never tools (C6.1 is the stretch that would add them)
-    for (const path of ['/api/campaigns/c1/pages/p1/level-up', '/api/campaigns/c1/pages/p1/level-up/preview', '/api/campaigns/c1/pages/p1/level-up/undo'])
+    for (const m of ['PATCH', 'PUT', 'DELETE']) expect(isAllowed(m, '/api/campaigns/c1/pages/p1/sheet'), m).toBe(false);
+    for (const path of ['/api/campaigns/c1/pages/p1/level-up/preview', '/api/campaigns/c1/pages/p1/level-up/undo', '/api/campaigns/c1/pages/p1/rest'])
       expect(isAllowed('POST', path), path).toBe(false);
   });
 });

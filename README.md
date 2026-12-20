@@ -978,13 +978,19 @@ would be deleted, says whether it can be undone, and tells the assistant to ask 
 entries and property definitions can be restored (the trash and restore tools), so `delete_property` offers
 `restore_property` in its answer.
 
-**Page history for assistants.** The server offers 35 tools (13 that only read, 22 that also change things; a read
-only token gets the 13). Two of them work with [page history](#using-it), for a game master's token only:
+**Page history for assistants.** The server offers 37 tools (14 that only read, 23 that also change things; a read
+only token gets the 14). Two of them work with [page history](#using-it), for a game master's token only:
 `get_page_history` lists the saved versions of a page without their text, or reads one version in full, and marks the
 edits an assistant made; `restore_page_version` brings an earlier version back as a new version (it needs a read and
 write token, and the page's current revision, so it refuses if the page changed since the assistant read it). An
 assistant can therefore undo its own edit. Every edit an assistant makes is recorded in the history as "via AI
 assistant" with the token's name, so you can compare it and restore the page.
+
+**Characters for assistants.** `get_character_sheet` reads a character's structured sheet — the build, the derived
+numbers, the level-up log and the play state — with the same projection as the web (a player never receives the GM
+notes), and `level_up_character` applies one level-up through the same validator as the web wizard: it needs the
+sheet's current revision, and a technical error returns the validator's error list and changes nothing. The PDF
+export, the sheet writes and the level-up undo are not tool surfaces.
 
 ## Development
 

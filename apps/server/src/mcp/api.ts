@@ -17,6 +17,13 @@ const ROUTES: [string, RegExp][] = [
   // `history/1/../x` or `history/1x` never match. The REST layer lets only game masters through (players get 403) and a read token
   // cannot POST; there is no route to prune or delete revisions, and none is added here.
   ['GET', new RegExp(`^/api/campaigns/${ID}/pages/${ID}/history(/-?\\d{1,15})?$`)],
+  // Characters (task C6.1): exactly the sheet read and the level-up apply the two tools need. The PDF export
+  // (sheet.pdf), the sheet writes (PATCH/PUT .../sheet), the level-up preview and undo and the rest route
+  // (C3.4) stay off — characters.test.ts proves none of them match, so an assistant never exports a PDF or
+  // writes around the validator. The `$` anchor is what keeps `sheet.pdf`, `level-up/preview` and
+  // `level-up/undo` out.
+  ['GET', new RegExp(`^/api/campaigns/${ID}/pages/${ID}/sheet$`)],
+  ['POST', new RegExp(`^/api/campaigns/${ID}/pages/${ID}/level-up$`)],
   ['GET', /^\/api\/reference\/(search|autocomplete\/[a-z]+)$/],
   ['GET', new RegExp(`^/api/homebrew/(sources(/${ID}(/entities)?)?|entities/${ID})$`)],
   // `trash` (the trash list) and `export` (a file download) are fixed routes, not template ids. The id here may hold no
@@ -59,18 +66,23 @@ export function path(strings: TemplateStringsArray, ...values: (string | number)
   }, '');
 }
 
-type Issue = { path?: string; message?: string };
-const issueText = (i: Issue) => (i.path ? `${i.path}: ${i.message}` : String(i.message));
+type Issue = { path?: string; message?: string; field?: string | null };
+const issueText = (i: Issue) => (i.path ? `${i.path}: ${i.message}` : i.field ? `${i.field}: ${i.message}` : String(i.message));
 
 function describe(status: number, body: unknown): string {
-  const b = (body ?? {}) as { error?: string; issues?: Issue[]; details?: { errors?: Issue[]; warnings?: Issue[]; current?: { revision?: number }; currentRevision?: number } };
+  const b = (body ?? {}) as { error?: string; issues?: Issue[]; details?: unknown };
   const parts = [b.error ?? `Request failed (${status})`];
   if (b.issues?.length) parts.push(b.issues.map(issueText).join('; '));
+  const details = b.details as { errors?: Issue[]; warnings?: Issue[]; current?: { revision?: number }; currentRevision?: number } | Issue[] | undefined;
   // Homebrew validation
-  if (b.details?.errors?.length) parts.push(`errors: ${b.details.errors.map(issueText).join('; ')}`);
-  if (b.details?.warnings?.length) parts.push(`warnings: ${b.details.warnings.map(issueText).join('; ')}`);
+  if (details && !Array.isArray(details)) {
+    if (details.errors?.length) parts.push(`errors: ${details.errors.map(issueText).join('; ')}`);
+    if (details.warnings?.length) parts.push(`warnings: ${details.warnings.map(issueText).join('; ')}`);
+  }
+  // Character build errors (C6.1): the details are the validator's error list itself
+  if (Array.isArray(details) && details.length) parts.push(details.map(issueText).join('; '));
   // Edited elsewhere in the meantime
-  const current = b.details?.current?.revision ?? b.details?.currentRevision;
+  const current = details && !Array.isArray(details) ? (details.current?.revision ?? details.currentRevision) : undefined;
   if (current !== undefined) parts.push(`it is now at revision ${current}; read it again`);
   return parts.join(' — ');
 }

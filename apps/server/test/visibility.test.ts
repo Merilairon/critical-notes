@@ -399,6 +399,12 @@ describe('sentinel crawl: nothing DM-only reaches a player', () => {
     for (const query of ['sentinel', 'door', 'secret', 'motive']) await read('search_pages', { campaignId, query });
     for (const type of ['npc', 'pc', 'location', 'generic']) await read('search_pages', { campaignId, type });
     await read('get_inventory', { campaignId });
+    // Characters (C6.1): the player's own sheet reads clean (the GM-notes sentinel is projected out), and the
+    // DM-only characters' sheets are refused like any invisible page
+    const ownSheet = await read('get_character_sheet', { campaignId, pageId: ids['pc'] });
+    expect(ownSheet.isError).toBe(false);
+    expect(ownSheet.text).not.toMatch(SENTINEL);
+    for (const key of ['scout', 'spy']) expect([key, (await read('get_character_sheet', { campaignId, pageId: ids[key] })).isError]).toEqual([key, true]);
     for (const query of ['sentinel', 'grik']) await read('search_rules', { campaignId, query });
     const sources = await read('list_homebrew');
     for (const source of sources.data as { id: string }[]) await read('list_homebrew', { sourceId: source.id });
