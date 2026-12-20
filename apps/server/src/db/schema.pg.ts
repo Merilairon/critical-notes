@@ -247,6 +247,8 @@ export const characterSheets = pgTable('character_sheets', {
   concentration: text('concentration').notNull().default(''),
   /** GM-only free text; projected away from every player-facing sheet response (the visibility sentinel). */
   gmNotes: text('gm_notes').notNull().default(''),
+  /** C3.4: the spent rest state (slots, pact, hit dice, class resources) — the maxima are derived, never stored. */
+  restState: jsonb('rest_state').notNull().default(sql`'{}'::jsonb`),
   /** The page revision this row was written at; the stale-write check (409) compares it with the client's. */
   revision: integer('revision').notNull().default(1),
 });

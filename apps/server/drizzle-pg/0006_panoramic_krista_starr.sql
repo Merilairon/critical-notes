@@ -1,0 +1,1 @@
+ALTER TABLE "character_sheets" ADD COLUMN "rest_state" jsonb DEFAULT '{}'::jsonb NOT NULL;

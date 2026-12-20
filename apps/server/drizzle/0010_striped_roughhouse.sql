@@ -1,0 +1,1 @@
+ALTER TABLE `character_sheets` ADD `rest_state` text DEFAULT '{}' NOT NULL;
