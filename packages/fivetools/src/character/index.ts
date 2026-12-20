@@ -22,3 +22,4 @@ export * from './spell-item';
 export * from './build';
 export * from './validate';
 export * from './levelup';
+export * from './rest';

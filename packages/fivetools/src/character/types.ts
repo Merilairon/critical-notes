@@ -359,6 +359,12 @@ export interface ClassOptions {
   /** Optional class features (`isClassFeatureVariant`), offered behind a campaign switch. */
   readonly variantFeatures: readonly ClassFeatureGrant[];
   readonly additionalSpells: AdditionalSpells | null;
+  /**
+   * The integer columns of the class tables, normalized label → 20 per-level values (null cells for
+   * non-numeric cells like dice objects or 'Unlimited'). Generic data shape, read for the rest resources
+   * (C3.4): the ruleset names the column a resource's maximum comes from.
+   */
+  readonly resourceColumns: Readonly<Record<string, readonly (number | null)[]>>;
   readonly markers: readonly Marker[];
 }
 

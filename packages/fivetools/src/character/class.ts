@@ -20,6 +20,38 @@ import type { ClassFeatureGrant, ClassFeatureRefInfo, ClassOptions, FeatOffer, L
 import type { Ruleset } from '../ruleset/index';
 
 const ASI_FEATURE_NAME = 'ability score improvement';
+
+/**
+ * The integer columns of the class tables (C3.4): normalized label → 20 per-level values. Cells may be ints
+ * or numeric strings ('2'); anything else (dice objects, 'Unlimited') is a null cell. Labels carrying {@tags}
+ * (the spell columns) are skipped, and so is a column of only null cells. Generic data shape — which column
+ * feeds which rest resource is the ruleset's declaration, not this reader's.
+ */
+function readResourceColumns(groups: unknown): Record<string, readonly (number | null)[]> {
+  const out: Record<string, (number | null)[]> = {};
+  for (const group of asArray(groups)) {
+    const obj = asObject(group);
+    if (!obj) continue;
+    const labels = asArray(obj.colLabels);
+    const rows = asArray(obj.rows);
+    if (!labels.length || !rows.length) continue;
+    labels.forEach((label, i) => {
+      if (!isStr(label) || label.includes('{@')) return;
+      const k = key(label);
+      if (!k || out[k]) return;
+      const values: (number | null)[] = [];
+      for (let level = 0; level < 20; level++) {
+        const row = rows[level];
+        const cell = Array.isArray(row) ? row[i] : null;
+        if (int(cell) != null) values.push(int(cell));
+        else if (isStr(cell) && /^-?\d+$/.test(cell.trim())) values.push(parseInt(cell.trim(), 10));
+        else values.push(null);
+      }
+      if (values.some((v) => v != null)) out[k] = values;
+    });
+  }
+  return out;
+}
 const WEAPON_MASTERY_FEATURE = 'weapon mastery';
 
 /** One classFeatures entry → a grant (with its C-8 offers); malformed entries return null + marker. */
@@ -244,6 +276,7 @@ export function readClass(entity: ResolvedEntity, content: CharacterContent, rul
     multiclassing,
     variantFeatures: readVariantFeatures(entity, content),
     additionalSpells,
+    resourceColumns: readResourceColumns(data.classTableGroups),
     markers,
   };
 }

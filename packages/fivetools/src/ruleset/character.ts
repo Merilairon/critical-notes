@@ -43,6 +43,34 @@ export interface PactTableRow {
   slotLevel: number;
 }
 
+/** The trackable class resources of the rest rules (C3.4), bounded by the owner's decision D23. */
+export type ResourceKey = 'rage' | 'ki' | 'sorcery' | 'inspiration' | 'channelDivinity';
+export const RESOURCE_KEYS: readonly ResourceKey[] = ['rage', 'ki', 'sorcery', 'inspiration', 'channelDivinity'];
+
+/** What a short rest recovers of a resource: nothing, one use, or all spent uses. A long rest always recovers all. */
+export type RestRecovery = 'none' | 'one' | 'all';
+
+/**
+ * One trackable class resource (C3.4). The association with a class is data-driven, never a class-name
+ * comparison: a `column` maximum exists on the classes whose class table carries that column; a `feature`
+ * maximum exists on the classes whose classFeatures reference that feature name. The book text behind each
+ * rule is quoted on the ruleset's table below.
+ */
+export interface ClassResourceRule {
+  readonly key: ResourceKey;
+  /** The display label ('Ki Points' on 2014, 'Focus Points' on 2024). */
+  readonly label: string;
+  /** Short-rest recovery; a long rest always recovers all spent uses. */
+  readonly short: RestRecovery;
+  /** The short recovery becomes 'all' at this class level (Font of Inspiration, level 5 in both rulesets). */
+  readonly shortAllFromLevel?: number;
+  /** Where the per-class-level maximum comes from. */
+  readonly max:
+    | { readonly column: string }
+    | { readonly feature: string; readonly chaMod: true }
+    | { readonly feature: string; readonly byClass: Readonly<Record<string, readonly (number | null)[]>> };
+}
+
 export interface CharacterRules {
   /** Creation step order (the builder stepper follows it). */
   readonly creationSteps: readonly CreationStepId[];
@@ -75,6 +103,12 @@ export interface CharacterRules {
   pactMagic(table: readonly PactTableRow[], classLevel: number): { slots: number; slotLevel: number } | null;
   preparedSpells(progression: readonly number[], classLevel: number): number | null;
   preparedSpellsByFormula(formula: PreparedFormula, classLevel: number, castingMod: number): number | null;
+  /** The rest resources (C3.4): what a short rest recovers per resource; a long rest always recovers all spent uses. */
+  readonly resources: readonly ClassResourceRule[];
+  /** Hit-dice recovery of a long rest: 2014 'half' (up to half of the total, minimum 1), 2024 'all' (all spent dice). */
+  readonly longRestHitDice: 'half' | 'all';
+  /** Whether pact-magic spell slots recover on a short rest (both rulesets: yes, the warlock's Pact Magic). */
+  readonly shortRestPactSlots: boolean;
 }
 
 /** Highest exhaustion level per exhaustion model (`RulesetFeatures.exhaustionModel`). */
@@ -228,6 +262,41 @@ const makeMulticlassCasterLevel =
 
 // region 2014 (PHB)
 
+/**
+ * The 2014 rest resources (C3.4), from the PHB text as carried by the class data:
+ * - Rage: uses from the barbarian table's Rages column; recovered on a long rest only (level 20 'Unlimited'
+ *   is not tracked — a null cell).
+ * - Ki: PHB Ki — "it is unavailable until you finish a short or long rest, at the end of which you draw all
+ *   of your expended ki back into yourself"; maximum from the monk table's Ki Points column.
+ * - Sorcery Points: PHB — "You regain all spent sorcery points when you finish a long rest" (the level-20
+ *   Sorcerous Restoration short-rest trick is outside the bounded list); maximum from the table column.
+ * - Bardic Inspiration: PHB "Number of Uses" — Charisma modifier (minimum once) per long rest; Font of
+ *   Inspiration (bard level 5) — "you regain all of your expended uses … when you finish a short or long rest".
+ * - Channel Divinity: PHB cleric — "When you finish a short or long rest, you regain your expended uses",
+ *   once at levels 2–5, twice from 6, three times from 18; PHB paladin — "You must then finish a short or
+ *   long rest to use your Channel Divinity again", one use from level 3. The 2014 class tables carry no
+ *   Channel Divinity column, so the maxima are the per-class tables below, keyed by the feature ref's class
+ *   name (null = not yet gained).
+ */
+const CLASSIC_REST_RESOURCES: readonly ClassResourceRule[] = [
+  { key: 'rage', label: 'Rage', short: 'none', max: { column: 'Rages' } },
+  { key: 'ki', label: 'Ki Points', short: 'all', max: { column: 'Ki Points' } },
+  { key: 'sorcery', label: 'Sorcery Points', short: 'none', max: { column: 'Sorcery Points' } },
+  { key: 'inspiration', label: 'Bardic Inspiration', short: 'none', shortAllFromLevel: 5, max: { feature: 'Bardic Inspiration', chaMod: true } },
+  {
+    key: 'channelDivinity',
+    label: 'Channel Divinity',
+    short: 'all',
+    max: {
+      feature: 'Channel Divinity',
+      byClass: {
+        cleric: [null, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3],
+        paladin: [null, null, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      },
+    },
+  },
+];
+
 export const classicCharacterRules: CharacterRules = {
   creationSteps: ['species', 'class', 'abilities', 'background', 'equipment', 'alignment', 'details'],
   standardArray: STANDARD_ARRAY,
@@ -252,11 +321,38 @@ export const classicCharacterRules: CharacterRules = {
   pactMagic,
   preparedSpells,
   preparedSpellsByFormula,
+  resources: CLASSIC_REST_RESOURCES,
+  // PHB Long Rest: "regains spent Hit Dice, up to a number of dice equal to half of the character's total
+  // number of them. You regain at least 1 Hit Die"; PHB Pact Magic: slots return on a short or long rest.
+  longRestHitDice: 'half',
+  shortRestPactSlots: true,
 };
 
 // endregion
 
 // region 2024 (XPHB)
+
+/**
+ * The 2024 rest resources (C3.4), from the XPHB text as carried by the class data:
+ * - Rage: XPHB — "You regain one expended use when you finish a Short Rest, and you regain all expended
+ *   uses when you finish a Long Rest"; maximum from the barbarian table's Rages column.
+ * - Focus Points: XPHB Monk's Focus — "unavailable until you finish a Short Rest or Long Rest, at the end of
+ *   which you regain all your expended points"; maximum from the monk table's Focus Points column.
+ * - Sorcery Points: XPHB Font of Magic — regained on a long rest (the Sorcerous Restoration short-rest
+ *   capstone is outside the bounded list); maximum from the table column.
+ * - Bardic Inspiration: XPHB "Number of Uses" — Charisma modifier (minimum once) per long rest, as 2014;
+ *   Font of Inspiration (level 5) upgrades to short or long rest.
+ * - Channel Divinity: XPHB cleric and paladin — "You regain one of its expended uses when you finish a Short
+ *   Rest, and you regain all expended uses when you finish a Long Rest"; the 2024 class tables carry a
+ *   Channel Divinity column, so the maximum comes from the data.
+ */
+const MODERN_REST_RESOURCES: readonly ClassResourceRule[] = [
+  { key: 'rage', label: 'Rage', short: 'one', max: { column: 'Rages' } },
+  { key: 'ki', label: 'Focus Points', short: 'all', max: { column: 'Focus Points' } },
+  { key: 'sorcery', label: 'Sorcery Points', short: 'none', max: { column: 'Sorcery Points' } },
+  { key: 'inspiration', label: 'Bardic Inspiration', short: 'none', shortAllFromLevel: 5, max: { feature: 'Bardic Inspiration', chaMod: true } },
+  { key: 'channelDivinity', label: 'Channel Divinity', short: 'one', max: { column: 'Channel Divinity' } },
+];
 
 export const modernCharacterRules: CharacterRules = {
   creationSteps: ['class', 'background', 'equipment', 'species', 'languages', 'abilities', 'alignment', 'details'],
@@ -282,6 +378,11 @@ export const modernCharacterRules: CharacterRules = {
   pactMagic,
   preparedSpells,
   preparedSpellsByFormula,
+  resources: MODERN_REST_RESOURCES,
+  // XPHB Long Rest "Regain All HP": "You regain all lost Hit Points and all spent Hit Point Dice"; XPHB Pact
+  // Magic slots return on a short or long rest, as 2014.
+  longRestHitDice: 'all',
+  shortRestPactSlots: true,
 };
 
 // endregion
