@@ -19,11 +19,11 @@ design reference for the 1.6 layout revision (§6f). Facts established by inspec
 | What it is | The 2014 (5e) official character sheet | The 2024 official character sheet |
 | Pages | 3 (table sheet · story · spellcasting) | 2 (table sheet · spells + story merged) |
 | Page size | 612 × 792 pt (US Letter) | 603 × 774 pt (neither A4 nor Letter) |
-| Producer | Adobe InDesign CS6, May 2014 | Adobe InDesign 19.3, May 2024 |
+| Creator / producer | Adobe InDesign CS6 (Macintosh) / Adobe PDF Library 10.0.1, created May 2014 | Adobe InDesign 19.3 (Macintosh) / Adobe PDF Library 17.0, created May 2024 |
 | Interactivity | AcroForm with JavaScript: 334 form fields (212 named text/button fields + 122 checkboxes) — the fillable official form | None (print-only) |
 | Tagged | Yes | No |
 | Size | 356 KB | 16.4 MB (artwork-heavy) |
-| Footer (every page) | WotC trademark/copyright line + "Permission is granted to photocopy this document for personal use." | WotC trademark/copyright line + illustrator credit + a print code |
+| Footer | WotC trademark/copyright line + a photocopy-permission sentence (paraphrased here; wording not reproduced), on all 3 pages | WotC trademark/copyright line + illustrator credit + a print code, on **page 2 only** — page 1 carries no footer (text extraction plus a 150-dpi bottom-strip render, 2026-12-20 QA pass) |
 
 **Handling rules for 1.6 (binding on every task):**
 
@@ -168,7 +168,7 @@ All seven decided by the owner on 2026-12-20; recorded in [PROJECT.md §8](../PR
 | OD4 | Treasure / attunement areas (L7) | **Add write-in areas now** (D19) — the defer recommendation overridden | P2.1 |
 | OD5 | Inspiration terminology key | **Add `terminology.inspiration`** (D20) — 'Inspiration' / 'Heroic Inspiration' | P2.1, P3.1 |
 | OD6 | Where the re-spec lives | **Edit in place** (D21) — revision header; 1.5 text in git history; the C5.4 QA doc gets the note | P2.1 |
-| OD7 | Release ordering | **After 1.5.2 ships** (D22) — the §6g ordering stands | wave 1 |
+| OD7 | Release ordering | **After 1.5.2 ships** (D22) — refined by 1.5.3's OD5 → **D32: 1.5.3 first, then 1.6**; both shipped 2026-12-20, so the ordering is satisfied | wave 1 |
 
 ## 8. Renderer code impact (what the revision touches)
 
@@ -182,7 +182,7 @@ pagination) → `render.ts` (plan → pdf-lib bytes) — means a layout revision
 | `apps/server/src/pdf/labels.ts` | New/changed fixed strings (e.g. L2 row labels, L5 column head, D20 terminology consumption); every new string joins the glyph-gate set |
 | `apps/server/src/pdf/view.ts` | Surface the decided payload fields (D17 size/XP — D18/D19 are blank write-in lines, no payload needed); `ViewSpell` and `ViewAttack` shapes unchanged (L5/L6) |
 | `layout.ts`, `draw.ts`, `text.ts`, `fonts.ts`, `render.ts` | Expected **unchanged**: the op model (text/rect/hairline/circle ops, wrap/fit, font embedding, fixed dates) already covers everything §6 proposes; touched only if P2.1's spec needs a new primitive |
-| `apps/server/src/routes/characters.ts` (`GET .../sheet.pdf`, line 313) | **Unchanged** — the C5.3 route contract is inherited |
+| `apps/server/src/routes/characters.ts` (`GET .../sheet.pdf`, line 331 at v1.5.3 — was 313 when this doc was written; 1.5.2's C3.4 rest route shifted it) | **Unchanged** — the C5.3 route contract is inherited |
 | `apps/server/test/pdf-render.test.ts` (+ `pdf-text.ts` helper) | Re-baselined: golden/byte tests, page counts, determinism, glyph gate, size budget against the new layout |
 | `e2e/characters-sheet.spec.ts` (PDF legs) | Updated where page-count or content expectations change (L1 keeps the model, so likely minor) |
 | `docs/design/character-sheet-pdf.md` | Re-done by P2.1 (D21); this document is its input, not a replacement |
