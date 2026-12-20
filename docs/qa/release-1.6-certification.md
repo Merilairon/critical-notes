@@ -37,6 +37,11 @@ Every item of the definition of done with its evidence. Logs and scripts are on 
   viewer, and real paper (footer legibility, the 9.9 pt bottom ink margin, writability of the new
   write-in rows). The owner closes them or accepts the gap in writing.
 
-## Shipment record (appended after the owner's go-ahead)
+## Shipment record (appended after the owner's go-ahead, 2026-12-20)
 
-_Pending — to be filled in after the push, the tag and the release workflow._
+- `main` pushed (`826e8d7..01ba876`); CI and CodeQL green on the push (runs `50679817081`, `50679814557`).
+- Tag `v1.6.0` pushed (annotated, on `01ba876`); the release workflow green end to end (run `50680293805`: check tag/version/changelog → typecheck/lint/test/build → publish image and release).
+- GitHub Release `Critical Notes 1.6.0` published (not a draft, not a prerelease) at 2026-12-20T21:17:20Z with the changelog notes.
+- Image `ghcr.io/merilairon/critical-notes:1.6.0`: multi-arch OCI index (`linux/amd64`, `linux/arm64`), index digest `sha256:01ff3918…`; pulled without credentials, runs as `node`, `/api/health` → `{"ok":true,"version":"1.6.0"}`; `latest` and `1.6` point at the same digest.
+- Shipment recorded in `docs/STATUS.md` (snapshot line + Release 1.6 section) and `docs/PROJECT.md` (§1, §6f) as this docs commit.
+- **Still open (owner):** the P4.2 owner-machine legs (Firefox/pdf.js, headed Chrome incl. a CJK-name export, a system viewer, real paper). The review set (14 PDFs + checklist) was delivered at `/home/baetensjan/cn-1.6-pdf-review/`; the owner gave the push/tag go-ahead on 2026-12-20 without reporting leg results, so the legs remain open for the owner to close post-release.
