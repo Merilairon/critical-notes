@@ -158,7 +158,7 @@ describe('restViewOf: the maxima (C3.4)', () => {
     const view = (name: string, level: number) =>
       restViewOf({ build: build([{ name, level }]), derived: derived(), spent: {}, resolveClass: resolver('2024'), rules: rulesOf('2024') }).resources.find((r) => r.key === 'channelDivinity');
     expect(view('Warblade', 1)).toBeUndefined(); // column cell 0 — not yet gained
-    expect(view('Warblade', 2)).toMatchObject({ max: 2, short: 'one' });
+    expect(view('Warblade', 2)).toMatchObject({ max: 2, short: 'single' });
     expect(view('Warblade', 6)).toMatchObject({ max: 3 });
     expect(view('Cleric', 6)).toBeUndefined(); // no column on this class — an honest gap
   });
@@ -263,13 +263,13 @@ describe('the pinned recovery tables (a planted wrong table fails)', () => {
   it('pins the ruleset numbers the owner confirmed', () => {
     const rule = (ruleset: CharacterRules, k: string) => ruleset.resources.find((r) => r.key === k)!;
     expect(rule(rulesOf('2014'), 'rage').short).toBe('none');
-    expect(rule(rulesOf('2024'), 'rage').short).toBe('one');
+    expect(rule(rulesOf('2024'), 'rage').short).toBe('single');
     expect(rule(rulesOf('2014'), 'ki').short).toBe('all');
     expect(rule(rulesOf('2024'), 'ki').short).toBe('all');
     expect(rule(rulesOf('2014'), 'sorcery').short).toBe('none');
     expect(rule(rulesOf('2024'), 'sorcery').short).toBe('none');
     expect(rule(rulesOf('2014'), 'channelDivinity').short).toBe('all');
-    expect(rule(rulesOf('2024'), 'channelDivinity').short).toBe('one');
+    expect(rule(rulesOf('2024'), 'channelDivinity').short).toBe('single');
     expect(rule(rulesOf('2014'), 'inspiration').shortAllFromLevel).toBe(5);
     expect(rulesOf('2014').longRestHitDice).toBe('half');
     expect(rulesOf('2024').longRestHitDice).toBe('all');

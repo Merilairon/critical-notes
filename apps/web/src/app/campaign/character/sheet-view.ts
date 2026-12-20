@@ -7,7 +7,7 @@
  * absent, never guessed. No I/O, no edition strings — the ruleset's numbers come through the `@cn/fivetools`
  * abstraction.
  */
-import { abilityModifier, getRuleset, signedNumber, SKILL_TO_ABILITY, type RulesetId } from '@cn/fivetools';
+import { abilityModifier, getRuleset, signedNumber, SKILL_TO_ABILITY, type RestView, type RulesetId } from '@cn/fivetools';
 import { MARKER_CODES } from './warning-grammar';
 
 /** The sheet as the API returns it (the server's `CharacterSheetDto`; `build` and `derived` are read tolerantly). */
@@ -23,6 +23,8 @@ export interface SheetDto {
   conditions: { uid: string; note?: string }[];
   exhaustion: number;
   concentration: string;
+  /** C3.4: the derived rest view (maxima from the build and the class data, spent from the stored state); absent on a sheet the server predates. */
+  rest?: RestView;
   /** GM-only; the player projection removes it. */
   gmNotes?: string;
 }
@@ -232,12 +234,15 @@ export function skillRows(derived: unknown): SkillRow[] {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** The ordinal label of a slot level: `1st`, `2nd`, `3rd`, `4th`… */
+export function slotOrdinal(level: number): string {
+  return level === 1 ? '1st' : level === 2 ? '2nd' : level === 3 ? '3rd' : `${level}th`;
+}
+
 /** Spell-slot cells for the levels that have slots: `1st 4 · 3rd 2`. */
 export function slotCells(slots: unknown): { label: string; n: number }[] {
-  const ordinal = (level: number): string =>
-    level === 1 ? '1st' : level === 2 ? '2nd' : level === 3 ? '3rd' : `${level}th`;
   return list(slots)
-    .map((n, i) => ({ label: ordinal(i + 1), n: num(n) ?? 0 }))
+    .map((n, i) => ({ label: slotOrdinal(i + 1), n: num(n) ?? 0 }))
     .filter((c) => c.n > 0);
 }
 
@@ -333,3 +338,46 @@ export function describeTrackingChanges(name: string, prev: SheetDto | null, nex
 export function noOpSentence(name: string, which: 'successes' | 'failures', value: number): string {
   return which === 'successes' ? `${name} already has ${value} successes` : `${name} already has ${value} failures`;
 }
+
+// region rest (C3.4) — the rest view, read tolerantly, and its diffs as polite sentences
+
+/** The empty rest view of a sheet whose server predates the field (tolerant reading, never a guess). */
+export const EMPTY_REST_VIEW: RestView = { slots: { max: [], spent: [] }, pact: null, hitDice: [], resources: [] };
+
+/** The rest view of a sheet, or the empty one when the field is absent. */
+export function restViewOf(sheet: SheetDto): RestView {
+  return sheet.rest ?? EMPTY_REST_VIEW;
+}
+
+/** The short-rest recovery of a resource as a readable hint for its stepper's title. */
+export function shortRestHint(short: RestView['resources'][number]['short']): string {
+  return short === 'all' ? 'all uses return on a short rest' : short === 'single' ? 'one use returns on a short rest' : 'returns on a long rest only';
+}
+
+/**
+ * Sentences for the polite live region when the rest state changed (C3.4; the tracker's diff pattern):
+ * only the pools whose spent count moved, each as its new state, never the whole view.
+ */
+export function describeRestChanges(name: string, prev: SheetDto | null, next: SheetDto): string {
+  if (!prev) return '';
+  const a = restViewOf(prev);
+  const b = restViewOf(next);
+  const out: string[] = [];
+  for (let i = 0; i < Math.max(a.slots.spent.length, b.slots.spent.length); i++) {
+    const before = a.slots.spent[i] ?? 0;
+    const after = b.slots.spent[i] ?? 0;
+    if (before !== after) out.push(`${name}: ${slotOrdinal(i + 1)}-level slots ${after} of ${b.slots.max[i] ?? 0} spent.`);
+  }
+  if (b.pact && (a.pact?.spent ?? 0) !== b.pact.spent) out.push(`${name}: pact slots ${b.pact.spent} of ${b.pact.max} spent.`);
+  for (const h of b.hitDice) {
+    const before = a.hitDice.find((x) => x.classUid === h.classUid)?.spent ?? 0;
+    if (before !== h.spent) out.push(`${name}: ${h.name} hit dice ${h.spent} of ${h.max} spent.`);
+  }
+  for (const r of b.resources) {
+    const before = a.resources.find((x) => x.classUid === r.classUid && x.key === r.key)?.spent ?? 0;
+    if (before !== r.spent) out.push(`${name}: ${r.label} ${r.spent} of ${r.max} spent.`);
+  }
+  return out.join(' ');
+}
+
+// endregion

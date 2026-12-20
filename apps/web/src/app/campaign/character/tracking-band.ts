@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked, viewChild, type ElementRef } from '@angular/core';
 import type { SheetCondition } from '@cn/shared';
 import { errorMessage } from '../../core/http.interceptor';
-import { SheetService, StaleSheetError, type TrackingInput } from './sheet.service';
-import { conditionName, describeTrackingChanges, exhaustionCapOf, noOpSentence, type OptionDto, type SheetDto } from './sheet-view';
+import { SheetService, StaleSheetError, type RestSpendInput, type TrackingInput } from './sheet.service';
+import { conditionName, describeRestChanges, describeTrackingChanges, exhaustionCapOf, noOpSentence, restViewOf, shortRestHint, slotOrdinal, type OptionDto, type SheetDto } from './sheet-view';
 
 /** One busy control group at a time: the fired control shows `aria-disabled` and further writes wait (tracker D6: no optimistic updates). */
-type Busy = 'successes' | 'failures' | 'exhaustion' | 'conditions' | 'concentration' | null;
+type Busy = 'successes' | 'failures' | 'exhaustion' | 'conditions' | 'concentration' | 'rest' | 'slots' | 'pact' | 'hitDice' | 'resources' | null;
 
 /**
  * The play-tracking band (D14, docs/design/character-builder-ui.md §7): always visible to every reader of the
@@ -13,9 +13,13 @@ type Busy = 'successes' | 'failures' | 'exhaustion' | 'conditions' | 'concentrat
  * follow tracker 4.1's anatomy exactly — `aria-hidden` pips, the visible "2 of 3" words, `−/+` steppers as the
  * 44 px targets; conditions are chips from the ruleset's vocabulary plus an add picker; exhaustion is a
  * stepper against the ruleset's cap (the `exhaustionModel` flag through the ruleset abstraction, never an
- * edition string); concentration is one line with Clear. Nothing is optimistic: the server's answer
- * re-renders the band and the polite live region says the sentence. A stale write (409) hands the fresh sheet
- * up — the band re-renders with it and the editor re-applies; the write is never auto-replayed.
+ * edition string); concentration is one line with Clear. C3.4 adds the rest group: Short rest / Long rest
+ * buttons and the spend steppers of every pool the sheet tracks (spell slots per level, pact slots, hit dice
+ * per class, the class resources) — each stepper writes through the same sheet-update route as tracking
+ * (partial input, the server validates against the derived maxima) and each rest through POST .../rest.
+ * Nothing is optimistic: the server's answer re-renders the band and the polite live region says the sentence.
+ * A stale write (409) hands the fresh sheet up — the band re-renders with it and the editor re-applies; the
+ * write is never auto-replayed.
  */
 @Component({
   selector: 'cn-tracking-band',
@@ -145,6 +149,72 @@ type Busy = 'successes' | 'failures' | 'exhaustion' | 'conditions' | 'concentrat
             @if (concSaved()) {<span class="text-xs text-muted" role="status">Saved</span>}
           </span>
         </div>
+
+        @if (hasRest()) {
+          <!-- C3.4: the rest group — the buttons and one stepper per tracked pool, all through the one write path -->
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1" role="group" [attr.aria-label]="'Rest of ' + name()">
+            <span class="w-20 shrink-0 text-muted">Rest</span>
+            <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+              <button type="button" class="cn-btn" [disabled]="!canEdit()" [attr.aria-disabled]="busy() === 'rest' || null" (click)="takeRest('short')">Short rest</button>
+              <button type="button" class="cn-btn" [disabled]="!canEdit()" [attr.aria-disabled]="busy() === 'rest' || null" (click)="takeRest('long')">Long rest</button>
+            </span>
+          </div>
+          @if (slotSteppers().length) {
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1" role="group" [attr.aria-label]="'Spell slots of ' + name()">
+              <span class="w-20 shrink-0 text-muted">Slots</span>
+              <span class="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+                @for (s of slotSteppers(); track s.index) {
+                  <span class="inline-flex items-center gap-1">
+                    <span class="text-muted">{{ s.label }}</span>
+                    <button type="button" class="cn-btn" [disabled]="!canEdit()" [attr.aria-disabled]="busy() === 'slots' || null" [attr.aria-label]="'Regain one ' + s.label + '-level slot of ' + name()" (click)="stepSlot(s.index, -1)">−</button>
+                    <span>{{ s.spent }}/{{ s.max }}</span>
+                    <button type="button" class="cn-btn" [disabled]="!canEdit()" [attr.aria-disabled]="busy() === 'slots' || null" [attr.aria-label]="'Spend one more ' + s.label + '-level slot of ' + name()" (click)="stepSlot(s.index, 1)">+</button>
+                  </span>
+                }
+              </span>
+            </div>
+          }
+          @if (rest().pact; as p) {
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1" role="group" [attr.aria-label]="'Pact magic slots of ' + name()">
+              <span class="w-20 shrink-0 text-muted">Pact</span>
+              <span class="inline-flex items-center gap-1">
+                <button type="button" class="cn-btn" [disabled]="!canEdit()" [attr.aria-disabled]="busy() === 'pact' || null" [attr.aria-label]="'Regain one pact slot of ' + name()" (click)="stepPact(-1)">−</button>
+                <span>{{ p.spent }}/{{ p.max }}</span>
+                <button type="button" class="cn-btn" [disabled]="!canEdit()" [attr.aria-disabled]="busy() === 'pact' || null" [attr.aria-label]="'Spend one more pact slot of ' + name()" (click)="stepPact(1)">+</button>
+              </span>
+            </div>
+          }
+          @if (rest().hitDice.length) {
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1" role="group" [attr.aria-label]="'Hit dice of ' + name()">
+              <span class="w-20 shrink-0 text-muted">Hit dice</span>
+              <span class="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+                @for (h of rest().hitDice; track h.classUid) {
+                  <span class="inline-flex items-center gap-1" [attr.title]="'d' + h.faces + ' hit dice of ' + h.name">
+                    <span class="text-muted">{{ h.name }}</span>
+                    <button type="button" class="cn-btn" [disabled]="!canEdit()" [attr.aria-disabled]="busy() === 'hitDice' || null" [attr.aria-label]="'Regain one ' + h.name + ' hit die of ' + name()" (click)="stepHitDie(h.classUid, -1)">−</button>
+                    <span>{{ h.spent }}/{{ h.max }}</span>
+                    <button type="button" class="cn-btn" [disabled]="!canEdit()" [attr.aria-disabled]="busy() === 'hitDice' || null" [attr.aria-label]="'Spend one more ' + h.name + ' hit die of ' + name()" (click)="stepHitDie(h.classUid, 1)">+</button>
+                  </span>
+                }
+              </span>
+            </div>
+          }
+          @if (rest().resources.length) {
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1" role="group" [attr.aria-label]="'Class resources of ' + name()">
+              <span class="w-20 shrink-0 text-muted">Resources</span>
+              <span class="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+                @for (r of rest().resources; track r.classUid + r.key) {
+                  <span class="inline-flex items-center gap-1" [attr.title]="r.label + ' of ' + r.className + ' — ' + shortRestHint(r.short)">
+                    <span class="text-muted">{{ r.label }}</span>
+                    <button type="button" class="cn-btn" [disabled]="!canEdit()" [attr.aria-disabled]="busy() === 'resources' || null" [attr.aria-label]="'Regain one use of ' + r.label + ' for ' + name()" (click)="stepResource(r.classUid, r.key, -1)">−</button>
+                    <span>{{ r.spent }}/{{ r.max }}</span>
+                    <button type="button" class="cn-btn" [disabled]="!canEdit()" [attr.aria-disabled]="busy() === 'resources' || null" [attr.aria-label]="'Spend one more use of ' + r.label + ' for ' + name()" (click)="stepResource(r.classUid, r.key, 1)">+</button>
+                  </span>
+                }
+              </span>
+            </div>
+          }
+        }
       </div>
       @if (!canEdit()) {
         <p class="mt-2 text-xs text-muted" [id]="uid + '-reason'">Only the owner or the GM may change this during play.</p>
@@ -191,6 +261,19 @@ export class TrackingBand {
     const have = new Set(this.sheet().conditions.map((c) => c.uid));
     return this.conditions().filter((o) => !have.has(o.uid));
   });
+
+  /** C3.4: the rest view of the sheet (the empty one when the server predates the field), and whether it exists at all. */
+  protected readonly rest = computed(() => restViewOf(this.sheet()));
+  protected readonly hasRest = computed(() => this.sheet().rest !== undefined);
+  protected readonly shortRestHint = shortRestHint;
+
+  /** C3.4: the slot steppers — one per slot level that has slots, each with its index into the spent array. */
+  protected slotSteppers() {
+    const view = this.rest();
+    return view.slots.max
+      .map((max, index) => ({ index, label: slotOrdinal(index + 1), max, spent: view.slots.spent[index] ?? 0 }))
+      .filter((s) => s.max > 0);
+  }
 
   constructor() {
     // A fresh sheet (a peer's write on the live stream, or a 409's fresh values) closes a stale picker: its options moved on
@@ -286,6 +369,63 @@ export class TrackingBand {
     void this.send('concentration', { concentration: '' });
   }
 
+  /** C3.4: a short or long rest — one write, the recovery applied server-side. */
+  protected takeRest(type: 'short' | 'long') {
+    void this.sendRest(type);
+  }
+
+  /** C3.4: step one slot level's spent count; the whole array travels (the server's partial merge replaces the pool it is given). */
+  protected stepSlot(index: number, delta: 1 | -1) {
+    const view = this.rest();
+    const max = view.slots.max[index] ?? 0;
+    const current = view.slots.spent[index] ?? 0;
+    const value = Math.max(0, Math.min(max, current + delta));
+    if (value === current) {
+      this.announce.emit(`${this.name()} has ${current === 0 ? 'no' : 'all'} ${slotOrdinal(index + 1)}-level slots spent.`);
+      return;
+    }
+    const slots = [...view.slots.spent];
+    slots[index] = value;
+    void this.sendSpend('slots', { slots });
+  }
+
+  protected stepPact(delta: 1 | -1) {
+    const p = this.rest().pact;
+    if (!p) return;
+    const value = Math.max(0, Math.min(p.max, p.spent + delta));
+    if (value === p.spent) {
+      this.announce.emit(`${this.name()} has ${p.spent === 0 ? 'no' : 'all'} pact slots spent.`);
+      return;
+    }
+    void this.sendSpend('pact', { pact: value });
+  }
+
+  protected stepHitDie(classUid: string, delta: 1 | -1) {
+    const view = this.rest();
+    const h = view.hitDice.find((x) => x.classUid === classUid);
+    if (!h) return;
+    const value = Math.max(0, Math.min(h.max, h.spent + delta));
+    if (value === h.spent) {
+      this.announce.emit(`${this.name()} has ${h.spent === 0 ? 'no' : 'all'} ${h.name} hit dice spent.`);
+      return;
+    }
+    const hitDice = view.hitDice.map((x) => ({ classUid: x.classUid, spent: x.classUid === classUid ? value : x.spent }));
+    void this.sendSpend('hitDice', { hitDice });
+  }
+
+  protected stepResource(classUid: string, key: string, delta: 1 | -1) {
+    const view = this.rest();
+    const r = view.resources.find((x) => x.classUid === classUid && x.key === key);
+    if (!r) return;
+    const value = Math.max(0, Math.min(r.max, r.spent + delta));
+    if (value === r.spent) {
+      this.announce.emit(`${this.name()} has ${r.spent === 0 ? 'no' : 'all'} ${r.label} uses spent.`);
+      return;
+    }
+    const resources = view.resources.map((x) => ({ classUid: x.classUid, key: x.key, spent: x.classUid === classUid && x.key === key ? value : x.spent }));
+    void this.sendSpend('resources', { resources });
+  }
+
   /**
    * The one write path (tracker D6): busy on the fired control, no optimistic change, focus stays where it
    * was. Success: the answer re-renders and the diff is announced. A 409: the fresh sheet goes up, nothing is
@@ -299,6 +439,39 @@ export class TrackingBand {
       const next = await this.api.updateTracking(this.campaignId(), prev.pageId, prev.revision, tracking);
       this.saved.emit({ sheet: next, sentence: describeTrackingChanges(this.name(), prev, next) });
       after?.();
+    } catch (err) {
+      if (err instanceof StaleSheetError) this.stale.emit(err.current);
+      else this.failed.emit(errorMessage(err));
+    } finally {
+      this.busy.set(null);
+    }
+  }
+
+  /** A rest spend (C3.4): the same one-write-path discipline as tracking — busy, no optimism, a 409 hands the fresh sheet up, never replayed. */
+  private async sendSpend(what: Exclude<Busy, null>, rest: RestSpendInput) {
+    if (this.busy() || !this.canEdit()) return;
+    const prev = this.sheet();
+    this.busy.set(what);
+    try {
+      const next = await this.api.updateRest(this.campaignId(), prev.pageId, prev.revision, rest);
+      this.saved.emit({ sheet: next, sentence: describeRestChanges(this.name(), prev, next) });
+    } catch (err) {
+      if (err instanceof StaleSheetError) this.stale.emit(err.current);
+      else this.failed.emit(errorMessage(err));
+    } finally {
+      this.busy.set(null);
+    }
+  }
+
+  /** A short or long rest (C3.4): POST .../rest; the sentence names the rest and what it recovered. */
+  private async sendRest(type: 'short' | 'long') {
+    if (this.busy() || !this.canEdit()) return;
+    const prev = this.sheet();
+    this.busy.set('rest');
+    try {
+      const next = await this.api.takeRest(this.campaignId(), prev.pageId, prev.revision, type);
+      const diff = describeRestChanges(this.name(), prev, next);
+      this.saved.emit({ sheet: next, sentence: `${this.name()} took a ${type} rest.${diff ? ` ${diff}` : ''}` });
     } catch (err) {
       if (err instanceof StaleSheetError) this.stale.emit(err.current);
       else this.failed.emit(errorMessage(err));

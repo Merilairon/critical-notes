@@ -2,9 +2,10 @@
  * The character sheet view (task C3.1): the structured sheet section of a PC page — the D14 tracking band's
  * writes and their server answers, the 409 stale flow, the viewer-permission states, focus handling (never
  * `body`), the live `page-updated` announcements on a second viewer, the legacy character, the PDF popover's
- * dynamic page list against the C5.3 contract, and the phone-width checks (390 and 320) from
- * docs/design/phone-layout.md §9. The characters are seeded through the API inside the test; every name here
- * is the test's own (no rules text in fixtures or screenshots).
+ * dynamic page list against the C5.3 contract, the C3.4 rest group's spend → short rest → long rest flows on
+ * both rulesets, and the phone-width checks (390 and 320) from docs/design/phone-layout.md §9. The characters
+ * are seeded through the API inside the test; every name here is the test's own (no rules text in fixtures or
+ * screenshots).
  */
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -21,6 +22,9 @@ let cid = '';
 let wrenId = '';
 let niaId = '';
 let legacyId = '';
+let brakkId = '';
+let modernCid = '';
+let modernBrakkId = '';
 let inviteToken = '';
 let playerContext: BrowserContext | undefined;
 let playerId = '';
@@ -39,6 +43,17 @@ const build = () => ({
     known: [],
     prepared: ['spell:magic missile|phb', 'spell:shield|phb', 'spell:sleep|phb', 'spell:detect magic|phb'],
   },
+});
+
+/** A legal level-1 barbarian (C3.4: the rage resource makes the rulesets' short-rest recovery visibly differ). */
+const barbarianBuild = () => ({
+  abilityMethod: 'standard' as const,
+  abilities: { str: 16, dex: 14, con: 15, int: 9, wis: 13, cha: 11 },
+  speciesUid: 'race:human|phb',
+  backgroundUid: 'background:acolyte|phb',
+  classes: [{ classUid: 'class:barbarian|phb', level: 1 }],
+  skills: ['athletics', 'intimidation'],
+  languages: ['common'],
 });
 
 /** A player session: the one players.spec.ts saved when the whole suite ran, else one fresh sign-up (the limit is 8 per minute). */
@@ -83,6 +98,10 @@ test('seed: a campaign with a sheet-backed character, an ownerless one and a leg
   ).page.id;
   niaId = (await api<{ page: { id: string } }>(page, 'POST', `/api/campaigns/${cid}/characters`, { title: 'Nia the Quiet', build: build() })).page.id;
   legacyId = (await api<{ id: string }>(page, 'POST', `/api/campaigns/${cid}/pages`, { type: 'pc', title: 'Old Timer' })).id;
+  // C3.4: a barbarian for the rage resource, and a 2024-ruleset campaign (legacy content allowed) with its own
+  brakkId = (await api<{ page: { id: string } }>(page, 'POST', `/api/campaigns/${cid}/characters`, { title: 'Brakk', build: barbarianBuild() })).page.id;
+  modernCid = (await api<{ id: string }>(page, 'POST', '/api/campaigns', { name: 'Sheet test modern', ruleset: '2024', crossEdition: true })).id;
+  modernBrakkId = (await api<{ page: { id: string } }>(page, 'POST', `/api/campaigns/${modernCid}/characters`, { title: 'Brakk the Modern', build: barbarianBuild() })).page.id;
 });
 
 test('the sheet renders for a sheet-backed character', async () => {
@@ -260,6 +279,76 @@ test('the PDF popover: a dynamic page list and the C5.3 download contract', asyn
   await page.route('**/sheet.pdf*', (route) => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'The PDF export is not available here' }) }));
   await page.getByRole('dialog', { name: 'Export sheet' }).getByRole('button', { name: 'Export PDF' }).click();
   await expect(page.locator('cn-character-sheet [role=alert]')).toContainText('The PDF export is not available here');
+});
+
+test('a rest flows: spend, short rest, long rest (C3.4, 2014 ruleset)', async () => {
+  const { page } = shared;
+  await page.goto(`/c/${cid}/p/${wrenId}`);
+  const band = page.getByLabel('Play tracking');
+  const slots = band.getByRole('group', { name: 'Spell slots of Wren the Bold' });
+  const dice = band.getByRole('group', { name: 'Hit dice of Wren the Bold' });
+
+  // The rest group renders with the pools this wizard has — slots and hit dice, no class resources
+  await expect(band.getByRole('button', { name: 'Short rest' })).toBeVisible();
+  await expect(band.getByRole('button', { name: 'Long rest' })).toBeVisible();
+  await expect(slots.getByText('0/2')).toBeVisible();
+  await expect(dice.getByText('0/1')).toBeVisible();
+  await expect(band.getByRole('group', { name: 'Class resources of Wren the Bold' })).toHaveCount(0);
+
+  // Spend a slot and the hit die: no optimism, the server's answer re-renders the stepper
+  await slots.getByRole('button', { name: 'Spend one more 1st-level slot of Wren the Bold' }).click();
+  await expect(slots.getByText('1/2')).toBeVisible();
+  await dice.getByRole('button', { name: 'Spend one more Wizard hit die of Wren the Bold' }).click();
+  await expect(dice.getByText('1/1')).toBeVisible();
+
+  // A short rest (2014): non-pact slots and hit dice stay spent
+  await band.getByRole('button', { name: 'Short rest' }).click();
+  await expect(page.locator('cn-character-sheet [role=status]').first()).toContainText('took a short rest');
+  await expect(slots.getByText('1/2')).toBeVisible();
+  await expect(dice.getByText('1/1')).toBeVisible();
+
+  // A long rest: everything returns, and the state survives a reload
+  await band.getByRole('button', { name: 'Long rest' }).click();
+  await expect(slots.getByText('0/2')).toBeVisible();
+  await expect(dice.getByText('0/1')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Play tracking').getByRole('group', { name: 'Spell slots of Wren the Bold' }).getByText('0/2')).toBeVisible();
+  const sheet = (await api<{ sheet: { rest: { slots: { max: number[]; spent: number[] }; hitDice: { spent: number }[] } } }>(page, 'GET', `/api/campaigns/${cid}/pages/${wrenId}/sheet`)).sheet;
+  // The real slot table pads to nine levels; every level is back to unspent
+  expect(sheet.rest.slots.spent).toEqual(sheet.rest.slots.max.map(() => 0));
+  expect(sheet.rest.hitDice[0]!.spent).toBe(0);
+});
+
+test('rage recovers on a short rest only in the 2024 ruleset (C3.4)', async () => {
+  const { page } = shared;
+  // 2014: a short rest recovers no rage
+  await page.goto(`/c/${cid}/p/${brakkId}`);
+  const band = page.getByLabel('Play tracking');
+  const resources = band.getByRole('group', { name: 'Class resources of Brakk' });
+  await expect(resources.getByText('0/2')).toBeVisible();
+  await resources.getByRole('button', { name: 'Spend one more use of Rage for Brakk' }).click();
+  await expect(resources.getByText('1/2')).toBeVisible();
+  await resources.getByRole('button', { name: 'Spend one more use of Rage for Brakk' }).click();
+  await expect(resources.getByText('2/2')).toBeVisible();
+  await band.getByRole('button', { name: 'Short rest' }).click();
+  await expect(page.locator('cn-character-sheet [role=status]').first()).toContainText('took a short rest');
+  await expect(resources.getByText('2/2')).toBeVisible(); // 2014 rage: no short-rest recovery
+  await band.getByRole('button', { name: 'Long rest' }).click();
+  await expect(resources.getByText('0/2')).toBeVisible();
+
+  // 2024: one use returns on a short rest, all on a long rest
+  await page.goto(`/c/${modernCid}/p/${modernBrakkId}`);
+  const modern = page.getByLabel('Play tracking');
+  const modernResources = modern.getByRole('group', { name: 'Class resources of Brakk the Modern' });
+  await expect(modernResources.getByText('0/2')).toBeVisible();
+  await modernResources.getByRole('button', { name: 'Spend one more use of Rage for Brakk the Modern' }).click();
+  await expect(modernResources.getByText('1/2')).toBeVisible();
+  await modernResources.getByRole('button', { name: 'Spend one more use of Rage for Brakk the Modern' }).click();
+  await expect(modernResources.getByText('2/2')).toBeVisible();
+  await modern.getByRole('button', { name: 'Short rest' }).click();
+  await expect(modernResources.getByText('1/2')).toBeVisible(); // 2024 rage: one use returns on a short rest
+  await modern.getByRole('button', { name: 'Long rest' }).click();
+  await expect(modernResources.getByText('0/2')).toBeVisible();
 });
 
 test('the phone treatment: 390 and 320 px (as the character owner sees it)', async ({ browser }) => {

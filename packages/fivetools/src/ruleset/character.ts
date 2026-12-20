@@ -48,7 +48,7 @@ export const RESOURCE_KEYS = ['rage', 'ki', 'sorcery', 'inspiration', 'channelDi
 export type ResourceKey = (typeof RESOURCE_KEYS)[number];
 
 /** What a short rest recovers of a resource: nothing, one use, or all spent uses. A long rest always recovers all. */
-export type RestRecovery = 'none' | 'one' | 'all';
+export type RestRecovery = 'none' | 'single' | 'all';
 
 /**
  * One trackable class resource (C3.4). The association with a class is data-driven, never a class-name
@@ -347,11 +347,11 @@ export const classicCharacterRules: CharacterRules = {
  *   Channel Divinity column, so the maximum comes from the data.
  */
 const MODERN_REST_RESOURCES: readonly ClassResourceRule[] = [
-  { key: 'rage', label: 'Rage', short: 'one', max: { column: 'Rages' } },
+  { key: 'rage', label: 'Rage', short: 'single', max: { column: 'Rages' } },
   { key: 'ki', label: 'Focus Points', short: 'all', max: { column: 'Focus Points' } },
   { key: 'sorcery', label: 'Sorcery Points', short: 'none', max: { column: 'Sorcery Points' } },
   { key: 'inspiration', label: 'Bardic Inspiration', short: 'none', shortAllFromLevel: 5, max: { feature: 'Bardic Inspiration', chaMod: true } },
-  { key: 'channelDivinity', label: 'Channel Divinity', short: 'one', max: { column: 'Channel Divinity' } },
+  { key: 'channelDivinity', label: 'Channel Divinity', short: 'single', max: { column: 'Channel Divinity' } },
 ];
 
 export const modernCharacterRules: CharacterRules = {

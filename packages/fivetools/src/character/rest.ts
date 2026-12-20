@@ -163,7 +163,7 @@ export function applyRest(view: RestView, type: 'short' | 'long', rules: Charact
     resources: view.resources.map((r) => ({
       classUid: r.classUid,
       key: r.key,
-      spent: r.short === 'all' ? 0 : r.short === 'one' ? Math.max(0, r.spent - 1) : r.spent,
+      spent: r.short === 'all' ? 0 : r.short === 'single' ? Math.max(0, r.spent - 1) : r.spent,
     })),
   };
 }

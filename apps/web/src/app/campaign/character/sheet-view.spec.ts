@@ -4,13 +4,16 @@ import {
   abilityRows,
   abilitiesHeadingChips,
   classLine,
+  describeRestChanges,
   describeTrackingChanges,
   digestLine,
   exhaustionCapOf,
   hasSpells,
   pdfPageOptions,
+  restViewOf,
   saveRows,
   sectionChips,
+  shortRestHint,
   skillRows,
   slotCells,
   spellName,
@@ -212,5 +215,52 @@ describe('describeTrackingChanges', () => {
   });
   it('is quiet on the first load (no previous sheet)', () => {
     expect(describeTrackingChanges('Wren', null, sheet())).toBe('');
+  });
+});
+
+describe('the rest view (C3.4)', () => {
+  const REST = {
+    slots: { max: [2, 1], spent: [1, 0] },
+    pact: { max: 2, slotLevel: 1, spent: 1 },
+    hitDice: [{ classUid: 'class:bladeslinger|tst', name: 'Bladeslinger', faces: 10, max: 3, spent: 1 }],
+    resources: [{ classUid: 'class:bladeslinger|tst', className: 'Bladeslinger', key: 'rage', label: 'Rage', max: 2, spent: 1, short: 'none' }],
+  };
+
+  it('reads the stored view tolerantly: absent means the empty view, never a guess', () => {
+    expect(restViewOf(sheet()).slots.max).toEqual([]);
+    expect(restViewOf(sheet({ rest: REST }))).toBe(REST);
+  });
+
+  it('hints the short-rest recovery of a resource', () => {
+    expect(shortRestHint('all')).toBe('all uses return on a short rest');
+    expect(shortRestHint('single')).toBe('one use returns on a short rest');
+    expect(shortRestHint('none')).toBe('returns on a long rest only');
+  });
+
+  it('says only the pools whose spent count moved', () => {
+    const prev = sheet({ rest: REST });
+    const next = sheet({
+      rest: {
+        ...REST,
+        slots: { max: [2, 1], spent: [0, 0] },
+        resources: [{ ...REST.resources[0]!, spent: 0 }],
+      },
+    });
+    const text = describeRestChanges('Wren', prev, next);
+    expect(text).toBe('Wren: 1st-level slots 0 of 2 spent. Wren: Rage 0 of 2 spent.');
+  });
+
+  it('covers pact slots and hit dice', () => {
+    const prev = sheet({ rest: REST });
+    const next = sheet({ rest: { ...REST, pact: { ...REST.pact, spent: 0 }, hitDice: [{ ...REST.hitDice[0]!, spent: 0 }] } });
+    const text = describeRestChanges('Wren', prev, next);
+    expect(text).toContain('Wren: pact slots 0 of 2 spent.');
+    expect(text).toContain('Wren: Bladeslinger hit dice 0 of 3 spent.');
+  });
+
+  it('is quiet when nothing changed, and on the first load', () => {
+    expect(describeRestChanges('Wren', sheet({ rest: REST }), sheet({ rest: REST }))).toBe('');
+    expect(describeRestChanges('Wren', null, sheet({ rest: REST }))).toBe('');
+    expect(describeRestChanges('Wren', sheet(), sheet())).toBe('');
   });
 });

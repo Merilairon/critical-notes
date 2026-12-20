@@ -925,12 +925,18 @@ grants and asks only for the choices it needs — subclass, ASI or feat, spells,
 invocations or a fighting style — then the hit-point method, review and confirm; a step cannot be skipped, but
 no rule violation blocks saving. **Undo** reverses the
 latest level-up as a new history entry (an older one is refused with a message), and a level-up during combat
-says so first. The sheet also carries play state, edited by hand by the GM and the character's player: death
-saves, conditions, exhaustion (six levels in 2014, ten in 2024) and concentration. Rests are not automated.
+says so first. The sheet also carries play state, edited by the GM and the character's player: death
+saves, conditions, exhaustion (six levels in 2014, ten in 2024), concentration and — since 1.5.2 — the rest
+state. The tracking band's **Short rest** and **Long rest** buttons apply the ruleset's recovery (spell slots,
+pact slots, hit dice and the tracked class resources: rage, ki or focus points, sorcery points, bardic
+inspiration, channel divinity), and the band's spend steppers record what was used; the server derives every
+maximum from the build and the class data and refuses a spend beyond it. What is not automated: NPC and
+monster rests, level down, and class resources outside that bounded list.
 
 **The character PDF.** The sheet's **PDF** button exports A4 or US Letter (`size=a4|letter`), optionally only
 some of the up to three content pages (page 3 is spellcasting and absent for a non-caster). It is a snapshot for
-the table: the play-tracking fields print blank and the current values stay on the web sheet. The export embeds
+the table: the play-tracking fields — death saves, conditions, exhaustion, concentration and the rest state —
+print blank and the current values stay on the web sheet. The export embeds
 and subsets its OFL fonts, carries the attribution footer, and is **not a tagged PDF** — the text is real and
 selectable, but reading order and table semantics are not marked up, so the web sheet is the accessible surface,
 not the PDF.

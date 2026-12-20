@@ -234,7 +234,7 @@ describe('the rest route (2024 ruleset)', () => {
     const sheet = (await gmSheet(modernCharId, modernId))!;
     expect(sheet.ruleset).toBe('2024');
     const rest = sheet.rest as { resources: { key: string; max: number; short: string }[] };
-    expect(rest.resources).toEqual([{ classUid: uid.bladeslinger, className: 'Bladeslinger', key: 'rage', label: 'Rage', max: 2, spent: 0, short: 'one' }]);
+    expect(rest.resources).toEqual([{ classUid: uid.bladeslinger, className: 'Bladeslinger', key: 'rage', label: 'Rage', max: 2, spent: 0, short: 'single' }]);
     const spent = await dm.patch(`/api/campaigns/${modernId}/pages/${modernCharId}/sheet`, {
       revision: sheet.revision,
       rest: { resources: [{ classUid: uid.bladeslinger, key: 'rage', spent: 2 }], hitDice: [{ classUid: uid.bladeslinger, spent: 1 }] },

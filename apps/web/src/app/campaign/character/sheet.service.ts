@@ -12,6 +12,14 @@ export interface TrackingInput {
   concentration?: string;
 }
 
+/** The rest spends of a sheet update (C3.4): partial — an omitted field keeps its stored value; each spend is validated against the derived maxima. */
+export interface RestSpendInput {
+  slots?: number[];
+  pact?: number;
+  hitDice?: { classUid: string; spent: number }[];
+  resources?: { classUid: string; key: string; spent: number }[];
+}
+
 /** The 409 the sheet routes answer: the current sheet travels with it (the player projection applied). */
 export class StaleSheetError extends Error {
   constructor(readonly current: SheetDto | null, message: string) {
@@ -73,6 +81,40 @@ export class SheetService {
         revision,
         gmNotes,
       }));
+      return res.sheet;
+    } catch (err) {
+      throw staleOrRethrow(err);
+    }
+  }
+
+  /**
+   * A rest spend (C3.4): the same sheet-update route as tracking, the lighter `character_tracking` line
+   * (D24). Partial input — the caller sends the whole array of the pool it stepped, the omitted pools keep
+   * their stored values. A spend beyond the derived maximum is the server's readable 400; a stale revision
+   * is the 409 whose current sheet travels with it.
+   */
+  async updateRest(campaignId: string, pageId: string, revision: number, rest: RestSpendInput): Promise<SheetDto> {
+    try {
+      const res = await firstValueFrom(this.http.patch<{ sheet: SheetDto }>(`${this.base(campaignId)}/pages/${encodeURIComponent(pageId)}/sheet`, {
+        revision,
+        rest,
+      }));
+      return res.sheet;
+    } catch (err) {
+      throw staleOrRethrow(err);
+    }
+  }
+
+  /**
+   * A short or long rest (C3.4): one write path, the same permission as every sheet write, the recovery the
+   * ruleset declares applied server-side. A stale revision is the 409 with the current sheet; the rest is
+   * never auto-replayed.
+   */
+  async takeRest(campaignId: string, pageId: string, revision: number, type: 'short' | 'long'): Promise<SheetDto> {
+    try {
+      const res = await firstValueFrom(
+        this.http.post<{ sheet: SheetDto }>(`${this.base(campaignId)}/pages/${encodeURIComponent(pageId)}/rest`, { type, revision }),
+      );
       return res.sheet;
     } catch (err) {
       throw staleOrRethrow(err);

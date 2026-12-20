@@ -170,3 +170,130 @@ describe('TrackingBand edits (no optimism; the server answer re-renders)', () =>
     expect(el.textContent).toContain('2 of 3');
   });
 });
+
+describe('TrackingBand rest group (C3.4)', () => {
+  const REST = {
+    slots: { max: [2], spent: [0] },
+    pact: null,
+    hitDice: [{ classUid: 'class:bladeslinger|tst', name: 'Bladeslinger', faces: 10, max: 1, spent: 0 }],
+    resources: [{ classUid: 'class:bladeslinger|tst', className: 'Bladeslinger', key: 'rage', label: 'Rage', max: 2, spent: 0, short: 'none' }],
+  };
+  const withRest = (over: Record<string, unknown> = {}) => sheet({ rest: REST, ...over });
+
+  it('renders the rest buttons and one stepper per tracked pool', () => {
+    const { el } = mount(true, withRest());
+    expect(el.textContent).toContain('Short rest');
+    expect(el.textContent).toContain('Long rest');
+    expect(el.textContent).toContain('0/2'); // the slot stepper and the rage stepper
+    expect(el.textContent).toContain('0/1'); // the hit-die stepper
+    expect(el.querySelector('[aria-label="Spend one more 1st-level slot of Wren"]')).not.toBeNull();
+    expect(el.querySelector('[aria-label="Spend one more use of Rage for Wren"]')).not.toBeNull();
+    expect(el.querySelector('[title*="returns on a long rest only"]')).not.toBeNull();
+  });
+
+  it('renders no rest group when the sheet predates the field', () => {
+    const { el } = mount(true, sheet());
+    expect(el.textContent).not.toContain('Short rest');
+  });
+
+  it('disables every rest control for a viewer', () => {
+    const { el } = mount(false, withRest());
+    const controls = [...el.querySelectorAll('button')].filter((b) => /rest|slot|Rage|hit die/i.test(b.getAttribute('aria-label') ?? b.textContent ?? ''));
+    expect(controls.length).toBeGreaterThan(0);
+    expect(controls.every((c) => (c as HTMLButtonElement).disabled)).toBe(true);
+  });
+
+  it('sends a slot spend through the sheet update and announces the diff', async () => {
+    const { fixture, el, http } = mount(true, withRest());
+    el.querySelector<HTMLButtonElement>('[aria-label="Spend one more 1st-level slot of Wren"]')!.click();
+    fixture.detectChanges();
+    const req = http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1/sheet' });
+    expect(req.request.body).toEqual({ revision: 3, rest: { slots: [1] } });
+    const saved: { sheet: SheetDto; sentence: string }[] = [];
+    fixture.componentInstance.saved.subscribe((e) => saved.push(e));
+    const answer = withRest({ rest: { ...REST, slots: { max: [2], spent: [1] } }, revision: 4 });
+    req.flush({ sheet: answer });
+    await settle();
+    fixture.componentRef.setInput('sheet', answer);
+    fixture.detectChanges();
+    expect(saved[0]!.sentence).toBe('Wren: 1st-level slots 1 of 2 spent.');
+    expect(el.textContent).toContain('1/2');
+  });
+
+  it('sends a resource spend as the whole pool, keeping the other entries', async () => {
+    const two = {
+      ...REST,
+      resources: [
+        { ...REST.resources[0]! },
+        { classUid: 'class:bladeslinger|tst', className: 'Bladeslinger', key: 'ki', label: 'Ki Points', max: 3, spent: 2, short: 'all' },
+      ],
+    };
+    const { fixture, el, http } = mount(true, withRest({ rest: two }));
+    el.querySelector<HTMLButtonElement>('[aria-label="Spend one more use of Rage for Wren"]')!.click();
+    fixture.detectChanges();
+    const req = http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1/sheet' });
+    expect(req.request.body).toEqual({
+      revision: 3,
+      rest: {
+        resources: [
+          { classUid: 'class:bladeslinger|tst', key: 'rage', spent: 1 },
+          { classUid: 'class:bladeslinger|tst', key: 'ki', spent: 2 },
+        ],
+      },
+    });
+    req.flush({ sheet: withRest({ rest: two, revision: 4 }) });
+    await settle();
+  });
+
+  it('takes a short rest through POST .../rest and names the rest in the sentence', async () => {
+    const spent = withRest({ rest: { ...REST, slots: { max: [2], spent: [1] } } });
+    const { fixture, el, http } = mount(true, spent);
+    const saved: { sheet: SheetDto; sentence: string }[] = [];
+    fixture.componentInstance.saved.subscribe((e) => saved.push(e));
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Short rest')!.click();
+    fixture.detectChanges();
+    const req = http.expectOne({ method: 'POST', url: '/api/campaigns/c1/pages/p1/rest' });
+    expect(req.request.body).toEqual({ type: 'short', revision: 3 });
+    // A 2014 short rest recovers no non-pact slots: the diff is empty and the sentence names the rest alone
+    req.flush({ sheet: withRest({ rest: { ...REST, slots: { max: [2], spent: [1] } }, revision: 4 }) });
+    await settle();
+    expect(saved[0]!.sentence).toBe('Wren took a short rest.');
+  });
+
+  it('announces what a long rest recovered', async () => {
+    const spent = withRest({ rest: { ...REST, slots: { max: [2], spent: [1] }, resources: [{ ...REST.resources[0]!, spent: 2 }] } });
+    const { fixture, el, http } = mount(true, spent);
+    const saved: { sheet: SheetDto; sentence: string }[] = [];
+    fixture.componentInstance.saved.subscribe((e) => saved.push(e));
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Long rest')!.click();
+    fixture.detectChanges();
+    http.expectOne({ method: 'POST', url: '/api/campaigns/c1/pages/p1/rest' }).flush({ sheet: withRest({ revision: 4 }) });
+    await settle();
+    expect(saved[0]!.sentence).toBe('Wren took a long rest. Wren: 1st-level slots 0 of 2 spent. Wren: Rage 0 of 2 spent.');
+  });
+
+  it('announces a no-op at the end of a range and writes nothing', async () => {
+    const full = withRest({ rest: { ...REST, slots: { max: [2], spent: [2] } } });
+    const { fixture, el, http } = mount(true, full);
+    const announced: string[] = [];
+    fixture.componentInstance.announce.subscribe((e) => announced.push(e));
+    el.querySelector<HTMLButtonElement>('[aria-label="Spend one more 1st-level slot of Wren"]')!.click();
+    await settle();
+    expect(announced).toEqual(['Wren has all 1st-level slots spent.']);
+    http.verify();
+  });
+
+  it('hands the fresh sheet up on a 409 and never replays the rest', async () => {
+    const { fixture, el, http } = mount(true, withRest());
+    const stale: (SheetDto | null)[] = [];
+    fixture.componentInstance.stale.subscribe((e) => stale.push(e));
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Short rest')!.click();
+    fixture.detectChanges();
+    http
+      .expectOne({ method: 'POST', url: '/api/campaigns/c1/pages/p1/rest' })
+      .flush({ error: 'stale', details: { current: withRest({ revision: 9 }) } }, { status: 409, statusText: 'Conflict' });
+    await settle();
+    expect((stale[0] as SheetDto).revision).toBe(9);
+    http.verify();
+  });
+});

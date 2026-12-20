@@ -18,6 +18,7 @@ import {
   abilitiesHeadingChips,
   classLine,
   digestLine,
+  describeRestChanges,
   describeTrackingChanges,
   hasSpells,
   saveRows,
@@ -706,9 +707,11 @@ export class CharacterSheet {
   }
 }
 
-/** The live-update sentence: tracking diffs as sentences (the tracker pattern), a build change as one honest line. */
+/** The live-update sentence: tracking diffs as sentences (the tracker pattern), rest diffs likewise, a build change as one honest line. */
 function diffSentence(name: string, prev: SheetDto | null, next: SheetDto): string {
   const tracking = describeTrackingChanges(name, prev, next);
   if (tracking) return tracking;
+  const rest = describeRestChanges(name, prev, next);
+  if (rest) return rest;
   return prev && JSON.stringify(prev.derived) !== JSON.stringify(next.derived) ? `${name}'s sheet was updated.` : '';
 }
