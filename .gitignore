@@ -10,6 +10,7 @@ dist/
 .angular/
 coverage/
 *.tsbuildinfo
+docs/sample/
 
 # Environment
 .env
