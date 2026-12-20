@@ -14,7 +14,7 @@ The owner approved the original design idiom designed in-session from scratch fo
 - **Masthead**: full-width inverted black band, character name knocked out white, class/level at the right, heavy + thin double rule beneath.
 - **Section headers**: tracked small-caps label + heavy rule to the margin + thin rule beneath — no boxed section headers.
 - **Ability plates**: heavy top rule, large score, modifier in an inverted black tab; **combat stat plates** invert the hierarchy (heavy bottom rule).
-- **Proficiency marker**: the project's own filled **diamond** (the official forms use circle pips — deliberately avoided).
+- **Proficiency marker**: the project's already-signed §3.3 idiom — **filled circle d 4** (`markerProficient` in `layout.ts`). *(Amendment 2026-12-20, round-1 legal review F1: the first mockup used filled diamonds, which the Legal Compliance Checker returned — the 2024 official form uses diamond pips in the same role, and the project's own binding decision L8 and P1.2 binding condition 2 classify diamond pips as not-allowed. The earlier "official forms use circles" justification was wrong for the 2024 form. Corrected to the signed circle idiom; see `character-sheet-pdf-1.6.1-design-review.md`.)*
 - **Skill rows**: dotted leaders + light zebra banding; **attacks table**: inverted header row + zebra rows.
 - **Write-in fields** (Size, XP, Inspiration, Equipment, Treasure): **dotted baselines**, visually distinct from solid borders and pen-writable.
 - **Tracking squares** (death saves): simple squares, as C0.2 §3's allowed row permits, under the project's header idiom, with the frozen snapshot note.
@@ -24,7 +24,7 @@ The owner approved the original design idiom designed in-session from scratch fo
 ## 2. Provenance
 
 - **No reference file was used.** No WotC form, no Heroquill sheet, nothing from `docs/sample/` informed any element. Every element was drawn from scratch in this session for this project (the generating script is preserved at `mockup-script-reference.mts` in the design-review folder, outside the repository).
-- Deliberate distinctions from the official forms are recorded in `DESIGN-NOTES.txt`: inverted masthead instead of name boxes; rule-based section headers instead of boxed headers; diamond markers instead of circle pips; dotted write-in baselines instead of line boxes; no corner art, frames or ornament.
+- Deliberate distinctions from the official forms are recorded in `DESIGN-NOTES.txt`: inverted masthead instead of name boxes; rule-based section headers instead of boxed headers; the signed §3.3 circle proficiency markers (the first mockup's diamonds were returned by the round-1 legal review as barred — F1); dotted write-in baselines instead of line boxes; no corner art, frames or ornament.
 - Earlier candidate reference files in `docs/sample/` were examined and **rejected** during this session: the WotC forms (third-party expression, C0.2 §3 not-allowed), and files presented as the owner's own that metadata showed to be Heroquill (heroquill.app) documents with rewritten Title/Creator fields. They play no part in this design and must not be used as styling reference.
 
 ## 3. What this approval permits
