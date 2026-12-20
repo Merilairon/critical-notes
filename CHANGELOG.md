@@ -9,6 +9,34 @@ Before you update, read the entries between your version and the new one, and
 
 ## [Unreleased]
 
+## [1.5.3] - 2026-12-20
+
+Tracking-band phone compaction: on a phone, the character page's rest controls move behind a collapsed
+"Rest and resources" disclosure, so the page editor starts closer to the top of the screen. Presentation
+only — no database migration, no write-path change, desktop unchanged.
+
+### Upgrade notes
+
+1. **Back up first**, as for any update ([Updating](README.md#updating)). There is **no database migration**
+   in this release — the schema is untouched, so updating from a populated 1.5.2 volume loses nothing:
+   characters, sheets and play state carry over as they are.
+2. Update as usual: Docker `docker compose pull && docker compose up -d`; without Docker, check out the tag,
+   run `pnpm install && pnpm build`, and restart the server.
+
+### Fixed
+
+- **The tracking band compacts on a phone.** On a phone (a narrow window or short landscape), the combat rows
+  — death saves, conditions, exhaustion, concentration — stay always visible, and the rest group (Short rest /
+  Long rest and the spell-slot, pact-slot, hit-dice and class-resource steppers) moves behind a "Rest and
+  resources" disclosure, collapsed by default on every load and remembered nowhere (no stored preference).
+  Desktop rendering is pixel-unchanged, and every control writes through the same paths as before. Measured at
+  390×844: a clean character's page editor now starts at 1062 px instead of 1164 px, and characters with many
+  rest pools no longer push it further down (previously up to 2780 px). The editor still does not reach the
+  first screen even for a clean character, and a heavily loaded character — many noted conditions — still
+  starts lower (1626 px with ten noted conditions, 2166 px with twenty): the combat rows remain visible by
+  design, and the re-baselined design figure states the worst case honestly with its seed named
+  (`docs/design/character-builder-ui.md` §14.2).
+
 ## [1.5.2] - 2026-12-20
 
 Character follow-ups: rests and resources on the sheet, MCP tools for characters, a settings-page toggle for
@@ -667,7 +695,8 @@ What to test:
 The changes in 1.0.0 are listed in the draft above, under "Unreleased". A release candidate publishes only the tag
 `1.0.0-rc.1`; it does not move `1.0` or `latest`.
 
-[Unreleased]: https://github.com/Merilairon/critical-notes/compare/v1.5.2...HEAD
+[Unreleased]: https://github.com/Merilairon/critical-notes/compare/v1.5.3...HEAD
+[1.5.3]: https://github.com/Merilairon/critical-notes/compare/v1.5.2...v1.5.3
 [1.5.2]: https://github.com/Merilairon/critical-notes/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/Merilairon/critical-notes/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/Merilairon/critical-notes/compare/v1.3.3...v1.5.0

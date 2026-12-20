@@ -930,7 +930,10 @@ saves, conditions, exhaustion (six levels in 2014, ten in 2024), concentration a
 state. The tracking band's **Short rest** and **Long rest** buttons apply the ruleset's recovery (spell slots,
 pact slots, hit dice and the tracked class resources: rage, ki or focus points, sorcery points, bardic
 inspiration, channel divinity), and the band's spend steppers record what was used; the server derives every
-maximum from the build and the class data and refuses a spend beyond it. What is not automated: NPC and
+maximum from the build and the class data and refuses a spend beyond it. On a phone (since 1.5.3) the combat
+rows — death saves, conditions, exhaustion, concentration — stay visible and the rest controls sit behind a
+collapsed **Rest and resources** disclosure, so the page editor starts higher on the screen; desktop is
+unchanged. What is not automated: NPC and
 monster rests, level down, and class resources outside that bounded list.
 
 **The character PDF.** The sheet's **PDF** button exports A4 or US Letter (`size=a4|letter`), optionally only
