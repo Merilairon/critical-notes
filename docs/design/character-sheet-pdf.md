@@ -643,6 +643,26 @@ brought back to the spec.
 C5.4 checks the rendered golden characters against §4–§6 with this table in hand: the accepted
 deviations are expected on paper and are not print-pass failures; anything outside this table is.
 
+### 14.1 Release 1.6 reconciliation rows (P3.1, 2026-12-20)
+
+| Point | Status | Detail and reason |
+|---|---|---|
+| ID-7/ID-8 label baseline (§4.1) | Accepted deviation (reading reconciled) | The spec's "label at y 76" (band-relative) is read as the label-box top, per the §4.5 convention; the baseline sits at **wr + 8** (band + 80), not band + 76 — a baseline at + 76 would put the 7 pt caps' ascender above the box border. Hairlines as written (band + 96 = wr + 24) |
+| CB-5 write-in square (§4.3) | Accepted deviation (spec assumption corrected by measurement) | The spec assumed the 2024 label wraps to two lines. Measured at execution: `HEROIC INSPIRATION` = **63.78 pt** at SS3SB 7 pt ≤ the 64 pt box — **one line** (0.22 pt margin); `INSPIRATION` = 39.11 pt, also one line. The square is therefore **centred dynamically in the space beneath the label** (label-aware), replacing 1.5's fixed cb + 50; a future longer terminology value that wraps re-centres automatically |
+| PD-1 entry rhythm (§5.1) | As written (reading reconciled) | "Entries at y 518/542/566, hairlines at 529/553/577" read with the §4.5 D14 convention (label box h 8, baseline at its bottom, hairline 3 pt beneath): label baseline at **entry + 8**, hairline at **entry + 11**, pitch 24. All six print blank — no payload field exists (D18 payload-permitting) |
+| PD-1 payload-permitting value branch (§5.1) | **Not implemented — no payload field** | Owner D18's "a payload value would print on the line (SS3R 9.5)" has no field to read at v1.5.3. When a field is added, the branch needs its own spec row first: with the label baseline at entry + 8 and the hairline at entry + 11, a value whose baseline sits on the hairline would overlap the label box — the branch must choose the placement (e.g. value beside a shortened label, or the line lowered) |
+| §4.2a list-layout pitches | As written (confirmed at execution) | Ability boxes 80 × 76 at y offsets 20/100/180 (pitch 80); save rows h 24 from st + 18; passive rows h 22 from st + 190; skill rows h 12.5 from st + 18; legend baseline **st + 250** |
+| §4.2b group anatomy | As written (confirmed at execution) | Header h 34 (name baseline top + 12, score + modifier on one baseline top + 30), hairline top + 34, save row h 16 (marker centre x + 8, label baseline top + 46), skill rows h 13 from top + 50 (marker centre x + 8); worst case INT/WIS (5 skills) = 119 pt with pad per §4.2b ≤ the 124 pt row |
+| AT-1 column geometry (§4.4) | As written | colX {4, 120, 180, 274}, colW {112, 56, 90, 66}, head "BONUS / DC" — implemented exactly as specced |
+| EF-1 (§5) | As written | Row 5 at tops[4], h 118, prose availability 118 − 16 − 4; the continuation order and ladder unchanged |
+| Skills without a payload total (§4.2a/b) | As written (1.5 behaviour preserved) | The payload's `derived.skills` record is partial; rows whose key the payload does not carry print the **name only, no total** — the renderer consumes the stored snapshot and never re-derives (C5.2). Unchanged from 1.5; verified in the P3.1 spot-check |
+
+P3.1 evidence: full gate green (typecheck, lint, 692 tests incl. the five new §1.6 layout tests);
+Game Designer spot-check — 37/37 payload-fidelity checks PASS on both rulesets (every ability score,
+modifier, save total, passive and payload-carried skill total prints exactly as stored, in both the
+list and the grouped layout); route file untouched (`git diff --stat` confined to `plan.ts`,
+`labels.ts`, `view.ts`, `ruleset/index.ts`, `pdf-render.test.ts`).
+
 ## 15. Provenance record (P1.2 binding condition 1) and 1.6 QA records
 
 Per the P1.2 legal review ([character-sheet-pdf-1.6-direction-review.md](../legal/character-sheet-pdf-1.6-direction-review.md)): per box, which sample fact (if any) informed the arrangement, and why the result is our own expression. **No sample coordinates, recognisable proportions, shaped boxes, pips, frames, artwork or sample wording appear anywhere in this specification** (P1.2 conditions 2–3); all new geometry derives from the §2 grid and our content needs.

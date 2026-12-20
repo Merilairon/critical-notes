@@ -13,11 +13,19 @@
  * continuation page under the same heading. Species traits and weapon mastery rows are not in §7.3's
  * fixed section list; their (payload-bounded, rare) overflow continues under their own headings right
  * after "EXTRA FEATURES", before the page-3 sections — a documented extension of the fixed order.
+ *
+ * Release 1.6 (P3.1, owner D16–D22 + D33/D34): the page-1 stack is [104, 260, 78, 104, 40, 96] — the
+ * identity band's write-in row (+36) and the shared stats slot (−36) cancel, so every row below keeps
+ * its 1.5 y; the stats row branches on ruleset.features.groupedStats (§4.2a list / §4.2b grouped);
+ * CB-5's label is ruleset.terminology.inspiration (D20); attacks carry the combined Bonus / DC column
+ * (L5); page 2 carries the §5.1 write-in row and moves extra features down (4 flex gaps). render.ts,
+ * draw.ts, layout.ts, text.ts and fonts.ts are untouched — the op model covers the revised spec.
  */
 import type { Ink, Op, PaperSize } from './layout';
 import {
   TYPE,
   boxBorder,
+  caps,
   emptyShape,
   geometry,
   hairline,
@@ -55,7 +63,7 @@ import type { BodyRole } from './fonts';
 import type { Piece } from './text';
 import { classify, fitOneLine, fitProse, textWidth, wrapPieces, wrapText } from './text';
 import type { PdfView, ViewCastingClass, ViewSpellList, ViewSpell } from './view';
-import { ABILITY_NAMES, PASSIVE_NAMES, PASSIVE_ROWS, SAVE_NAMES, SAVE_ROWS, SKILL_NAMES, SKILL_ROWS } from './view';
+import { ABILITY_NAMES, PASSIVE_NAMES, PASSIVE_ROWS, SAVE_NAMES, SAVE_ROWS, SKILL_NAMES, SKILL_ROWS, SKILLS_BY_ABILITY } from './view';
 
 const CONTENT_W = 520;
 const CONT_COL_X = [0, 264] as const;
@@ -219,7 +227,8 @@ function fitted(value: string, width: number, type: { base: number; floor: numbe
 
 function planPage1(view: PdfView, size: PaperSize, log: RenderLog, descriptions: 'on' | 'off'): ContentPlan {
   const geo = geometry(size);
-  const tops = rowTops([68, 296, 78, 104, 40, 96], geo.flex(5));
+  // 1.6 §4: [104, 260, 78, 104, 40, 96] — identity +36 / stats −36 cancel, rows below keep their 1.5 y
+  const tops = rowTops([104, 260, 78, 104, 40, 96], geo.flex(5));
   const ops: Op[] = [];
   const sections: ContSection[] = [];
   const markers: ContentPlan['markers'] = [];
@@ -245,94 +254,25 @@ function planPage1(view: PdfView, size: PaperSize, log: RenderLog, descriptions:
     if (fit.truncated) fullValues.push({ label: f.label, value: f.value });
     ops.push(text(f.x + 2, f.y + 26, fit.size, fit.pieces));
   }
+  // §4.1 row 3 (owner D33, release 1.6): ID-7/ID-8 blank write-in boxes — always printed empty (the
+  // payload carries neither value, verified at v1.5.3); no ladder, no overflow, never in fullValues.
+  const wr = tops[0]! + 72;
+  ops.push(boxBorder(0, wr, 256, 32), boxBorder(264, wr, 256, 32));
+  ops.push(text(6, wr + 8, TYPE.boxLabel.size, labelPieces(IDENTITY_LABELS.size)));
+  ops.push(hairline(6, wr + 24, 250, wr + 24));
+  ops.push(text(270, wr + 8, TYPE.boxLabel.size, labelPieces(IDENTITY_LABELS.experiencePoints)));
+  ops.push(hairline(270, wr + 24, 514, wr + 24));
 
-  // Stats row (§4.2)
+  // Stats row (§4.2, owner D16): two layouts behind ruleset.features.groupedStats in one shared slot
   const st = tops[1]!;
-  ops.push(boxBorder(0, st, 168, 296), boxBorder(176, st, 168, 172), boxBorder(176, st + 180, 168, 116), boxBorder(352, st, 168, 296));
-  sectionHeading(ops, 4, st, PAGE1_LABELS.abilityScores);
-  const abilityX = [0, 88];
-  // §4.2 ST-1: six boxes 80 × 84 at x {0, 88}, y {96, 188, 280} — a 92 pt pitch (84 box + 8 gap)
-  const abilityY = [st + 20, st + 112, st + 204];
-  let ai = 0;
-  for (const key of SAVE_ROWS) {
-    const bx = abilityX[ai % 2]!;
-    const by = abilityY[Math.floor(ai / 2)]!;
-    ops.push(boxBorder(bx, by, 80, 84));
-    // §4.2: name, score and modifier are centred on the box centreline (x = bx + 40)
-    const cx = bx + 40;
-    const name = labelPieces(ABILITY_NAMES[key]);
-    ops.push(text(cx - textWidth(name, 8) / 2, by + 12, 8, name));
-    const score = view.abilities[key];
-    if (typeof score === 'number') {
-      const scorePieces = log.pieces(String(score), 'regular', 'ability score');
-      ops.push(text(cx - textWidth(scorePieces, TYPE.bigValue) / 2, by + 54, TYPE.bigValue, scorePieces));
-      const modPieces = log.pieces(fmtSigned(Math.floor((score - 10) / 2)), 'regular', 'ability modifier');
-      ops.push(text(cx - textWidth(modPieces, TYPE.abilityMod) / 2, by + 78, TYPE.abilityMod, modPieces));
-    }
-    ai++;
-  }
-  sectionHeading(ops, 180, st, PAGE1_LABELS.savingThrows);
-  for (let i = 0; i < SAVE_ROWS.length; i++) {
-    const key = SAVE_ROWS[i]!;
-    const top = st + 20 + i * 25;
-    if (view.saveProficiency[key] === true) proficiencyMarker(ops, 184, top + 12, 'proficient');
-    ops.push(text(196, top + 16, TYPE.rowName, log.pieces(SAVE_NAMES[key], 'regular', 'saving throw')));
-    const total = view.saves[key];
-    if (typeof total === 'number') {
-      const pieces = labelPieces(String(total));
-      ops.push(text(176 + 160 - textWidth(pieces, TYPE.rowTotal), top + 16, TYPE.rowTotal, pieces));
-    }
-  }
-  sectionHeading(ops, 180, st + 180, PAGE1_LABELS.passiveScores);
-  for (let i = 0; i < PASSIVE_ROWS.length; i++) {
-    const key = PASSIVE_ROWS[i]!;
-    const top = st + 200 + i * 30;
-    ops.push(text(184, top + 19, TYPE.rowName, log.pieces(PASSIVE_NAMES[key], 'regular', 'passive score')));
-    const total = view.passives[key];
-    if (typeof total === 'number') {
-      const pieces = labelPieces(String(total));
-      ops.push(text(176 + 160 - textWidth(pieces, TYPE.rowTotal), top + 19, TYPE.rowTotal, pieces));
-    }
-  }
-  sectionHeading(ops, 356, st, PAGE1_LABELS.skills);
-  for (let i = 0; i < SKILL_ROWS.length; i++) {
-    const key = SKILL_ROWS[i]!;
-    const top = st + 18 + i * 15;
-    proficiencyMarker(ops, 360, top + 9, view.skillProficiency[key] ?? 'none');
-    ops.push(text(368, top + 11.5, TYPE.rowName, log.pieces(SKILL_NAMES[key], 'regular', 'skill')));
-    const total = view.skills[key];
-    if (typeof total === 'number') {
-      const pieces = labelPieces(String(total));
-      ops.push(text(352 + 160 - textWidth(pieces, TYPE.rowTotal), top + 11.5, TYPE.rowTotal, pieces));
-    }
-  }
-  // the §3.3 legend: the same vector shapes + the legend words, 6.5 pt
-  const legendY = st + 294;
-  ops.push(markerProficient(356, legendY - 2));
-  ops.push(...markerHalf(418, legendY - 2));
-  ops.push(...markerExpertise(478, legendY - 2));
-  // each word starts past its own marker's edge (marker.x + d/2 + 4), so no word can touch a shape
-  const legendWords: [number, number, string][] = [
-    [356, 4, LEGEND.proficient],
-    [418, 5, LEGEND.half],
-    [478, 6.5, LEGEND.expertise],
-  ];
-  for (const [mx, d, word] of legendWords) {
-    const pieces = [{ text: word, kind: 'ss3' as const, role: 'regular' as const }];
-    ops.push(text(mx + d / 2 + 4, legendY, TYPE.small.size, pieces));
-  }
+  if (view.ruleset.features.groupedStats) planStatsGrouped(ops, st, view, log);
+  else planStatsList(ops, st, view, log);
 
   // Combat row (§4.3): label at top, value centred below
   const cb = tops[2]!;
-  const cbBoxes: [number, number, string][] = [
-    [0, 64, PAGE1_LABELS.armourClass],
-    [72, 64, PAGE1_LABELS.initiative],
-    [144, 64, PAGE1_LABELS.speed],
-    [216, 64, PAGE1_LABELS.proficiencyBonus],
-    [288, 64, PAGE1_LABELS.inspiration],
-    [360, 96, PAGE1_LABELS.hitPoints],
-    [464, 56, PAGE1_LABELS.hitDice],
-  ];
+  // §4.3 combat row (1.6): seven boxes — x {0, 72, 144, 216, 288, 360, 464}, widths
+  // {64, 64, 64, 64, 64, 96, 56}, all h 78. CB-5's label is the ruleset's inspiration term (D20).
+  const cbBoxes: [number, number][] = [[0, 64], [72, 64], [144, 64], [216, 64], [288, 64], [360, 96], [464, 56]];
   for (const [x, w] of cbBoxes) ops.push(boxBorder(x, cb, w, 78));
   const bigValue = (x: number, w: number, value: string, byHand: boolean, field: string): void => {
     if (value === '') return;
@@ -340,23 +280,28 @@ function planPage1(view: PdfView, size: PaperSize, log: RenderLog, descriptions:
     ops.push(text(x + (w - textWidth(pieces, TYPE.bigValue)) / 2, cb + 58, TYPE.bigValue, pieces));
     if (byHand) ops.push({ op: 'triangle', x: x + w - 12, y: cb + 66, size: 4, fill: false });
   };
-  boxLabel(ops, 0, cb + 2, 64, cbBoxes[0]![2]);
+  boxLabel(ops, 0, cb + 2, 64, PAGE1_LABELS.armourClass);
   if (view.ac !== null) bigValue(0, 64, String(view.ac), view.acByHand, 'armour class');
-  boxLabel(ops, 72, cb + 2, 64, cbBoxes[1]![2]);
+  boxLabel(ops, 72, cb + 2, 64, PAGE1_LABELS.initiative);
   bigValue(72, 64, fmtSigned(view.initiativeBonus), view.initiativeByHand, 'initiative');
-  boxLabel(ops, 144, cb + 2, 64, cbBoxes[2]![2]);
+  boxLabel(ops, 144, cb + 2, 64, PAGE1_LABELS.speed);
   if (view.speed !== null) bigValue(144, 64, `${view.speed} ft`, false, 'speed');
-  boxLabel(ops, 216, cb + 2, 64, cbBoxes[3]![2]);
+  boxLabel(ops, 216, cb + 2, 64, PAGE1_LABELS.proficiencyBonus);
   if (view.proficiencyBonus !== null) bigValue(216, 64, fmtSigned(view.proficiencyBonus), false, 'proficiency bonus');
-  boxLabel(ops, 288, cb + 2, 64, cbBoxes[4]![2]);
-  ops.push(emptyShape(288 + 32, cb + 50, 12, true));
-  boxLabel(ops, 360, cb + 2, 96, cbBoxes[5]![2]);
+  // CB-5: ruleset data (D20) — caps(terminology.inspiration). boxLabel wraps a
+  // wide label to two lines; the write-in square is centred in the space beneath the label.
+  const inspirationLabel = caps(view.ruleset.terminology.inspiration);
+  boxLabel(ops, 288, cb + 2, 64, inspirationLabel);
+  const inspirationLines = textWidth(labelPieces(inspirationLabel), TYPE.boxLabel.size) <= 64 ? 1 : 2;
+  const inspirationLabelBottom = cb + 2 + TYPE.boxLabel.size + (inspirationLines - 1) * TYPE.boxLabel.leading;
+  ops.push(emptyShape(288 + 32, inspirationLabelBottom + (cb + 78 - inspirationLabelBottom) / 2, 12, true));
+  boxLabel(ops, 360, cb + 2, 96, PAGE1_LABELS.hitPoints);
   ops.push(text(364, cb + 26, TYPE.rowTotal, labelPieces(`${PAGE1_LABELS.max} ${view.hpMax ?? ''}`.trim())));
   ops.push(text(364, cb + 46, TYPE.boxLabel.size, labelPieces(PAGE1_LABELS.current)));
   ops.push(hairline(360 + 44, cb + 48, 360 + 92, cb + 48));
   ops.push(text(364, cb + 66, TYPE.boxLabel.size, labelPieces(PAGE1_LABELS.temp)));
   ops.push(hairline(360 + 28, cb + 68, 360 + 92, cb + 68));
-  boxLabel(ops, 464, cb + 2, 56, cbBoxes[6]![2]);
+  boxLabel(ops, 464, cb + 2, 56, PAGE1_LABELS.hitDice);
   if (view.hitDice !== '') {
     log.pieces(view.hitDice, 'regular', 'hit dice');
     const fit = fitOneLine(view.hitDice, 52, { ...TYPE.hitDice, role: 'regular' });
@@ -368,8 +313,11 @@ function planPage1(view: PdfView, size: PaperSize, log: RenderLog, descriptions:
   const at = tops[3]!;
   ops.push(boxBorder(0, at, 344, 104), boxBorder(352, at, 168, 104));
   sectionHeading(ops, 4, at, PAGE1_LABELS.attacks);
-  const colX = [4, 132, 176, 270];
-  const colW = [124, 40, 90, 70];
+  // §4.4 (1.6, L5): columns re-proportioned — x {4, 120, 180, 274}, widths {112, 56, 90, 66}; the
+  // bonus column head reads 'BONUS / DC'. Save DCs do not ride in derived.attacks[].bonus (the
+  // validator builds attacks from equipment weapons only), so the column prints the payload as-is.
+  const colX = [4, 120, 180, 274];
+  const colW = [112, 56, 90, 66];
   for (let c = 0; c < 4; c++) ops.push(text(colX[c]!, at + 26, TYPE.boxLabel.size, labelPieces(ATTACK_COLUMNS[c]!)));
   if (view.attacks.length > 4) {
     // §4.4's marker slot (y 566) needs the rows tightened when the list overflows; rows never overlap the marker
@@ -431,6 +379,159 @@ function planPage1(view: PdfView, size: PaperSize, log: RenderLog, descriptions:
 
   orderSections(sections, ['features', 'attacks', 'proficiencies', 'equipment']);
   return { ops, sections, fullValues, markers };
+}
+
+/**
+ * §4.2a (owner D16, flag false — the list layout): the 1.5 arrangement, re-proportioned into the shared
+ * 260 pt slot (y st..st+260). Type sizes unchanged; only box heights and row pitches tightened.
+ */
+function planStatsList(ops: Op[], st: number, view: PdfView, log: RenderLog): void {
+  ops.push(boxBorder(0, st, 168, 260), boxBorder(176, st, 168, 164), boxBorder(176, st + 172, 168, 88), boxBorder(352, st, 168, 260));
+  sectionHeading(ops, 4, st, PAGE1_LABELS.abilityScores);
+  const abilityX = [0, 88];
+  // §4.2a ST-1: six boxes 80 × 76 at x {0, 88}, y offsets {20, 100, 180} — an 80 pt pitch (76 box + 4 gap)
+  const abilityY = [st + 20, st + 100, st + 180];
+  let ai = 0;
+  for (const key of SAVE_ROWS) {
+    const bx = abilityX[ai % 2]!;
+    const by = abilityY[Math.floor(ai / 2)]!;
+    ops.push(boxBorder(bx, by, 80, 76));
+    // name, score and modifier are centred on the box centreline (x = bx + 40)
+    const cx = bx + 40;
+    const name = labelPieces(ABILITY_NAMES[key]);
+    ops.push(text(cx - textWidth(name, 8) / 2, by + 12, 8, name));
+    const score = view.abilities[key];
+    if (typeof score === 'number') {
+      const scorePieces = log.pieces(String(score), 'regular', 'ability score');
+      ops.push(text(cx - textWidth(scorePieces, TYPE.bigValue) / 2, by + 50, TYPE.bigValue, scorePieces));
+      const modPieces = log.pieces(fmtSigned(Math.floor((score - 10) / 2)), 'regular', 'ability modifier');
+      ops.push(text(cx - textWidth(modPieces, TYPE.abilityMod) / 2, by + 70, TYPE.abilityMod, modPieces));
+    }
+    ai++;
+  }
+  sectionHeading(ops, 180, st, PAGE1_LABELS.savingThrows);
+  for (let i = 0; i < SAVE_ROWS.length; i++) {
+    const key = SAVE_ROWS[i]!;
+    const top = st + 18 + i * 24;
+    if (view.saveProficiency[key] === true) proficiencyMarker(ops, 184, top + 12, 'proficient');
+    ops.push(text(196, top + 16, TYPE.rowName, log.pieces(SAVE_NAMES[key], 'regular', 'saving throw')));
+    const total = view.saves[key];
+    if (typeof total === 'number') {
+      const pieces = labelPieces(String(total));
+      ops.push(text(176 + 160 - textWidth(pieces, TYPE.rowTotal), top + 16, TYPE.rowTotal, pieces));
+    }
+  }
+  sectionHeading(ops, 180, st + 172, PAGE1_LABELS.passiveScores);
+  for (let i = 0; i < PASSIVE_ROWS.length; i++) {
+    const key = PASSIVE_ROWS[i]!;
+    const top = st + 190 + i * 22;
+    ops.push(text(184, top + 15, TYPE.rowName, log.pieces(PASSIVE_NAMES[key], 'regular', 'passive score')));
+    const total = view.passives[key];
+    if (typeof total === 'number') {
+      const pieces = labelPieces(String(total));
+      ops.push(text(176 + 160 - textWidth(pieces, TYPE.rowTotal), top + 15, TYPE.rowTotal, pieces));
+    }
+  }
+  sectionHeading(ops, 356, st, PAGE1_LABELS.skills);
+  for (let i = 0; i < SKILL_ROWS.length; i++) {
+    const key = SKILL_ROWS[i]!;
+    const top = st + 18 + i * 12.5;
+    proficiencyMarker(ops, 360, top + 6.5, view.skillProficiency[key] ?? 'none');
+    ops.push(text(368, top + 10, TYPE.rowName, log.pieces(SKILL_NAMES[key], 'regular', 'skill')));
+    const total = view.skills[key];
+    if (typeof total === 'number') {
+      const pieces = labelPieces(String(total));
+      ops.push(text(352 + 160 - textWidth(pieces, TYPE.rowTotal), top + 10, TYPE.rowTotal, pieces));
+    }
+  }
+  // the §3.3 legend: the same vector shapes + the legend words, 6.5 pt (1.6: baseline st + 250)
+  const legendY = st + 250;
+  ops.push(markerProficient(356, legendY - 2));
+  ops.push(...markerHalf(418, legendY - 2));
+  ops.push(...markerExpertise(478, legendY - 2));
+  // each word starts past its own marker's edge (marker.x + d/2 + 4), so no word can touch a shape
+  const legendWords: [number, number, string][] = [
+    [356, 4, LEGEND.proficient],
+    [418, 5, LEGEND.half],
+    [478, 6.5, LEGEND.expertise],
+  ];
+  for (const [mx, d, word] of legendWords) {
+    const pieces = [{ text: word, kind: 'ss3' as const, role: 'regular' as const }];
+    ops.push(text(mx + d / 2 + 4, legendY, TYPE.small.size, pieces));
+  }
+}
+
+/**
+ * §4.2b (owner D16, flag true — the grouped layout): each ability box carries its own save and governing skills.
+ * Two grid rows (h 96 / h 124) on the 168 pt spans plus the passive strip (h 24) — st..st+260 total.
+ */
+function planStatsGrouped(ops: Op[], st: number, view: PdfView, log: RenderLog): void {
+  const rowTop = [st, st + 104];
+  const rowH = [96, 124];
+  SAVE_ROWS.forEach((key, i) => {
+    planAbilityGroup(ops, [0, 176, 352][i % 3]!, rowTop[Math.floor(i / 3)]!, rowH[Math.floor(i / 3)]!, key, view, log);
+  });
+  // the passive strip: the same three passives as the list layout's ST-3, values unchanged (§4.2b)
+  const stripLabels = [PAGE1_LABELS.passivePerception, PAGE1_LABELS.passiveInvestigation, PAGE1_LABELS.passiveInsight];
+  PASSIVE_ROWS.forEach((key, i) => {
+    const bx = [0, 176, 352][i]!;
+    const top = st + 236;
+    ops.push(boxBorder(bx, top, 168, 24));
+    ops.push(text(bx + 6, top + 16, TYPE.boxLabel.size, labelPieces(stripLabels[i]!)));
+    const total = view.passives[key];
+    if (typeof total === 'number') {
+      const pieces = labelPieces(String(total));
+      ops.push(text(bx + 162 - textWidth(pieces, TYPE.rowTotal), top + 16, TYPE.rowTotal, pieces));
+    }
+  });
+}
+
+/**
+ * §4.2b group anatomy (w 168): header h 34 (ability name, then score + modifier on one baseline),
+ * a G50 hairline, one save row h 16, then one skill row h 13 per governing skill. Content is
+ * top-aligned; boxes in a grid row share the row height, so shorter groups keep whitespace below.
+ */
+function planAbilityGroup(
+  ops: Op[],
+  bx: number,
+  top: number,
+  h: number,
+  key: (typeof SAVE_ROWS)[number],
+  view: PdfView,
+  log: RenderLog,
+): void {
+  ops.push(boxBorder(bx, top, 168, h));
+  const name = labelPieces(caps(SAVE_NAMES[key]));
+  ops.push(text(bx + (168 - textWidth(name, 8)) / 2, top + 12, 8, name));
+  const score = view.abilities[key];
+  if (typeof score === 'number') {
+    const scorePieces = log.pieces(String(score), 'regular', 'ability score');
+    const modPieces = log.pieces(fmtSigned(Math.floor((score - 10) / 2)), 'regular', 'ability modifier');
+    const pairW = textWidth(scorePieces, TYPE.bigValue) + 4 + textWidth(modPieces, TYPE.abilityMod);
+    const startX = bx + (168 - pairW) / 2;
+    ops.push(text(startX, top + 30, TYPE.bigValue, scorePieces));
+    ops.push(text(startX + textWidth(scorePieces, TYPE.bigValue) + 4, top + 30, TYPE.abilityMod, modPieces));
+  }
+  ops.push(hairline(bx + 8, top + 34, bx + 160, top + 34));
+  // save row h 16
+  if (view.saveProficiency[key] === true) proficiencyMarker(ops, bx + 8, top + 42, 'proficient');
+  ops.push(text(bx + 18, top + 46, TYPE.rowName, labelPieces(PAGE1_LABELS.save, 'regular')));
+  const saveTotal = view.saves[key];
+  if (typeof saveTotal === 'number') {
+    const pieces = labelPieces(String(saveTotal));
+    ops.push(text(bx + 160 - textWidth(pieces, TYPE.rowTotal), top + 46, TYPE.rowTotal, pieces));
+  }
+  // one skill row h 13 per governing skill (SKILLS_BY_ABILITY — mechanics data, §4.2b)
+  SKILLS_BY_ABILITY[key].forEach((skillKey, i) => {
+    const rowTop = top + 50 + i * 13;
+    proficiencyMarker(ops, bx + 8, rowTop + 6.5, view.skillProficiency[skillKey] ?? 'none');
+    ops.push(text(bx + 18, rowTop + 10, TYPE.rowName, log.pieces(SKILL_NAMES[skillKey], 'regular', 'skill')));
+    const total = view.skills[skillKey];
+    if (typeof total === 'number') {
+      const pieces = labelPieces(String(total));
+      ops.push(text(bx + 160 - textWidth(pieces, TYPE.rowTotal), rowTop + 10, TYPE.rowTotal, pieces));
+    }
+  });
 }
 
 function attackRow(ops: Op[], baseline: number, a: ViewAttackRow, colX: number[], colW: number[], log: RenderLog): void {
@@ -526,7 +627,7 @@ function placeFittedName(ops: Op[], x: number, top: number, w: number, h: number
 
 function planPage2(view: PdfView, size: PaperSize, log: RenderLog): ContentPlan {
   const geo = geometry(size);
-  const tops = rowTops([132, 188, 156, 222], geo.flex(3));
+  const tops = rowTops([132, 188, 156, 96, 118], geo.flex(4));
   const ops: Op[] = [];
   const sections: ContSection[] = [];
   const markers: ContentPlan['markers'] = [];
@@ -627,12 +728,16 @@ function planPage2(view: PdfView, size: PaperSize, log: RenderLog): ContentPlan 
     }
   }
 
-  // Row 4 (§5): extra features (the free-text field, never FT-1's overflow)
-  const r4 = tops[3]!;
-  ops.push(boxBorder(0, r4, CONTENT_W, 222));
+  // Row 4 (§5.1, owner D18/D19): the write-in row — physical description, treasure, attunement.
+  // All blank write-in lines (no payload field exists for any of them, verified at v1.5.3).
+  planWriteInRow(ops, tops[3]!);
+
+  // Row 5 (§5): extra features (the free-text field, never FT-1's overflow); h 118 since 1.6
+  const r4 = tops[4]!;
+  ops.push(boxBorder(0, r4, CONTENT_W, 118));
   sectionHeading(ops, 4, r4, PAGE2_LABELS.extraFeatures);
   if (view.extraFeatures !== '') {
-    const placed = fitProseBox(ops, 4, r4 + 16, 512, 222 - 16 - 4, view.extraFeatures, log, 'extra features');
+    const placed = fitProseBox(ops, 4, r4 + 16, 512, 118 - 16 - 4, view.extraFeatures, log, 'extra features');
     if (placed.rest.length > 0) {
       markers.push({ section: 'extraFeatures', x: 4, y: placed.markerY });
       sections.push(proseSection('extraFeatures', SECTION_TITLES.extraFeatures, [placed.rest], log));
@@ -641,6 +746,39 @@ function planPage2(view: PdfView, size: PaperSize, log: RenderLog): ContentPlan 
 
   orderSections(sections, ['background', 'personality', 'appearance', 'allies', 'extraFeatures', 'speciesTraits', 'weaponMastery']);
   return { ops, sections, fullValues: [], markers };
+}
+
+/**
+ * §5.1 (owner D18/D19, release 1.6): the page-2 write-in row, h 96. Three plain boxes on the
+ * 256 + 8 + 128 + 8 + 120 = 520 rhythm. Every entry is a label plus a 0.5 pt G50 hairline — the
+ * D14 write-in idiom (label box h 8, baseline at its bottom, hairline 3 pt beneath). All lines
+ * print blank: no payload field exists for any of these values (verified at v1.5.3); the boxes
+ * never overflow and never enter the continuation order (§7.3).
+ */
+function planWriteInRow(ops: Op[], top: number): void {
+  // PD-1 physical description (0, top, 256, 96): six entries in two columns, pitch 24
+  ops.push(boxBorder(0, top, 256, 96));
+  sectionHeading(ops, 4, top, PAGE2_LABELS.physicalDescription);
+  const pdColumns: [number, string[]][] = [
+    [8, [PAGE2_LABELS.age, PAGE2_LABELS.height, PAGE2_LABELS.weight]],
+    [136, [PAGE2_LABELS.eyes, PAGE2_LABELS.skin, PAGE2_LABELS.hair]],
+  ];
+  for (const [colX, labels] of pdColumns) {
+    labels.forEach((label, i) => {
+      const entryTop = top + 18 + i * 24;
+      ops.push(text(colX, entryTop + 8, TYPE.boxLabel.size, labelPieces(label)));
+      ops.push(hairline(colX, entryTop + 11, colX + 112, entryTop + 11));
+    });
+  }
+  // TR-1 treasure (264, top, 128, 96): four blank hairlines (owner D19, payload-independent)
+  ops.push(boxBorder(264, top, 128, 96));
+  sectionHeading(ops, 268, top, PAGE2_LABELS.treasure);
+  for (let i = 0; i < 4; i++) ops.push(hairline(272, top + 22 + i * 18, 384, top + 22 + i * 18));
+  // AT-3 attunement (400, top, 120, 96): three blank hairlines — matching the app's attunement
+  // limit (MAX_ATTUNED = 3, packages/shared/src/inventory.ts); no number is printed
+  ops.push(boxBorder(400, top, 120, 96));
+  sectionHeading(ops, 404, top, PAGE2_LABELS.attunement);
+  for (let i = 0; i < 3; i++) ops.push(hairline(408, top + 22 + i * 18, 512, top + 22 + i * 18));
 }
 
 /** Fit free text into a box region (§7.1 ladder); returns the marker baseline when the text continues. */

@@ -45,7 +45,10 @@ describe('C5.2 glyph gate (§8.5)', () => {
       Object.values(ABILITY_NAMES).join('') +
       // §10: the ruleset terminology values are labels too ('Race'/'Species', 'RACE TRAITS' headings)
       getRuleset('2014').terminology.race +
-      getRuleset('2024').terminology.race;
+      getRuleset('2024').terminology.race +
+      // §4.3 CB-5 (owner D20, release 1.6): the inspiration label is ruleset data, not fixedLabelText
+      getRuleset('2014').terminology.inspiration +
+      getRuleset('2024').terminology.inspiration;
     const missing = [...new Set([...fixedVocabulary])]
       .map((ch) => ch.codePointAt(0)!)
       .filter((cp) => cp !== 10 && !coverage.has(cp));
@@ -144,6 +147,68 @@ describe('C5.2 simple fixtures: a non-caster (2 pages) and a caster (3 pages)', 
       '1d10', 'Max 12',
     ]) {
       expect(all).toContain(strip(expected));
+    }
+  });
+});
+
+describe('release 1.6 layout revision (§4.1–§5.1, owner D16–D20, D33)', () => {
+  it('the identity band carries the Size and Experience points write-in boxes on both rulesets (§4.1 ID-7/ID-8)', async () => {
+    for (const sheet of [simple2014, simple2024]) {
+      const page1 = strip((await render(sheet)).text[0]!);
+      expect(page1).toContain('SIZE');
+      expect(page1).toContain('EXPERIENCEPOINTS');
+    }
+  });
+
+  it('the 2014 stats row keeps the list layout: separate saves, passives and skills boxes (§4.2a)', async () => {
+    const page1 = strip((await render(simple2014)).text[0]!);
+    expect(page1).toContain('ABILITYSCORES');
+    expect(page1).toContain('SAVINGTHROWS');
+    expect(page1).toContain('PASSIVESCORES');
+    expect(page1).toContain('SKILLS');
+    expect(page1).toContain('INSPIRATION'); // CB-5: terminology.inspiration = 'Inspiration'
+    expect(page1).not.toContain('HEROICINSPIRATION');
+    expect(page1.split('Save').length - 1).toBe(0); // no grouped save-row labels in the list layout
+    // partial payload: a skill the payload does not carry prints its name only, no total —
+    // 'Arcana' (no total) is immediately followed by 'Athletics5' (payload total), in draw order
+    expect(page1).toContain('ArcanaAthletics5');
+  });
+
+  it('the 2024 stats row prints the grouped layout: per-ability save and skill rows, passive strip (§4.2b)', async () => {
+    const page1 = strip((await render(simple2024)).text[0]!);
+    expect(page1).toContain('HEROICINSPIRATION'); // CB-5: terminology.inspiration = 'Heroic Inspiration'
+    expect(page1.split('Save').length - 1).toBe(6); // one save-row label per ability group (§4.2b)
+    expect(page1).toContain('PASSIVEPERCEPTION');
+    expect(page1).toContain('PASSIVEINVESTIGATION');
+    expect(page1).toContain('PASSIVEINSIGHT');
+    expect(page1).not.toContain('SAVINGTHROWS'); // no separate saves box in the grouped layout
+    expect(page1).not.toContain('PASSIVESCORES');
+    // placement, not mere presence: each group draws header + score + modifier + save + its skills
+    // in SKILL_ROWS order, and a skill the payload does not carry prints its name only (no total)
+    expect(page1).toContain('STRENGTH8-1Save-1AthleticsDEXTERITY'); // STR group, then the DEX header
+    expect(page1).toContain('INTELLIGENCE16+3Save5Arcana5History5Investigation5NatureReligion');
+    expect(page1).toContain('WISDOM12+1Save1AnimalHandlingInsightMedicinePerception1SurvivalCHARISMA');
+  });
+
+  it('the attacks table head reads BONUS / DC on both rulesets (§4.4, direction L5)', async () => {
+    for (const sheet of [simple2014, simple2024]) {
+      expect(strip((await render(sheet)).text[0]!)).toContain('BONUS/DC');
+    }
+  });
+
+  it('page 2 carries the write-in row: physical description, treasure, attunement (§5.1, owner D18/D19)', async () => {
+    for (const sheet of [simple2014, simple2024]) {
+      const page2 = strip((await render(sheet)).text[1]!);
+      expect(page2).toContain('PHYSICALDESCRIPTION');
+      expect(page2).toContain('AGE');
+      expect(page2).toContain('HEIGHT');
+      expect(page2).toContain('WEIGHT');
+      expect(page2).toContain('EYES');
+      expect(page2).toContain('SKIN');
+      expect(page2).toContain('HAIR');
+      expect(page2).toContain('TREASURE');
+      expect(page2).toContain('ATTUNEMENT');
+      expect(page2).toContain('EXTRAFEATURES'); // EF-1 moved down to row 5, still present
     }
   });
 });

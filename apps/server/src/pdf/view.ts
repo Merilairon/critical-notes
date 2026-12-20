@@ -45,6 +45,28 @@ export const PASSIVE_NAMES: Record<(typeof PASSIVE_ROWS)[number], string> = {
   perception: 'Perception', investigation: 'Investigation', insight: 'Insight',
 };
 
+/**
+ * §4.2b (owner D16, release 1.6): each skill's governing ability — mechanics data, identical for both
+ * real rulesets (the eighteen skills and their abilities are the same for each). Constitution
+ * governs no skill, so it has no entry. Label data, not an edition string: the lint guard stays green.
+ */
+export const SKILL_ABILITY: Record<SkillKey, (typeof SAVE_ROWS)[number]> = {
+  athletics: 'str',
+  acrobatics: 'dex', sleightOfHand: 'dex', stealth: 'dex',
+  arcana: 'int', history: 'int', investigation: 'int', nature: 'int', religion: 'int',
+  animalHandling: 'wis', insight: 'wis', medicine: 'wis', perception: 'wis', survival: 'wis',
+  deception: 'cha', intimidation: 'cha', performance: 'cha', persuasion: 'cha',
+};
+
+/** §4.2b: the skills under each ability, in SKILL_ROWS sheet order (derived from SKILL_ABILITY). */
+export const SKILLS_BY_ABILITY: Record<(typeof SAVE_ROWS)[number], SkillKey[]> = SAVE_ROWS.reduce(
+  (acc, ability) => {
+    acc[ability] = SKILL_ROWS.filter((k) => SKILL_ABILITY[k] === ability);
+    return acc;
+  },
+  {} as Record<(typeof SAVE_ROWS)[number], SkillKey[]>,
+);
+
 export type Proficiency = 'none' | 'half' | 'proficient' | 'expertise';
 
 export interface ViewFeature {

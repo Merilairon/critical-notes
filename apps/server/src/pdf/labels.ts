@@ -47,6 +47,9 @@ export const IDENTITY_LABELS = {
   player: 'PLAYER',
   background: 'BACKGROUND',
   alignment: 'ALIGNMENT',
+  /** §4.1 row 3 (owner D33, release 1.6): the blank write-in boxes, always printed empty. */
+  size: 'SIZE',
+  experiencePoints: 'EXPERIENCE POINTS',
 } as const;
 
 /** §4.2–§4.3: box and section headings on page 1. */
@@ -59,7 +62,6 @@ export const PAGE1_LABELS = {
   initiative: 'INITIATIVE',
   speed: 'SPEED',
   proficiencyBonus: 'PROFICIENCY BONUS',
-  inspiration: 'INSPIRATION',
   hitPoints: 'HIT POINTS',
   hitDice: 'HIT DICE',
   attacks: 'ATTACKS',
@@ -76,10 +78,16 @@ export const PAGE1_LABELS = {
   current: 'Current',
   temp: 'Temp',
   max: 'Max',
+  /** §4.2b (owner D16, release 1.6): the save-row label of the grouped stats layout. */
+  save: 'Save',
+  /** §4.2b: the passive strip labels (the same three passives as passiveScores). */
+  passivePerception: 'PASSIVE PERCEPTION',
+  passiveInvestigation: 'PASSIVE INVESTIGATION',
+  passiveInsight: 'PASSIVE INSIGHT',
 } as const;
 
-/** §4.4: attacks column heads. */
-export const ATTACK_COLUMNS = ['NAME', 'BONUS', 'DAMAGE', 'NOTES'] as const;
+/** §4.4: attacks column heads (release 1.6, direction L5: the combined bonus/DC column). */
+export const ATTACK_COLUMNS = ['NAME', 'BONUS / DC', 'DAMAGE', 'NOTES'] as const;
 
 /** §4.5–§4.6: the skills legend words (drawn as vector shapes + these words, §3.3). */
 export const LEGEND = { proficient: 'proficient', half: 'half', expertise: 'expertise' } as const;
@@ -93,6 +101,16 @@ export const PAGE2_LABELS = {
   appearance: 'APPEARANCE',
   allies: 'ALLIES',
   extraFeatures: 'EXTRA FEATURES',
+  /** §5.1 (owner D18/D19, release 1.6): the write-in row — all blank write-in lines today. */
+  physicalDescription: 'PHYSICAL DESCRIPTION',
+  age: 'AGE',
+  height: 'HEIGHT',
+  weight: 'WEIGHT',
+  eyes: 'EYES',
+  skin: 'SKIN',
+  hair: 'HAIR',
+  treasure: 'TREASURE',
+  attunement: 'ATTUNEMENT',
 } as const;
 
 /** §5: the four personality block labels. */
@@ -173,6 +191,8 @@ export function fixedLabelText(): string {
     '999 ft',
   ];
   // The ability, save, skill and passive names are fixed sheet vocabulary (§4.2); the ruleset terminology
-  // values ('Race'/'Species', §10) come from the ruleset object and are covered by the same gate test.
+  // values ('Race'/'Species', 'Inspiration'/'Heroic Inspiration' — owner D20, §10) come from the ruleset
+  // object and are covered by the same gate test. CB-5's label is terminology.inspiration and is NOT
+  // taken from PAGE1_LABELS (same pattern as ID-4's race label).
   return parts.join('\n');
 }

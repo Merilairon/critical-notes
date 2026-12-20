@@ -12,6 +12,8 @@ export interface Terminology {
   race: string;
   races: string;
   subrace: string;
+  /** Label of the inspiration box on the character-sheet PDF (owner D20, release 1.6): 'Inspiration' / 'Heroic Inspiration'. */
+  inspiration: string;
   encounterDifficulty: string;
   /** Label of the cross-edition switch in this ruleset. */
   crossEditionToggle: string;
@@ -40,6 +42,8 @@ export interface RulesetFeatures {
   epicBoonLevel: number | null;
   /** Feats are a DM-approved optional variant (2014). */
   featsOptionalVariant: boolean;
+  /** Character-sheet PDF stats row: skills grouped under each ability (2024) or one list + separate saves (2014) (owner D16, release 1.6). */
+  groupedStats: boolean;
 }
 
 export interface Ruleset {
@@ -96,6 +100,7 @@ export const RULESET_2014: Ruleset = {
     race: 'Race',
     races: 'Races',
     subrace: 'Subrace',
+    inspiration: 'Inspiration',
     encounterDifficulty: 'Encounter Difficulty (DMG 2014)',
     crossEditionToggle: 'Allow 2024 content',
     otherEditionBadge: '2024',
@@ -111,6 +116,7 @@ export const RULESET_2014: Ruleset = {
     asiIsFeat: false,
     epicBoonLevel: null,
     featsOptionalVariant: true,
+    groupedStats: false,
   },
   encounter: classicEncounterRules,
   character: classicCharacterRules,
@@ -128,6 +134,7 @@ export const RULESET_2024: Ruleset = {
     race: 'Species',
     races: 'Species',
     subrace: 'Lineage',
+    inspiration: 'Heroic Inspiration',
     encounterDifficulty: 'Encounter Difficulty (DMG 2024)',
     crossEditionToggle: 'Allow legacy (2014) content',
     otherEditionBadge: 'Legacy',
@@ -143,6 +150,7 @@ export const RULESET_2024: Ruleset = {
     asiIsFeat: true,
     epicBoonLevel: 19,
     featsOptionalVariant: false,
+    groupedStats: true,
   },
   encounter: modernEncounterRules,
   character: modernCharacterRules,

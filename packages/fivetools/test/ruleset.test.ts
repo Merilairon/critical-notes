@@ -61,6 +61,17 @@ describe('ruleset abstraction', () => {
     expect(RULESET_2014.features.backgroundAbilityScores).toBe(false);
   });
 
+  it('carries the 1.6 PDF data keys as definite values for both real rulesets (spec §4.2/§10, owner D16/D20)', () => {
+    // the stats-row flag and the inspiration term are data the PDF reads, never edition checks
+    expect(RULESET_2014.features.groupedStats).toBe(false);
+    expect(RULESET_2024.features.groupedStats).toBe(true);
+    expect(RULESET_2014.terminology.inspiration).toBe('Inspiration');
+    expect(RULESET_2024.terminology.inspiration).toBe('Heroic Inspiration');
+    // §5 row-1 presence invariant: backgroundFeat and weaponMastery are both false or both true
+    expect(RULESET_2014.features.backgroundFeat).toBe(RULESET_2014.features.weaponMastery);
+    expect(RULESET_2024.features.backgroundFeat).toBe(RULESET_2024.features.weaponMastery);
+  });
+
   it('maps edition-neutral refs to per-edition uids', () => {
     expect(RULESET_2014.canonicalRef('condition:Poisoned')).toBe('condition:poisoned|phb');
     expect(RULESET_2024.canonicalRef('condition:Poisoned')).toBe('condition:poisoned|xphb');
