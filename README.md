@@ -897,8 +897,9 @@ campaign can use one by default for each page type.
 
 **Characters.** A page of type *character* can carry a structured sheet: a builder, a level-up wizard and a PDF
 export. The GM builds anyone's character; a player builds their own (at most 3 per player in a campaign — the
-server enforces the cap; a campaign can also switch player building off, today through the API only: the
-`playersCanCreateCharacters` setting, no control on the settings page yet). The builder walks the choices the
+server enforces the cap; a campaign can also switch player building off, on the campaign settings page under
+*Characters* — when off, the player's builder entries hide with an explanation and the server refuses the
+build). The builder walks the choices the
 campaign's edition and enabled sources offer (seven steps in 2014, five in 2024); an older character page keeps
 its form and offers **Build this character** to adopt it. The sheet writes the tracker's fields (hp, ac,
 abilities and the rest) in the same transaction, so the tracker, the party view and encounter difficulty never

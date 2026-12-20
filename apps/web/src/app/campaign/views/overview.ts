@@ -39,6 +39,8 @@ import { CampaignStore } from '../campaign.store';
           </button>
         }
       </div>
+    } @else {
+      <p class="mt-5 text-sm text-muted">Character creation is turned off in this campaign — the GM can enable it in the campaign settings.</p>
     }
 
     <h2 class="mt-6 mb-2 text-xs font-semibold tracking-wide text-muted uppercase">Recently edited</h2>

@@ -19,6 +19,8 @@ import { typedPages, type TypedPage } from './typed-pages';
           [disabled]="!store.isGm() && builtCount() >= 3"
           (click)="create()"
         >+ Character</button>
+      } @else {
+        <span class="ml-auto text-sm text-muted">Character creation is turned off in this campaign.</span>
       }
       @if (!store.isGm()) {
         <span class="text-sm text-muted">{{ builtCount() }} of 3 characters</span>

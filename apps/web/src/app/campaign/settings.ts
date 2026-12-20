@@ -58,6 +58,15 @@ import { MembersPanel } from './members-panel';
         </div>
       </section>
 
+      <section class="mt-4 rounded-xl border border-line bg-panel p-4" aria-label="Characters">
+        <h2 class="mb-1 font-semibold">Characters</h2>
+        <label class="flex items-center gap-2 py-0.5 text-sm touch:min-h-[44px]">
+          <input type="checkbox" [checked]="c.playersCanCreateCharacters" (change)="save({ playersCanCreateCharacters: $any($event.target).checked })" />
+          Players can create their own characters
+        </label>
+        <p class="mt-1 text-sm text-muted">When off, players cannot open the character builder; you can still create characters and assign them to a player (at most 3 each).</p>
+      </section>
+
       <section class="mt-4 rounded-xl border border-line bg-panel p-4">
         <h2 class="mb-1 font-semibold">Sources</h2>
         <label class="mb-3 flex items-center gap-2 text-sm">

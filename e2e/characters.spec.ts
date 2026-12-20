@@ -15,6 +15,8 @@
  * - phone project run: this file joins the phone project (playwright.config.ts) with a phone-only leg.
  * - adoption of a legacy character: the full walk (save, tracking numbers kept) is builder.spec.ts's;
  *   this spec cross-checks the entry and the seeded stepper.
+ * - the settings-page toggle for playersCanCreateCharacters (F2.1): THIS spec's leg — the GM switches
+ *   player building off and on, the player's entry points explain the off state, the server refuses.
  * One shared player account (the 8 sign-ups a minute limit); every name is the test's own (no rules text).
  */
 import { randomBytes } from 'node:crypto';
@@ -307,6 +309,48 @@ test('the legacy adoption entry (the full walk — save, tracking numbers kept �
   await expect(builder.getByLabel('Class')).toHaveValue(/fighter/);
   // Leave without saving (the draft stays local to this page; no later test reopens it)
   await page.goto(`/c/${cid14}/p/${aceId}`);
+});
+
+test('the settings-page toggle (F2.1): off explains and refuses player building, on restores the 1.5 behaviour', async () => {
+  const { page } = shared;
+  const settings = `/c/${cid14}/settings`;
+  const box = page.locator('section[aria-label="Characters"]').getByRole('checkbox', { name: 'Players can create their own characters' });
+
+  // The GM sees the toggle, on (the 1.5 default)
+  await page.goto(settings);
+  await expect(box).toBeChecked();
+
+  // Off: the save announces itself, then the player's world changes
+  await box.uncheck();
+  await expect(page.locator('p[role="status"]')).toHaveText('Saved');
+
+  const player = await playerContext!.newPage();
+  // The entry points hide with an explanation, on the overview and the party page
+  await player.goto(`/c/${cid14}`);
+  await expect(player.getByRole('button', { name: /\+ Character/ })).toHaveCount(0);
+  await expect(player.getByText(/Character creation is turned off in this campaign/)).toBeVisible();
+  await player.goto(`/c/${cid14}/party`);
+  await expect(player.getByRole('button', { name: '+ Character' })).toHaveCount(0);
+  await expect(player.getByText(/Character creation is turned off in this campaign/)).toBeVisible();
+  // The player never sees the control on the settings page
+  await player.goto(settings);
+  await expect(player.locator('section[aria-label="Characters"]')).toHaveCount(0);
+  // The server still refuses a direct build — a valid build, so the refusal is the switch, not the validator
+  const refused = await playerContext!.request.post(`/api/campaigns/${cid14}/characters`, {
+    data: { title: 'Refused', build: fighter2014() },
+    headers: { origin: baseUrl() },
+  });
+  expect(refused.status(), 'the switch off refuses the player at the API too').toBe(403);
+  await player.close();
+
+  // On again: the 1.5 behaviour returns
+  await page.goto(settings);
+  await box.check();
+  await expect(page.locator('p[role="status"]')).toHaveText('Saved');
+  const player2 = await playerContext!.newPage();
+  await player2.goto(`/c/${cid14}/party`);
+  await expect(player2.getByRole('button', { name: '+ Character' })).toBeVisible();
+  await player2.close();
 });
 
 test.describe('the phone project leg', () => {
