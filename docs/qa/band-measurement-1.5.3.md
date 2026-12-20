@@ -108,3 +108,42 @@ Group-level breakdown (px, `[role=group]` heights; @390×844 / @320×640):
 
 **Done when:** the envelope is pinned (tables above) and QA-signed — signed with challenges 1–4 recorded for B2.2/B4.1.
 Every §2 band number confirmed; the two deltas resolved and recorded.
+
+---
+
+## B4.1 after-measurement (2026-12-20, the committed B3.1 build `2f884c2`)
+
+Same harness, same seeds, same method — re-run against the implemented hybrid B. The default phone state now
+includes the collapsed rest disclosure; group heights list **visible** groups only (rect queries force layout
+inside `content-visibility:hidden` subtrees, so the harness filters with `checkVisibility()`), plus the
+disclosure summary as its own entry. Both themes identical in every figure; no sideways scroll in any run.
+
+| Character | Band before → after @390 | Editor before → after @390 | Band after @320 | Editor after @320 | Band after @390 200 % | Editor after @390 200 % |
+|---|---|---|---|---|---|---|
+| lvl1 clean | 530 → **428** | 1164 → **1062** | 548 | 1290 | 1437 | 3026 |
+| lvl20a clean | 870 → **428** | 1504 → **1062** | 564 | 1306 | — | — |
+| lvl20b loaded (10 noted) | 1606 → **992** | 2240 → **1626** | 1128 | 1870 | 2785 | 4374 |
+| lvl20c envelope (20 noted) | 2146 → **1532** | 2780 → **2166** | 1668 | 2410 | 4197 | 5787 |
+| lvl20d all D23 resources + pact | 1234 → **428** | 1868 → **1062** | 564 | 1306 | 1597 | 3186 |
+
+Group breakdown after (@390×844, visible groups + the disclosure summary): lvl1/lvl20a/lvl20d — death saves 116,
+conditions 44, exhaustion 96, concentration 44, **rest disclosure summary 44** (band 428: the rest pools no
+longer contribute — clean characters measure the same band regardless of pool count). lvl20b — death saves 116,
+conditions 608, exhaustion 96, concentration 44, summary 44 (band 992). lvl20c — conditions 1148, summary 44
+(band 1532). At 320×640 the summary measures 56–72 px (the digest wraps); at 200 % text 272–432 px.
+
+**200-char note bound, after** (lvl20c re-patched, all 20 notes at the schema maximum): conditions group 2731 px
+(unchanged — a combat row, still always visible), band 3729 → **3115 px**, editor top 4363 → **3749 px** @390×844;
+@320×640 band 4687 → **3885 px**, editor 5429 → **4627 px**. No sideways scroll.
+
+**What the after-numbers show.** The disclosure removes the rest group from the always-visible flow exactly as
+commissioned: every clean character — level-1, 9-slot-level multiclass, or all five D23 resources plus pact on
+one build — measures the same 428 px band at 390×844, and the editor top drops by 102 px (lvl1) to 842 px
+(lvl20d). The remaining variance is the combat rows only, dominated by the conditions group (44 px clean →
+608 px loaded → 1148 px at the 20-condition schema maximum → 2731 px at the 200-char note bound). The loaded
+worst case remains over any first-screen figure — 1626 px with 10 noted conditions, 2166 px with 20, 3749 px at
+the note bound, editor tops at 390×844 — which is what D28 accepted and what §14.2 now states.
+
+**QA (Frontend Developer) sign-off:** every envelope character measured and stated against the re-baselined
+target; the before/after comparison uses one held-constant method (this harness), so the +16 px chrome offset
+cancels; no defect filed back to B3.1.
