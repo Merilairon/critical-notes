@@ -9,6 +9,55 @@ Before you update, read the entries between your version and the new one, and
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-21
+
+Character-sheet PDF styling: the exported sheet keeps the 1.6.0 content contract and gains the
+owner-approved original "masthead-and-rule" design language — an inverted masthead band with the
+knocked-out name, rule-based section headers, styled ability and combat plates, dotted write-in
+baselines, zebra skill and attack rows, and the signed circle markers, on pages 1–3 and the
+continuation pages alike. Presentation only — **no database migration, no schema change**
+(`SHEET_VERSION` stays 1), so updating from a populated 1.6.0 volume loses nothing; back up first as
+for any update ([Updating](README.md#updating)) and update as usual.
+
+### Changed
+
+- **Page 1 re-styled.** Inverted masthead with the knocked-out character name and class line; double
+  rule; section headers as label + heavy rule + thin rule; ability plates with heavy top rules,
+  inverted modifier tabs and save lines carrying the signed §3.3 circle markers (filled = proficient,
+  ringed = expertise, half-filled = half); skill rows with dotted leaders and zebra banding; combat
+  plates with heavy bottom rules; the attacks table with an inverted header row and zebra rows; Size,
+  Experience points, Inspiration, Current/Temp HP, Conditions and Concentration as dotted write-in
+  baselines. Both stats-row layouts (2014 list, 2024 grouped) are preserved.
+- **Pages 2–3 and continuation pages** re-mapped to the same idiom (masthead band, section headers,
+  dotted write-ins for physical description / treasure / attunement, inverted spell-list group
+  headers, slot circles in the plate grammar).
+- **Attacks table columns re-proportioned** (Damage widened 0.20 → 0.26 of the zone, taken from the
+  Name column) so damage strings print in full on both paper sizes.
+
+### Fixed
+
+- **CJK names render as real glyphs in real viewers** (pre-existing since 1.6.0, found by the re-done
+  golden-image evidence): a carried two-hunk patch to `@pdf-lib/fontkit` fixes two CFF-subsetting
+  bugs (an invalid header `offSize` byte and a font-dict misattribution that made some glyphs
+  unrenderable). CJK text is now also measured with the Noto face it is drawn in, so the footer page
+  label stays inside the right margin on CJK-name exports.
+- **A4 attack damage strings print in full** (the 1.6.1 restyle's first cut truncated the damage type
+  on A4; 1.6.0 printed it in full on both sizes).
+- **Uncovered code points in page-3 spell-list headings** now draw the placeholder rectangle and log
+  the render warning instead of rendering silent tofu (a restyle regression).
+- **A superlinear hard-break in text wrapping** (pre-existing): schema-legal unbroken 100-character
+  entries rendered in seconds; the wrap now binary-searches the fitting prefix (worst measured
+  aggregate 12.6 s → 1.1 s, under the 5 s render budget).
+
+Unchanged, stated plainly: same payload, same sections, same ruleset-driven terminology; the
+play-tracking fields and the rest state still print blank; spell descriptions still default on; the
+attribution footer still prints on every page; the PDF is still **not a tagged PDF** (the web sheet
+remains the accessible surface); the sheet remains clearly distinguishable from the official forms
+(monochrome, own wording, own arrangement, frozen footer). Carried as recorded backlog, not fixed in
+this release: the untagged-PDF limit, the unscanned `labelPieces` path (fixed labels only today), the
+`getRuleset` fallback, description runs drawing the placeholder without a warning, and the character
+builder not yet producing `:expertise` skill suffixes.
+
 ## [1.6.0] - 2026-12-20
 
 Character-sheet PDF layout revision: the exported sheet's layout is re-done against the owner's sample
