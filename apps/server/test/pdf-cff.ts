@@ -18,6 +18,17 @@
  * is not on that simplified stack is skipped rather than flagged, so the gate never false-fails a
  * valid font — the range check fires whenever the operand is immediately before the call, which is
  * how well-formed charstrings (and the D1 defect) encode it.
+ *
+ * The walk implements TRUE Type2 charstring semantics (Adobe TN #5176), not CFF DICT semantics —
+ * the two formats reuse byte values 28/29/30 with different meanings, and confusing them was a real
+ * defect in the first version of this gate (code-review MED): byte 29 is the callgsubr OPERATOR
+ * (the DICT longint reading made the callgsubr check unreachable dead code), byte 30 is vhcurveto
+ * (Type2 has no real numbers; the DICT nibble walk here was unbounded and hung past the program
+ * end), byte 255 is a 16.16 fixed number with 4 operand bytes, and hintmask/cntrmask (19/20) are
+ * followed by ceil(stems/8) mask bytes. The stem count accumulates floor(stack/2) per stem operator
+ * across the whole charstring including subr recursion, mirroring fontkit's own Type2 interpreter
+ * (CFFGlyph._getPath in @pdf-lib/fontkit), which is the reference the renderer actually uses. Every
+ * read is bounded by the program length, so a truncated program is skipped cleanly, never hangs.
  */
 import { PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
 
@@ -225,18 +236,39 @@ function subrBias(count: number): number {
   return count < 1240 ? 107 : count < 33900 ? 1131 : 32768;
 }
 
-interface WalkCtx {
+export interface WalkCtx {
   localSubrs: Uint8Array[];
   globalSubrs: Uint8Array[];
   label: string;
 }
 
+/** State shared across a charstring walk and its subr recursion: fontkit keeps the stem count in
+ *  the same closure across callsubr/callgsubr recursion, and the hintmask mask length depends on
+ *  it, so this walker must too. */
+interface WalkState {
+  stems: number;
+}
+
 /**
- * Walk one Type2 program, range-checking every callsubr/callgsubr whose operand is on the
- * simplified operand stack, and recursing into the called subrs (cycle-guarded). `isSubr` stops
- * the walk at `return`; top-level charstrings stop at `endchar`.
+ * Walk one Type2 program with true Type2 charstring semantics, range-checking every callsubr/
+ * callgsubr whose operand is on the simplified operand stack, and recursing into the called subrs
+ * (cycle-guarded). Numbers: 32–246 (b−139), 247–250/251–254 (two-byte), 28 shortint (2 operand
+ * bytes), 255 fixed 16.16 (4 operand bytes) — Type2 has NO real numbers. Operators consume no
+ * operand bytes: 29 is callgsubr, 30/31 are vhcurveto/hvcurveto, 12 is escape + second byte, and
+ * 19/20 hintmask/cntrmask are followed by ceil(stems/8) mask bytes (stems accumulate
+ * floor(stack/2) per stem operator: hstem 1, vstem 3, hstemhm 18, vstemhm 23, plus any stem args
+ * on the hintmask/cntrmask stack itself). `isSubr` stops the walk at `return`; top-level
+ * charstrings stop at `endchar`. Every read is bounded by bytes.length.
  */
-function walkType2(bytes: Uint8Array, ctx: WalkCtx, problems: string[], visited: Set<string>, isSubr: boolean, depth: number): void {
+function walkType2(
+  bytes: Uint8Array,
+  ctx: WalkCtx,
+  problems: string[],
+  visited: Set<string>,
+  isSubr: boolean,
+  depth: number,
+  state: WalkState,
+): void {
   if (depth > 64) {
     problems.push(`${ctx.label}: subr nesting deeper than 64`);
     return;
@@ -245,49 +277,47 @@ function walkType2(bytes: Uint8Array, ctx: WalkCtx, problems: string[], visited:
   let i = 0;
   while (i < bytes.length) {
     const b = bytes[i]!;
-    if (b === 28) {
-      stack.push(((bytes[i + 1]! << 8) | bytes[i + 2]!) << 16 >> 16);
-      i += 3;
-      continue;
-    }
-    if (b === 29) {
-      stack.push((bytes[i + 1]! << 24) | (bytes[i + 2]! << 16) | (bytes[i + 3]! << 8) | bytes[i + 4]!);
-      i += 5;
-      continue;
-    }
-    if (b === 30) {
-      i += 1;
-      for (;;) {
-        const nib = bytes[i]!;
-        i += 1;
-        if ((nib & 0x0f) === 0x0f || (nib >> 4) === 0x0f) break;
-      }
-      stack.push(0); // real value irrelevant to call targets
-      continue;
-    }
     if (b >= 32 && b <= 246) {
       stack.push(b - 139);
       i += 1;
       continue;
     }
     if (b >= 247 && b <= 250) {
+      if (i + 1 >= bytes.length) break; // truncated operand: skip cleanly
       stack.push((b - 247) * 256 + bytes[i + 1]! + 108);
       i += 2;
       continue;
     }
     if (b >= 251 && b <= 254) {
+      if (i + 1 >= bytes.length) break;
       stack.push(-(b - 251) * 256 - bytes[i + 1]! - 108);
       i += 2;
       continue;
     }
-    // operator byte (0–21, 12 = escaped, 22–27/31/255 reserved)
+    if (b === 28) {
+      // shortint: 2 operand bytes follow
+      if (i + 2 >= bytes.length) break;
+      stack.push(((bytes[i + 1]! << 8) | bytes[i + 2]!) << 16 >> 16);
+      i += 3;
+      continue;
+    }
+    if (b === 255) {
+      // fixed 16.16: 4 operand bytes follow; the value is irrelevant to call targets
+      if (i + 4 >= bytes.length) break;
+      stack.push(((bytes[i + 1]! << 24) | (bytes[i + 2]! << 16) | (bytes[i + 3]! << 8) | bytes[i + 4]!) / 65536);
+      i += 5;
+      continue;
+    }
+    // operator byte — no operand bytes follow (except the escape second byte and hint masks)
     let op = b;
     i += 1;
     if (b === 12) {
+      if (i >= bytes.length) break;
       op = 1200 + bytes[i]!;
       i += 1;
     }
     if (op === 10 || op === 29) {
+      // callsubr / callgsubr
       const isLocal = op === 10;
       const subrs = isLocal ? ctx.localSubrs : ctx.globalSubrs;
       const operand = stack.length > 0 ? stack[stack.length - 1]! : null;
@@ -305,14 +335,31 @@ function walkType2(bytes: Uint8Array, ctx: WalkCtx, problems: string[], visited:
       const key = `${isLocal ? 'L' : 'G'}${index}`;
       if (!visited.has(key)) {
         visited.add(key);
-        walkType2(subrs[index]!, ctx, problems, visited, true, depth + 1);
+        walkType2(subrs[index]!, ctx, problems, visited, true, depth + 1, state);
       }
       continue;
     }
     if (op === 11 && isSubr) return; // return
     if (op === 14) return; // endchar
-    stack.length = 0;
+    if (op === 1 || op === 3 || op === 18 || op === 23 || op === 19 || op === 20) {
+      // stem operators; hintmask/cntrmask may also carry stem args on the stack (fontkit parseStems)
+      state.stems += Math.floor(stack.length / 2);
+      stack.length = 0;
+      if (op === 19 || op === 20) {
+        // hintmask/cntrmask: skip ceil(stems/8) mask bytes, bounded by the program end
+        i = Math.min(i + ((state.stems + 7) >> 3), bytes.length);
+      }
+      continue;
+    }
+    stack.length = 0; // every other operator (incl. 30/31 vhcurveto/hvcurveto): no operand bytes
   }
+}
+
+/** Range-check the subr calls of one (synthetic) Type2 program against the given subr context. */
+export function checkType2Program(bytes: Uint8Array, ctx: WalkCtx): string[] {
+  const problems: string[] = [];
+  walkType2(bytes, ctx, problems, new Set(), false, 0, { stems: 0 });
+  return problems;
 }
 
 /**
@@ -342,6 +389,7 @@ export function checkCffStructure(cff: ParsedCff): string[] {
       new Set(),
       false,
       0,
+      { stems: 0 },
     );
   }
   return problems;

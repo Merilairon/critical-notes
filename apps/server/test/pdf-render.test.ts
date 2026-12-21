@@ -6,7 +6,7 @@
  * the layout rules, byte-determinism, the under-1 MB budget in both description modes, the glyph gate
  * over the fixed label set, and that every fixture string round-trips (no dropped glyphs).
  */
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { PDFDocument, PDFName } from 'pdf-lib';
 import { getRuleset } from '@cn/fivetools';
 import type { CharacterSheetPayload } from '@cn/shared';
@@ -14,7 +14,15 @@ import { renderSheetPdf, PdfPagesRangeError, PDF_EPOCH, fixedLabelText } from '.
 import { fontCoverage } from '../src/pdf/fonts';
 import { SKILL_NAMES, SAVE_NAMES, PASSIVE_NAMES, ABILITY_NAMES, buildView } from '../src/pdf/view';
 import { extractPdfText } from './pdf-text';
-import { checkEmbeddedCffStreams, extractCffStreams } from './pdf-cff';
+import {
+  checkCffStructure,
+  checkEmbeddedCffStreams,
+  checkType2Program,
+  extractCffStreams,
+  parseCff,
+  type ParsedCff,
+  type WalkCtx,
+} from './pdf-cff';
 import {
   cjkAndUncovered2014,
   longClassLine2014,
@@ -327,6 +335,125 @@ describe('D1 embedded-CFF structural gate (the Noto subset must be renderer-vali
     // cid00008 (雷) to the wrong font dict, resolving its local-subr calls to 11329/5123, out of
     // range. This gate fails on those bytes and passes on the patched subset (test/pdf-cff.ts).
     expect(await checkEmbeddedCffStreams(r.bytes)).toEqual([]);
+  });
+});
+
+describe('D1 gate detecting power: the Type2 walker uses charstring semantics, not DICT semantics', () => {
+  // Code-review MED on the first gate version: walkType2 applied CFF DICT number semantics to Type2
+  // charstrings — byte 29 (callgsubr) was consumed as a 5-byte DICT longint so the callgsubr check
+  // was unreachable dead code, byte 30 (vhcurveto) ran an unbounded DICT real-number nibble walk
+  // that hung past the program end, byte 255 (16.16 fixed) desynced the walk into false failures,
+  // and hintmask/cntrmask mask bytes were never skipped. These tests pin the corrected semantics
+  // (test/pdf-cff.ts mirrors fontkit's own Type2 interpreter) in both directions: real defects are
+  // detected, well-formed programs are never false-failed, and nothing hangs.
+  let stream: Uint8Array;
+  let cff: ParsedCff;
+  let ctx: WalkCtx;
+
+  beforeAll(async () => {
+    const r = await renderSheetPdf(cjkAndUncovered2014, { size: 'a4' });
+    const streams = await extractCffStreams(r.bytes);
+    expect(streams).toHaveLength(1);
+    stream = streams[0]!;
+    cff = parseCff(stream);
+    // FD 1 is the 22387-subr font dict that cid00008 (雷) and most glyphs map to; 593 global subrs
+    ctx = { localSubrs: cff.localSubrs[1]!, globalSubrs: cff.globalSubrs, label: 'synthetic' };
+  });
+
+  it('detects an in-sync out-of-range callsubr', () => {
+    // shortint 21256 (0x5308) then callsubr: 21256 + bias 1131 = 22387 ≥ 22387 local subrs
+    const problems = checkType2Program(new Uint8Array([28, 0x53, 0x08, 10, 14]), ctx);
+    expect(problems.some((p) => p.includes('callsubr') && p.includes('out of range'))).toBe(true);
+  });
+
+  it('detects an out-of-range callgsubr (byte 29 is the callgsubr operator, not a DICT longint)', () => {
+    // shortint 500 then callgsubr: 500 + bias 107 = 607 ≥ 593 global subrs. The old walker consumed
+    // byte 29 as a 5-byte DICT longint, so this range check was unreachable dead code.
+    const problems = checkType2Program(new Uint8Array([28, 0x01, 0xf4, 29, 14]), ctx);
+    expect(problems.some((p) => p.includes('callgsubr') && p.includes('out of range'))).toBe(true);
+  });
+
+  it('detects an out-of-range callsubr that follows a vhcurveto operator (byte 30)', () => {
+    // byte 30 consumes no operand bytes; the old walker ran an unbounded DICT real-number nibble
+    // walk here and hung or desynced past the call.
+    const problems = checkType2Program(new Uint8Array([30, 28, 0x53, 0x08, 10, 14]), ctx);
+    expect(problems.some((p) => p.includes('callsubr') && p.includes('out of range'))).toBe(true);
+  });
+
+  it('skips hintmask mask bytes and still detects the call that follows', () => {
+    // hstem with two args (1 stem), then hintmask skips ceil(1/8) = 1 mask byte (0x1c); the
+    // shortint + callsubr after it must be walked in sync. The old walker never skipped the mask
+    // byte and desynced past the call.
+    const problems = checkType2Program(new Uint8Array([139, 139, 1, 19, 28, 28, 0x53, 0x08, 10, 14]), ctx);
+    expect(problems.some((p) => p.includes('callsubr') && p.includes('out of range'))).toBe(true);
+  });
+
+  it('terminates cleanly on byte-30 and truncated programs (no unbounded walk, no hang)', () => {
+    // Each of these made the old walker hang or read past the program end; the 20 s test timeout
+    // is the guard. A truncated program is skipped cleanly (never false-failed).
+    for (const prog of [[30], [30, 30, 30], [30, 28], [255, 0, 0], [12], [247], [28, 0x53], [251]]) {
+      expect(checkType2Program(new Uint8Array(prog), ctx)).toEqual([]);
+    }
+  });
+
+  it('does not false-fail a well-formed fixed-number program (byte 255 = 16.16 fixed, 4 operand bytes)', () => {
+    // The four bytes after 255 are the fixed value, not operators — no call exists in this program.
+    // The old walker treated 255 as a reserved operator and false-failed on the phantom call.
+    expect(checkType2Program(new Uint8Array([255, 28, 0x53, 0x08, 10, 14]), ctx)).toEqual([]);
+  });
+
+  it('flags the D1 header defect on the real stream: header byte 3 flipped to offSize 24', () => {
+    const broken = stream.slice();
+    broken[3] = 24;
+    const problems = checkCffStructure(parseCff(broken));
+    expect(problems.some((p) => p.includes('offSize 24'))).toBe(true);
+  });
+
+  it('flags a corrupted FDSelect entry: cid00008 (雷) reassigned to the wrong font dict', () => {
+    // fdSelect[8] = 2 reproduces the unpatched subset's mapping exactly; 雷's callsubr operands
+    // (11222/5016/…) then resolve out of range under FD 2's 207 subrs (bias 107).
+    const mutated: ParsedCff = { ...cff, fdSelect: cff.fdSelect!.map((fd, i) => (i === 8 ? 2 : fd)) };
+    const problems = checkCffStructure(mutated);
+    expect(problems.some((p) => p.includes('gid 8') && p.includes('out of range'))).toBe(true);
+  });
+
+  it('flags an FDSelect entry that points past the last font dict', () => {
+    const mutated: ParsedCff = { ...cff, fdSelect: cff.fdSelect!.map((fd, i) => (i === 8 ? 9 : fd)) };
+    const problems = checkCffStructure(mutated);
+    expect(problems.some((p) => p.includes('FDSelect points at FD 9'))).toBe(true);
+  });
+
+  it('flags an inflated callsubr operand inside a real embedded charstring', () => {
+    // cid00008's charstring carries shortint-encoded callsubr operands, e.g. [28, 0x2b, 0xd6, 10]
+    // = operand 11222, in range under FD 1 (11222 + 1131 = 12353 < 22387). Inflating every such
+    // operand to 0x7fff must be flagged.
+    const original = cff.charStrings[8]!;
+    const mutated = original.slice();
+    let found = 0;
+    for (let i = 0; i + 3 < mutated.length; i++) {
+      if (mutated[i] === 28 && mutated[i + 3] === 10) {
+        mutated[i + 1] = 0x7f;
+        mutated[i + 2] = 0xff;
+        found += 1;
+      }
+    }
+    expect(found).toBeGreaterThan(0);
+    const problems = checkCffStructure({
+      ...cff,
+      charStrings: cff.charStrings.map((cs, i) => (i === 8 ? mutated : cs)),
+    });
+    expect(problems.some((p) => p.includes('gid 8') && p.includes('out of range'))).toBe(true);
+  });
+
+  it('fails on the unpatched-stream shape: offSize 24 and the 雷 mis-mapping together (both D1 root causes)', () => {
+    const broken = stream.slice();
+    broken[3] = 24; // root cause A: the invalid CFF header offSize poppler rejected
+    const parsed = parseCff(broken);
+    // root cause B: cid00008 attributed to the wrong font dict (the unpatched subsetFontdict bug)
+    const mutated: ParsedCff = { ...parsed, fdSelect: parsed.fdSelect!.map((fd, i) => (i === 8 ? 2 : fd)) };
+    const problems = checkCffStructure(mutated);
+    expect(problems.some((p) => p.includes('offSize 24'))).toBe(true);
+    expect(problems.some((p) => p.includes('gid 8') && p.includes('out of range'))).toBe(true);
   });
 });
 
