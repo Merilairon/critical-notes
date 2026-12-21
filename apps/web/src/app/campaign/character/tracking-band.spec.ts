@@ -407,3 +407,153 @@ describe('TrackingBand rest disclosure (1.5.3, D29–D31)', () => {
     expect(document.activeElement).toBe(document.body);
   });
 });
+
+describe('TrackingBand long-rest re-prepare (1.6.2, C7.5, D37a/D38)', () => {
+  const PREPARED = ['spell:a|phb', 'spell:b|phb', 'spell:c|phb', 'spell:d|phb'];
+  const CLASS_SPELLS = [
+    { uid: 'spell:a|phb', name: 'Alpha', level: 1 },
+    { uid: 'spell:b|phb', name: 'Beta', level: 1 },
+    { uid: 'spell:c|phb', name: 'Gamma', level: 1 },
+    { uid: 'spell:d|phb', name: 'Delta', level: 1 },
+    { uid: 'spell:e|phb', name: 'Epsilon', level: 1 },
+  ];
+  const REST = { slots: { max: [2], spent: [1] }, pact: null, hitDice: [], resources: [] };
+  const castingRow = (preparedChange: 'restLong' | 'level', classUid = 'class:cleric|phb') => ({
+    classUid,
+    ability: 'wis',
+    saveDC: 13,
+    attackBonus: 5,
+    prepared: 4,
+    preparedChange,
+    known: null,
+    knownFixed: null,
+    cantrips: 3,
+  });
+  const casterSheet = (rows: unknown[] = [castingRow('restLong')]) =>
+    sheet({
+      build: { spells: { prepared: [...PREPARED], cantrips: ['spell:f|phb'] } },
+      derived: { spellcasting: rows, slots: [2] },
+      rest: REST,
+    });
+  const offerButton = (el: HTMLElement) => [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Long rest + re-prepare') ?? null;
+  const region = (el: HTMLElement) => el.querySelector<HTMLElement>('[role="group"][aria-label^="Re-prepare with the long rest"]');
+  const openSection = async (fixture: ReturnType<typeof TestBed.createComponent<TrackingBand>>, el: HTMLElement, http: HttpTestingController) => {
+    offerButton(el)!.click();
+    fixture.detectChanges();
+    const optReq = http.expectOne((req) => req.url.includes('/options?classUid='));
+    expect(decodeURIComponent(optReq.request.url)).toContain('classUid=class:cleric|phb');
+    optReq.flush({ classSpells: CLASS_SPELLS });
+    await settle();
+    fixture.detectChanges();
+  };
+
+  it('offers the combined flow to an editor whose gate passes', () => {
+    const { el } = mount(true, casterSheet());
+    expect(offerButton(el)).not.toBeNull();
+  });
+
+  it('withholds the offer from a viewer, a level-locked caster and a non-caster', () => {
+    expect(offerButton(mount(false, casterSheet()).el)).toBeNull(); // viewer
+    TestBed.resetTestingModule();
+    expect(offerButton(mount(true, casterSheet([castingRow('level')])).el)).toBeNull(); // level-locked
+    TestBed.resetTestingModule();
+    expect(offerButton(mount(true, sheet({ rest: REST })).el)).toBeNull(); // no casting rows
+  });
+
+  it('the plain long rest never opens the section and posts exactly today\'s body', async () => {
+    const { fixture, el, http } = mount(true, casterSheet());
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Long rest')!.click();
+    fixture.detectChanges();
+    const req = http.expectOne({ method: 'POST', url: '/api/campaigns/c1/pages/p1/rest' });
+    expect(req.request.body).toEqual({ type: 'long', revision: 3 });
+    req.flush({ sheet: casterSheet() });
+    await settle();
+    fixture.detectChanges();
+    expect(region(el)).toBeNull(); // no section opened
+    http.verify(); // no options request either — the offer was never touched
+  });
+
+  it('opens the section with the stored list as the draft, fetching the class list lazily', async () => {
+    const { fixture, el, http } = mount(true, casterSheet());
+    http.expectNone((req) => req.url.includes('/options')); // lazy: nothing before the offer is clicked
+    await openSection(fixture, el, http);
+    const section = region(el)!;
+    expect(section).not.toBeNull();
+    const pickList = section.querySelector('cn-spell-pick-list')!;
+    expect(pickList.textContent).toContain('Prepared spells — pick 4');
+    expect(pickList.textContent).toContain('4 of 4 picked'); // the stored list fills the count
+    expect(pickList.querySelectorAll('input[type=checkbox]').length).toBe(5);
+    // Focus moved into the opened section, never left on the removed offer button
+    expect(document.activeElement?.id).toContain('-reprepare');
+  });
+
+  it('shows the mixed-timing note when the gate is warned (D38)', async () => {
+    const { fixture, el, http } = mount(true, casterSheet([castingRow('restLong'), castingRow('level', 'class:bard|xphb')]));
+    offerButton(el)!.click();
+    fixture.detectChanges();
+    // The multiclass fetches both classes' lists
+    const reqs = http.match((req) => req.url.includes('/options?classUid='));
+    expect(reqs.length).toBe(2);
+    expect(decodeURIComponent(reqs[0]!.request.url)).toContain('classUid=class:cleric|phb');
+    expect(decodeURIComponent(reqs[1]!.request.url)).toContain('classUid=class:bard|xphb');
+    reqs[0]!.flush({ classSpells: CLASS_SPELLS });
+    reqs[1]!.flush({ classSpells: [] });
+    await settle();
+    fixture.detectChanges();
+    expect(region(el)!.querySelector('[role="note"]')!.textContent).toContain('Mixed timing');
+  });
+
+  it('submits one POST with the wholesale prepared list when the draft changed (D37a)', async () => {
+    const { fixture, el, http } = mount(true, casterSheet());
+    const saved: { sheet: SheetDto; sentence: string }[] = [];
+    fixture.componentInstance.saved.subscribe((e) => saved.push(e));
+    await openSection(fixture, el, http);
+    // Uncheck Beta (the second box): the draft loses one uid
+    const boxes = [...region(el)!.querySelectorAll('input[type=checkbox]')] as HTMLInputElement[];
+    boxes[1]!.click();
+    fixture.detectChanges();
+    expect(region(el)!.querySelector('cn-spell-pick-list')!.textContent).toContain('3 of 4 picked');
+    [...region(el)!.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Long rest')!.click();
+    fixture.detectChanges();
+    const req = http.expectOne({ method: 'POST', url: '/api/campaigns/c1/pages/p1/rest' });
+    expect(req.request.body).toEqual({ type: 'long', revision: 3, prepared: ['spell:a|phb', 'spell:c|phb', 'spell:d|phb'] });
+    req.flush({ sheet: casterSheet() });
+    await settle();
+    fixture.detectChanges();
+    expect(saved[0]!.sentence).toContain('Wren took a long rest and re-prepared.');
+    expect(region(el)).toBeNull(); // the section closed on success
+    // Focus returned to the re-created offer button, never to body
+    expect(document.activeElement?.id).toContain('-reprepare-open');
+  });
+
+  it('submits exactly today\'s body when the draft is unchanged', async () => {
+    const { fixture, el, http } = mount(true, casterSheet());
+    await openSection(fixture, el, http);
+    [...region(el)!.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Long rest')!.click();
+    fixture.detectChanges();
+    const req = http.expectOne({ method: 'POST', url: '/api/campaigns/c1/pages/p1/rest' });
+    expect(req.request.body).toEqual({ type: 'long', revision: 3 }); // no prepared key
+    req.flush({ sheet: casterSheet() });
+    await settle();
+  });
+
+  it('keeps the section open on a stale 409 and never replays the write', async () => {
+    const { fixture, el, http } = mount(true, casterSheet());
+    const stale: (SheetDto | null)[] = [];
+    fixture.componentInstance.stale.subscribe((e) => stale.push(e));
+    await openSection(fixture, el, http);
+    const boxes = [...region(el)!.querySelectorAll('input[type=checkbox]')] as HTMLInputElement[];
+    boxes[1]!.click();
+    fixture.detectChanges();
+    [...region(el)!.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Long rest')!.click();
+    fixture.detectChanges();
+    http
+      .expectOne({ method: 'POST', url: '/api/campaigns/c1/pages/p1/rest' })
+      .flush({ error: 'stale', details: { current: casterSheet() } }, { status: 409, statusText: 'Conflict' });
+    await settle();
+    fixture.detectChanges();
+    expect((stale[0] as SheetDto).revision).toBe(3);
+    expect(region(el)).not.toBeNull(); // the section stays open with the draft — the write is never replayed
+    http.verify();
+  });
+});

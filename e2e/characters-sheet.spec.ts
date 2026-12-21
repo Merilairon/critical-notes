@@ -598,3 +598,110 @@ test('the phone re-prepare editor keeps its grid inside its own scroll wrapper (
   expect(await smallTargets(phone), 'targets re-prepare editor').toEqual([]);
   await context.close();
 });
+
+test('a long rest with re-prepare stores the list and recovers the pools in one write (C7.5, D37a)', async () => {
+  const { page } = shared;
+  await page.goto(`/c/${cid}/p/${clericId}`);
+  const sheet = page.locator('cn-character-sheet');
+  const band = sheet.getByLabel('Play tracking');
+  await expect(band).toBeVisible();
+  const readSheet = () =>
+    api<{ sheet: { revision: number; build: { spells: { prepared: string[] } } } }>(page, 'GET', `/api/campaigns/${cid}/pages/${clericId}/sheet`).then(
+      (r) => r.sheet,
+    );
+  const stored = (await readSheet()).build.spells.prepared;
+  expect(stored).toHaveLength(4);
+  // Spend a slot first, so the recovery is visible in the same write
+  await band.getByRole('button', { name: /Spend one more 1st-level slot of/ }).click();
+  await expect(band.getByText('1/2')).toBeVisible();
+  // The combined flow: the offer button opens the section inside the rest group
+  await band.getByRole('button', { name: 'Long rest + re-prepare' }).click();
+  const section = band.getByRole('group', { name: /Re-prepare with the long rest of/ });
+  await expect(section).toBeVisible();
+  const pickList = section.locator('cn-spell-pick-list');
+  await expect(pickList).toContainText('4 of 4 picked'); // the stored list fills the count
+  // Swap one spell: uncheck first (the grid disables unchecked boxes at the count), then check the replacement
+  await pickList.getByRole('checkbox', { name: 'Sanctuary', exact: true }).uncheck();
+  await expect(pickList).toContainText('3 of 4 picked');
+  await pickList.getByRole('checkbox', { name: 'Bless', exact: true }).check();
+  await expect(pickList).toContainText('4 of 4 picked');
+  const beforeRest = await readSheet();
+  await section.getByRole('button', { name: 'Long rest', exact: true }).click();
+  // One write: the slots recover AND the new list is stored, one revision
+  await expect(band.getByText('0/2')).toBeVisible();
+  await expect(section).not.toBeVisible();
+  const after = await readSheet();
+  expect(after.revision).toBe(beforeRest.revision + 1);
+  expect(after.build.spells.prepared).toEqual([...stored.filter((uid) => uid !== 'spell:sanctuary|phb'), 'spell:bless|phb']);
+  // Focus returned to the re-created offer button, never to body
+  await expect.poll(() => page.evaluate(() => document.activeElement?.id ?? '')).toMatch(/-reprepare-open/);
+});
+
+test('a long rest without picks is unchanged (C7.5)', async () => {
+  const { page } = shared;
+  await page.goto(`/c/${cid}/p/${clericId}`);
+  const band = page.locator('cn-character-sheet').getByLabel('Play tracking');
+  await expect(band).toBeVisible();
+  const readSheet = () =>
+    api<{ sheet: { revision: number; build: { spells: { prepared: string[] } } } }>(page, 'GET', `/api/campaigns/${cid}/pages/${clericId}/sheet`).then(
+      (r) => r.sheet,
+    );
+  // Leg a: the plain Long rest button — exactly today's write
+  const before = await readSheet();
+  await band.getByRole('button', { name: 'Long rest', exact: true }).click();
+  await expect.poll(async () => (await readSheet()).revision).toBe(before.revision + 1);
+  expect((await readSheet()).build.spells.prepared).toEqual(before.build.spells.prepared);
+  // Leg b: the combined flow opened but no picks made — still exactly today's write
+  const beforeB = await readSheet();
+  await band.getByRole('button', { name: 'Long rest + re-prepare' }).click();
+  const section = band.getByRole('group', { name: /Re-prepare with the long rest of/ });
+  await expect(section.locator('cn-spell-pick-list')).toContainText('4 of 4 picked');
+  await section.getByRole('button', { name: 'Long rest', exact: true }).click();
+  await expect(section).not.toBeVisible();
+  await expect.poll(async () => (await readSheet()).revision).toBe(beforeB.revision + 1);
+  expect((await readSheet()).build.spells.prepared).toEqual(beforeB.build.spells.prepared);
+});
+
+test('the re-prepare offer is absent for a level-locked caster, and a short rest never shows spell UI (C7.5)', async () => {
+  const { page } = shared;
+  await page.goto(`/c/${modernCid}/p/${modernBardId}`);
+  const band = page.locator('cn-character-sheet').getByLabel('Play tracking');
+  await expect(band).toBeVisible();
+  await expect(band.getByRole('button', { name: 'Long rest + re-prepare' })).toHaveCount(0);
+  const readRevision = async () =>
+    (await api<{ sheet: { revision: number } }>(page, 'GET', `/api/campaigns/${modernCid}/pages/${modernBardId}/sheet`)).sheet.revision;
+  const before = await readRevision();
+  await band.getByRole('button', { name: 'Short rest', exact: true }).click();
+  // The rest landed (the page editor's own debounced autosave may add a revision of its own — the exact
+  // body is unit-proven; here only the landing matters)
+  await expect.poll(readRevision).toBeGreaterThan(before);
+  await expect(band.locator('cn-spell-pick-list')).toHaveCount(0);
+  await expect(band.getByRole('group', { name: /Re-prepare with the long rest/ })).toHaveCount(0);
+});
+
+test('the phone long-rest re-prepare lives inside the rest disclosure (C7.5, 1.5.3 preserved)', async ({ browser }) => {
+  // The cleric is GM-owned: the DM's session, not the player's (a player would be a viewer here)
+  const dm = await shared.page.context().storageState();
+  const context = await browser.newContext({ baseURL: baseUrl(), storageState: dm, ...PHONE_DEVICE });
+  const phone = await context.newPage();
+  await phone.goto(`/c/${cid}/p/${clericId}`);
+  // The tracking band stays outside the collapsed build details on phone; the rest group has its own disclosure
+  const band = phone.getByLabel('Play tracking');
+  await expect(band).toBeVisible();
+  const restDisclosure = band.locator('details');
+  await expect(restDisclosure).toHaveJSProperty('open', false);
+  await restDisclosure.locator('summary').click();
+  await expect(restDisclosure).toHaveJSProperty('open', true);
+  await restDisclosure.getByRole('button', { name: 'Long rest + re-prepare' }).click();
+  const section = restDisclosure.getByRole('group', { name: /Re-prepare with the long rest of/ });
+  await expect(section).toBeVisible();
+  await expect(section.locator('cn-spell-pick-list')).toContainText('4 of 4 picked');
+  await expectNoSidewaysScroll(phone, 'phone long-rest re-prepare');
+  expect(await smallTargets(phone), 'targets long-rest re-prepare').toEqual([]);
+  // 1.5.3 preserved: the section lives inside the disclosure, which stays open across it
+  await expect(restDisclosure).toHaveJSProperty('open', true);
+  await section.getByRole('button', { name: 'Cancel' }).click();
+  await expect(section).not.toBeVisible();
+  await expect(restDisclosure).toHaveJSProperty('open', true);
+  await context.close();
+});

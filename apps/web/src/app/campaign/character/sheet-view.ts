@@ -352,6 +352,14 @@ export function preparedMarkerOf(gate: 'allowed' | 'warned' | 'refused', hasPrep
   return hasPreparedCasters ? 'Prepared spells change only at level-up.' : null;
 }
 
+/** The stored prepared list of a sheet, read tolerantly (a legacy build without the key reads as empty) —
+ * the draft a re-prepare editor starts from (C7.4's sheet editor, C7.5's long-rest section). */
+export function storedPreparedOf(sheet: SheetDto): string[] {
+  return list(rec(rec(sheet.build)['spells'])['prepared'])
+    .map(str)
+    .filter(Boolean);
+}
+
 // endregion
 
 // region tracking (the D14 band) — names and polite sentences

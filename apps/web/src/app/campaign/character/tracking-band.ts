@@ -1,10 +1,27 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked, viewChild, type ElementRef } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, inject, Injector, input, output, signal, untracked, viewChild, type ElementRef } from '@angular/core';
 import type { SheetCondition } from '@cn/shared';
 import { errorMessage } from '../../core/http.interceptor';
 import { LayoutService } from '../../core/layout.service';
 import { SheetService, StaleSheetError, type RestSpendInput, type TrackingInput } from './sheet.service';
-import { conditionName, describeRestChanges, describeTrackingChanges, exhaustionCapOf, noOpSentence, restViewOf, shortRestHint, slotOrdinal, type OptionDto, type SheetDto } from './sheet-view';
+import {
+  castingRows,
+  conditionName,
+  describeRestChanges,
+  describeTrackingChanges,
+  exhaustionCapOf,
+  maxSlotLevelOf,
+  noOpSentence,
+  preparedTotalOf,
+  restViewOf,
+  shortRestHint,
+  slotOrdinal,
+  spellGateOf,
+  storedPreparedOf,
+  type OptionDto,
+  type SheetDto,
+} from './sheet-view';
+import { SpellPickList } from './spell-pick-list';
 
 /** One busy control group at a time: the fired control shows `aria-disabled` and further writes wait (tracker D6: no optimistic updates). */
 type Busy = 'successes' | 'failures' | 'exhaustion' | 'conditions' | 'concentration' | 'rest' | 'slots' | 'pact' | 'hitDice' | 'resources' | null;
@@ -28,7 +45,7 @@ type Busy = 'successes' | 'failures' | 'exhaustion' | 'conditions' | 'concentrat
  */
 @Component({
   selector: 'cn-tracking-band',
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, SpellPickList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section
@@ -184,9 +201,67 @@ type Busy = 'successes' | 'failures' | 'exhaustion' | 'conditions' | 'concentrat
             <span class="w-20 shrink-0 text-muted">Rest</span>
             <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
               <button type="button" class="cn-btn" [disabled]="!canEdit()" [attr.aria-disabled]="busy() === 'rest' || null" (click)="takeRest('short')">Short rest</button>
-              <button type="button" class="cn-btn" [disabled]="!canEdit()" [attr.aria-disabled]="busy() === 'rest' || null" (click)="takeRest('long')">Long rest</button>
+              @if (!reprepareOpen()) {
+                <button type="button" class="cn-btn" [disabled]="!canEdit()" [attr.aria-disabled]="busy() === 'rest' || null" (click)="takeRest('long')">Long rest</button>
+                @if (canOfferReprepare()) {
+                  <!-- 1.6.2 (C7.5, D37a): the long-rest row offers the combined flow — one POST .../rest carries
+                       the recovery and the wholesale prepared list. The plain Long rest above is unchanged. -->
+                  <button
+                    type="button"
+                    class="cn-btn"
+                    [id]="uid + '-reprepare-open'"
+                    [disabled]="!canEdit()"
+                    [attr.aria-disabled]="busy() === 'rest' || null"
+                    (click)="openReprepare()"
+                  >
+                    Long rest + re-prepare
+                  </button>
+                }
+              }
             </span>
           </div>
+          @if (reprepareOpen()) {
+            <div
+              class="mt-2 rounded-lg border border-line bg-panel-2 p-2"
+              role="group"
+              [id]="uid + '-reprepare'"
+              [attr.aria-label]="'Re-prepare with the long rest of ' + name()"
+              tabindex="-1"
+            >
+              @if (mixedTiming()) {
+                <p class="text-sm" role="note">
+                  △ Mixed timing: one shared prepared list serves classes that change at different times; the warning rides the sheet.
+                </p>
+              }
+              <p class="mt-1 text-sm text-muted">
+                Optional: pick the prepared list to take with this long rest — one write stores the list and recovers the pools together. No changes means a plain long rest.
+              </p>
+              @if (classSpellsLoading()) {
+                <p class="mt-1 text-sm text-muted">Loading the class spell list…</p>
+              } @else {
+                <cn-spell-pick-list
+                  legend="Prepared spells — pick {{ preparedTotal() }}"
+                  [options]="classSpells()"
+                  [chosen]="reprepareDraft()"
+                  [count]="preparedTotal()"
+                  [maxLevel]="maxSlotLevel()"
+                  (changed)="reprepareDraft.set($event)"
+                />
+              }
+              <div class="mt-2 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  class="cn-btn-primary min-h-[44px]"
+                  [disabled]="classSpellsLoading()"
+                  [attr.aria-disabled]="busy() === 'rest' || null"
+                  (click)="submitLongRest()"
+                >
+                  Long rest
+                </button>
+                <button type="button" class="cn-btn min-h-[44px]" (click)="cancelReprepare()">Cancel</button>
+              </div>
+            </div>
+          }
           @if (slotSteppers().length) {
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1" role="group" [attr.aria-label]="'Spell slots of ' + name()">
               <span class="w-20 shrink-0 text-muted">Slots</span>
@@ -266,6 +341,7 @@ export class TrackingBand {
 
   private readonly api = inject(SheetService);
   private readonly layout = inject(LayoutService);
+  private readonly injector = inject(Injector);
   protected readonly busy = signal<Busy>(null);
   protected readonly pickerOpen = signal(false);
   protected readonly concSaved = signal(false);
@@ -297,6 +373,23 @@ export class TrackingBand {
   protected readonly rest = computed(() => restViewOf(this.sheet()));
   protected readonly hasRest = computed(() => this.sheet().rest !== undefined);
   protected readonly shortRestHint = shortRestHint;
+
+  /** 1.6.2 (C7.5, D37a/D38): the long-rest re-prepare offer. The gate is C7.1's shared engine function over
+   * the derived casting rows — the same source the sheet's own marker and button read, so the two can
+   * never disagree. The offer renders only for an editor whose gate is allowed or warned. */
+  protected readonly reprepareOpen = signal(false);
+  protected readonly reprepareDraft = signal<string[]>([]);
+  protected readonly classSpells = signal<readonly { uid: string; name: string; level: number }[]>([]);
+  protected readonly classSpellsLoading = signal(false);
+  private readonly classSpellsCache = new Map<string, readonly { uid: string; name: string; level: number }[]>();
+  private readonly castingRowsOf = computed(() => castingRows(this.sheet().derived));
+  protected readonly spellGate = computed(() => spellGateOf(this.castingRowsOf()));
+  protected readonly preparedTotal = computed(() => preparedTotalOf(this.castingRowsOf()));
+  protected readonly maxSlotLevel = computed(() => maxSlotLevelOf(this.sheet().derived));
+  protected readonly mixedTiming = computed(() => this.spellGate() === 'warned');
+  protected readonly canOfferReprepare = computed(
+    () => this.canEdit() && this.preparedTotal() > 0 && (this.spellGate() === 'allowed' || this.spellGate() === 'warned'),
+  );
 
   /** 1.5.3: the disclosure summary's digest — the pools present, never spent state (play data the live region announces as diffs). */
   protected readonly restDigest = computed(() => {
@@ -429,9 +522,72 @@ export class TrackingBand {
     void this.send('concentration', { concentration: '' });
   }
 
-  /** C3.4: a short or long rest — one write, the recovery applied server-side. */
+  /** C3.4: a short or long rest — one write, the recovery applied server-side. The plain long rest never
+   * opens the re-prepare section; the combined flow is the separate offer button (C7.5). */
   protected takeRest(type: 'short' | 'long') {
     void this.sendRest(type);
+  }
+
+  /** 1.6.2 (C7.5, D37a): open the optional re-prepare section inside the rest group. The draft starts from
+   * the stored list; the offering is the casting classes' classSpells union (D38's flat list), fetched
+   * lazily and cached per campaign+class like the sheet editor's. */
+  protected openReprepare() {
+    if (!this.canOfferReprepare() || this.reprepareOpen() || this.busy()) return;
+    this.reprepareDraft.set(storedPreparedOf(this.sheet()));
+    this.reprepareOpen.set(true);
+    afterNextRender(() => document.getElementById(`${this.uid}-reprepare`)?.focus(), { injector: this.injector });
+    void this.loadClassSpells();
+  }
+
+  protected cancelReprepare() {
+    this.reprepareOpen.set(false);
+    // The offer button is re-created by the @if when the section closes: focus lands after that render
+    afterNextRender(() => document.getElementById(`${this.uid}-reprepare-open`)?.focus(), { injector: this.injector });
+  }
+
+  /** 1.6.2 (C7.5): submit the long rest — one POST .../rest carrying the recovery and, when the draft
+   * differs from the stored list, the wholesale prepared list (D37a). No changes submits exactly today's
+   * `{type, revision}`. On success the section closes and focus returns to the offer button; on a stale or
+   * failed write the section stays open with the draft (the write is never replayed). */
+  protected async submitLongRest() {
+    if (this.busy() || !this.canEdit()) return;
+    const stored = storedPreparedOf(this.sheet());
+    const draft = this.reprepareDraft();
+    const changed = draft.length !== stored.length || draft.some((uid, index) => uid !== stored[index]);
+    const sent = await this.sendRest('long', changed ? draft : undefined);
+    if (sent) {
+      this.reprepareOpen.set(false);
+      afterNextRender(() => document.getElementById(`${this.uid}-reprepare-open`)?.focus(), { injector: this.injector });
+    }
+  }
+
+  /** The casting classes' own spell lists with levels (C7.2), merged and deduplicated — the flat prepared
+   * list is shared, so the offering is the union (D38). */
+  private async loadClassSpells() {
+    const campaignId = this.campaignId();
+    const uids = this.castingRowsOf().map((c) => c.classUid);
+    if (!campaignId || !uids.length) return;
+    this.classSpellsLoading.set(true);
+    const lists = await Promise.all(
+      uids.map(async (uid) => {
+        const key = `${campaignId}\n${uid}`;
+        const cached = this.classSpellsCache.get(key);
+        if (cached) return cached;
+        try {
+          const res = await this.api.options(campaignId, uid);
+          const list = res.classSpells ?? [];
+          this.classSpellsCache.set(key, list);
+          return list;
+        } catch {
+          return [] as readonly { uid: string; name: string; level: number }[];
+        }
+      }),
+    );
+    const seen = new Set<string>();
+    const merged: { uid: string; name: string; level: number }[] = [];
+    for (const list of lists) for (const s of list) if (!seen.has(s.uid)) { seen.add(s.uid); merged.push(s); }
+    this.classSpells.set(merged);
+    this.classSpellsLoading.set(false);
   }
 
   /** C3.4: step one slot level's spent count; the whole array travels (the server's partial merge replaces the pool it is given). */
@@ -523,18 +679,25 @@ export class TrackingBand {
     }
   }
 
-  /** A short or long rest (C3.4): POST .../rest; the sentence names the rest and what it recovered. */
-  private async sendRest(type: 'short' | 'long') {
-    if (this.busy() || !this.canEdit()) return;
+  /** A short or long rest (C3.4): POST .../rest; the sentence names the rest and what it recovered.
+   * 1.6.2 (C7.5): an optional wholesale `prepared` list rides in the same write (D37a) and the sentence
+   * says so; without it the body and the sentence are exactly today's. Resolves true when the save landed. */
+  private async sendRest(type: 'short' | 'long', prepared?: string[]): Promise<boolean> {
+    if (this.busy() || !this.canEdit()) return false;
     const prev = this.sheet();
     this.busy.set('rest');
     try {
-      const next = await this.api.takeRest(this.campaignId(), prev.pageId, prev.revision, type);
+      const next = await this.api.takeRest(this.campaignId(), prev.pageId, prev.revision, type, prepared);
       const diff = describeRestChanges(this.name(), prev, next);
-      this.saved.emit({ sheet: next, sentence: `${this.name()} took a ${type} rest.${diff ? ` ${diff}` : ''}` });
+      const sentence = prepared
+        ? `${this.name()} took a ${type} rest and re-prepared.${diff ? ` ${diff}` : ''}`
+        : `${this.name()} took a ${type} rest.${diff ? ` ${diff}` : ''}`;
+      this.saved.emit({ sheet: next, sentence });
+      return true;
     } catch (err) {
       if (err instanceof StaleSheetError) this.stale.emit(err.current);
       else this.failed.emit(errorMessage(err));
+      return false;
     } finally {
       this.busy.set(null);
     }

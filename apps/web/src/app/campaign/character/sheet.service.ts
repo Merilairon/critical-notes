@@ -110,12 +110,17 @@ export class SheetService {
   /**
    * A short or long rest (C3.4): one write path, the same permission as every sheet write, the recovery the
    * ruleset declares applied server-side. A stale revision is the 409 with the current sheet; the rest is
-   * never auto-replayed.
+   * never auto-replayed. 1.6.2 (C7.5, D37a): a long rest may carry a wholesale `prepared` list — stored in
+   * the same transaction as the recovery; without it the body is exactly today's `{type, revision}`.
    */
-  async takeRest(campaignId: string, pageId: string, revision: number, type: 'short' | 'long'): Promise<SheetDto> {
+  async takeRest(campaignId: string, pageId: string, revision: number, type: 'short' | 'long', prepared?: string[]): Promise<SheetDto> {
     try {
       const res = await firstValueFrom(
-        this.http.post<{ sheet: SheetDto }>(`${this.base(campaignId)}/pages/${encodeURIComponent(pageId)}/rest`, { type, revision }),
+        this.http.post<{ sheet: SheetDto }>(`${this.base(campaignId)}/pages/${encodeURIComponent(pageId)}/rest`, {
+          type,
+          revision,
+          ...(prepared !== undefined ? { prepared } : {}),
+        }),
       );
       return res.sheet;
     } catch (err) {
