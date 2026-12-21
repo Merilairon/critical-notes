@@ -3,18 +3,18 @@
  * that touches pdf-lib objects — the `PdfRenderer` seam of C0.4 §7: the frozen PDF-writing surface sits
  * behind the plan/draw split, so a pdf-lib problem can be swapped without touching the layout.
  *
- * Coordinates: the plan is in content-box space (origin at the content top-left, y down); §2.2's
- * conversion is `pdfX = margin + x`, `pdfY = pageHeight − 36 − y`.
+ * Coordinates: the plan is page-absolute (§16.3, release 1.6.1 — this supersedes §2.2's content-box
+ * system): x from the page left edge, y top-down from the page top edge. The conversion is
+ * `pdfX = x`, `pdfY = pageHeight − y` (baselines); rectangles draw at `pageHeight − y − h`.
  */
 import { rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import { RECT_SIDE } from './fonts';
 import type { Geometry, Ink, Op } from './layout';
 
-/** §2.5/§16.1's inks (release 1.6.1 addendum): K, G50, zebra (0.94 grey row fills), paper (knocked-out white on K fills). g25 deprecated — see layout.ts. */
+/** §2.5/§16.1's inks (release 1.6.1 addendum): K, G50, zebra (0.94 grey row fills), paper (knocked-out white on K fills). G25 dropped (§16.1); removed after the §16.7 re-sign pinned the slot separators to G50. */
 const INKS: Record<Ink, ReturnType<typeof rgb>> = {
   k: rgb(0, 0, 0),
   g50: rgb(0.5, 0.5, 0.5),
-  g25: rgb(0.75, 0.75, 0.75),
   zebra: rgb(0.94, 0.94, 0.94),
   paper: rgb(1, 1, 1),
 };
@@ -27,8 +27,10 @@ export interface EmbeddedFonts {
 }
 
 export function drawOps(page: PDFPage, ops: Op[], fonts: EmbeddedFonts, geo: Geometry): void {
-  const px = (x: number): number => geo.margin + x;
-  const py = (y: number): number => geo.h - geo.topMargin - y;
+  // §16.3: page-absolute plan coordinates — px is the identity, py = pageHeight − y; rectangles draw at
+  // py(op.y + op.h) = pageHeight − y − h.
+  const px = (x: number): number => x;
+  const py = (y: number): number => geo.h - y;
   for (const op of ops) {
     if (op.op === 'text') {
       let x = px(op.x);

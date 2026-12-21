@@ -73,12 +73,12 @@ describe('C5.2 simple fixtures: a non-caster (2 pages) and a caster (3 pages)', 
     }
   });
 
-  it('page 1 carries the 2014 labels: the Race label, the RACE TRAITS heading, six exhaustion steps', async () => {
+  it('page 1 carries the 2014 labels: the RACE label, the RACE TRAITS heading, six exhaustion steps', async () => {
     const r = await render(simple2014);
     const page1 = strip(r.text[0]!);
-    expect(page1).toContain('Race'); // ID-4's label is ruleset.terminology.race, printed as given (§10)
+    expect(page1).toContain('RACE'); // ID-4's label is ruleset.terminology.race upper-cased (§16.4), printed as given (§10)
     expect(page1).toContain('BranIronfell');
-    expect(page1).toContain('CHARACTERNAME');
+    expect(page1).toContain('CHARACTERSHEET'); // §16.4: the masthead right block; the name knocks out with no CHARACTER NAME label
     expect(page1).toContain('ATTHETABLE'); // §4.5: the tracking band prints blank, with its note
     expect(page1).toContain('Printedblank:thisPDFisasnapshot');
     expect(page1).toContain('123456'); // exhaustion squares numbered 1…6 (ruleset.character.exhaustionCap)
@@ -93,7 +93,7 @@ describe('C5.2 simple fixtures: a non-caster (2 pages) and a caster (3 pages)', 
     const r = await render(simple2024);
     expect(r.pageCount).toBe(3); // D6: page 3 exists because the payload has spells and slots
     const page1 = strip(r.text[0]!);
-    expect(page1).toContain('Species'); // 2024 terminology (§10), data-driven
+    expect(page1).toContain('SPECIES'); // 2024 terminology upper-cased (§16.4), data-driven
     expect(page1).toContain('78910'); // ruleset.character.exhaustionCap = 10 (§4.5)
     const page2 = strip(r.text[1]!);
     expect(page2).toContain('SPECIESTRAITS');
@@ -162,7 +162,7 @@ describe('release 1.6 layout revision (§4.1–§5.1, owner D16–D20, D33)', ()
 
   it('the 2014 stats row keeps the list layout: separate saves, passives and skills boxes (§4.2a)', async () => {
     const page1 = strip((await render(simple2014)).text[0]!);
-    expect(page1).toContain('ABILITYSCORES');
+    expect(page1).toContain('ABILITIES,SAVES&SKILLS'); // §16.4: the stats section header (IDIOM_LABELS.statsHeader)
     expect(page1).toContain('SAVINGTHROWS');
     expect(page1).toContain('PASSIVESCORES');
     expect(page1).toContain('SKILLS');
@@ -265,7 +265,10 @@ describe('C5.2 overflow: the 40-feature stress case, the 80-character name, iden
     expect(page2).toContain('sheetpage2of3');
     expect(page2).toContain('CLASSES&LEVEL');
     expect(page2).toContain(strip(full)); // the full value always appears somewhere in the PDF
-    expect(page2).toContain('5d10+5d8+5d8'); // the hit-dice pool truncated on page 1 prints in full too
+    // §16.3 re-mapped the hit-dice floor to 7 pt and the combat plate is wider: the pool now fits on
+    // page 1 well above the floor (measured 11 pt A4 / 11.5 pt Letter in the plate box; the old 52 pt
+    // box truncated at its 9 pt floor), so it earns no full-values entry — the full value still prints
+    expect(page1).toContain('5d10+5d8+5d8');
   });
 });
 

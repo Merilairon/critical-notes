@@ -368,7 +368,7 @@ describe('sentinel crawl: nothing DM-only reaches a player', () => {
     expect(res.headers.get('content-type')).toBe('application/pdf');
     const bytes = new Uint8Array(await res.arrayBuffer());
     const text = (await extractPdfText(bytes)).join('').replace(/\s+/g, '');
-    expect(text).toContain('CHARACTERNAME'); // control: the drawn text of these bytes is readable
+    expect(text).toContain('CHARACTERSHEET'); // control: the drawn text of these bytes is readable (§16.4 masthead label)
     // The sentinel in the GM-only notes (and every other DM-only marker) never reaches a player's export
     expect(text).not.toMatch(SENTINEL);
     expect(Buffer.from(bytes).toString('latin1')).not.toMatch(SENTINEL); // and the raw file carries no plaintext marker
