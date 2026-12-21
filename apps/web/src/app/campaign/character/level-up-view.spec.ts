@@ -176,3 +176,23 @@ describe('a multiclass plan', () => {
     expect(parsed.multiclass).toBeNull();
   });
 });
+
+describe('the "Replace one" swap (1.6.2, C7.6, D39)', () => {
+  it('planOf reads the offer tolerantly (absent reads as not offered)', () => {
+    expect(planOf(plan({ spellChoice: { ...plan()['spellChoice'] as object, knownReplace: true } })).spells.knownReplace).toBe(true);
+    expect(planOf(plan()).spells.knownReplace).toBe(false); // the fixture carries no key
+  });
+
+  it('payloadChoices sends the removal and folds the replacement into the known adds', () => {
+    const swap = payloadChoices({ ...emptyWizardChoices('class:bard|phb'), knownAdds: ['spell:a|phb'], knownRemove: 'spell:b|phb', knownReplaceWith: 'spell:c|phb' });
+    expect(swap['spellsKnownRemove']).toEqual(['spell:b|phb']);
+    expect(swap['spellsKnown']).toEqual(['spell:a|phb', 'spell:c|phb']); // the needed pick + the replacement
+    // A removal without a replacement sends no add; a replacement without a removal sends nothing
+    const bare = payloadChoices({ ...emptyWizardChoices('class:bard|phb'), knownRemove: 'spell:b|phb' });
+    expect(bare['spellsKnownRemove']).toEqual(['spell:b|phb']);
+    expect(bare['spellsKnown']).toBeUndefined();
+    const orphan = payloadChoices({ ...emptyWizardChoices('class:bard|phb'), knownReplaceWith: 'spell:c|phb' });
+    expect(orphan['spellsKnownRemove']).toBeUndefined();
+    expect(orphan['spellsKnown']).toBeUndefined();
+  });
+});

@@ -156,6 +156,8 @@ const levelUpChoicesInput = z.object({
   asi: z.array(z.object({ ability: z.string().max(10), amount: z.number().int().min(-10).max(10) })).max(6).optional(),
   cantrips: z.array(z.string().max(300)).max(20).optional(),
   spellsKnown: z.array(z.string().max(300)).max(100).optional(),
+  /** The "Replace one" swap (1.6.2, D39/C7.6): one uid, the known spell being replaced (the engine gates it). */
+  spellsKnownRemove: z.array(z.string().max(300)).max(1).optional(),
   spellsPrepared: z.array(z.string().max(300)).max(100).optional(),
   /** The wholesale prepared list of a level-locked caster (the engine refuses it for a restLong caster). */
   spellsPreparedSet: z.array(z.string().max(300)).max(100).optional(),

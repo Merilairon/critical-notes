@@ -391,6 +391,10 @@ export interface LevelUpChoices {
   readonly asi?: readonly { ability: string; amount: number }[];
   readonly cantrips?: readonly string[];
   readonly spellsKnown?: readonly string[];
+  /** The "Replace one" swap (1.6.2, D39/C7.6): one uid, the known spell being replaced — applied together
+   * with the `spellsKnown` adds; the engine gates it on the plan's offer and warns (D11) when the removed
+   * uid is not in the current known list. */
+  readonly spellsKnownRemove?: readonly string[];
   readonly spellsPrepared?: readonly string[];
   /** The WHOLESALE prepared list for a level-locked caster (C0.3 §7.2 `preparedSpellsChange: level`): the wizard's
    *  spell step edits the list in place (add and remove); the merge-style `spellsPrepared` stays for restLong casters. */
@@ -444,6 +448,9 @@ export interface LevelUpPlan {
     readonly list: readonly { uid: string; name: string; level: number }[];
     /** True for a level-locked prepared list: the wizard's spell step sends the WHOLE new list (`spellsPreparedSet`). */
     readonly preparedSet: boolean;
+    /** True when the "Replace one" swap sub-step is offered (1.6.2, D39/C7.6): a known-progression caster
+     * whose known count grows, under a ruleset that allows the swap — the wizard sends `spellsKnownRemove`. */
+    readonly knownReplace: boolean;
   };
   /** Multiclass entry: the prerequisite check result and the proficiencies-gained preview. */
   readonly multiclass: {

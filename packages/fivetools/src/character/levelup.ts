@@ -93,10 +93,16 @@ const emptyPlan = (errors: readonly BuildError[], warnings: readonly SheetWarnin
   subclassChoice: { required: false, options: [] },
   asiChoice: false,
   featChoice: null,
-  spellChoice: { classUid: null, cantrips: null, known: null, prepared: null, knownFixed: null, newSlots: null, pact: null, invocations: null, timing: null, list: [], preparedSet: false },
+  spellChoice: { classUid: null, cantrips: null, known: null, prepared: null, knownFixed: null, newSlots: null, pact: null, invocations: null, timing: null, list: [], preparedSet: false, knownReplace: false },
   multiclass: null,
   markers: [],
 });
+
+/** The known-count growth of one class level — the data condition of the "Replace one" swap offer (1.6.2,
+ * D39/C7.6): the new level's known count over the previous level's (out-of-range reads as 0). Shared by the
+ * plan's offer and the apply gate so the two can never disagree. */
+const knownGrows = (table: readonly number[] | null, classLevel: number): boolean =>
+  table != null && (table[classLevel - 1] ?? 0) > (table[classLevel - 2] ?? 0);
 
 /**
  * The choices the next level of `classUid` needs: the level's grants (features via the readers'
@@ -234,6 +240,9 @@ export function planLevelUp(sheet: CharacterSheet, classUid: string, content: Ch
     })),
     // A level-locked prepared list changes wholesale inside the wizard's spell step (spellsPreparedSet)
     preparedSet: timing === 'level' && prepared != null,
+    // The "Replace one" swap (1.6.2, D39/C7.6): a known-progression caster whose known count grows, under a
+    // ruleset that allows the swap — the ruleset constant is the edition rule's home, never an edition string.
+    knownReplace: ruleset.character.knownSpellSwapAtLevel && info.known != null && knownGrows(info.known, classLevel),
   };
   const featChoice = plan.featOffers.length
     ? { required: true, categories: [...new Set(plan.featOffers.flatMap((o) => o.categories))] }
@@ -340,6 +349,11 @@ export function applyLevelUp(sheet: CharacterSheet, choices: LevelUpChoices, con
   if (raw.spellsPreparedSet != null && preparedChangeOf(options.spellcasting, ruleset.character) !== 'level') {
     errors.push({ code: 'invalid-field', message: `${options.name}'s prepared list changes on a long rest; a level-up can only add to it`, field: 'choices.spellsPreparedSet' });
   }
+  // The "Replace one" removal (1.6.2, D39/C7.6): gated on the same offer the plan makes — a write that
+  // answers a sub-step the plan never offered is refused, exactly like spellsPreparedSet above.
+  if (raw.spellsKnownRemove != null && !(ruleset.character.knownSpellSwapAtLevel && knownGrows(options.spellcasting.known, classLevel))) {
+    errors.push({ code: 'invalid-field', message: `${options.name}'s known list has no replace-one swap at this level; a level-up can only add to it`, field: 'choices.spellsKnownRemove' });
+  }
   if (errors.length) return { sheet, errors, warnings };
 
   // Merge the choices into a new build (the build is the stored truth; the derived is recomputed).
@@ -377,6 +391,19 @@ export function applyLevelUp(sheet: CharacterSheet, choices: LevelUpChoices, con
 
   const spells = { ...(base.spells ?? {}) };
   if (raw.cantrips != null) spells.cantrips = mergeSpellList(spells.cantrips, raw.cantrips);
+  // The "Replace one" removal (1.6.2, D39/C7.6) applies together with the merge adds below. A removed uid
+  // that is not in the current known list is a rule finding, never a block (D11): the removal is a no-op
+  // and the warning rides the sheet with the answer.
+  if (raw.spellsKnownRemove != null) {
+    const remove = raw.spellsKnownRemove.filter(isStr);
+    const current = Array.isArray(spells.known) ? spells.known : [];
+    for (const uid of remove) {
+      if (!current.includes(uid)) {
+        warnings.push({ code: 'spell-known-remove-not-in-list', message: `${uid} is not in the known list; nothing was removed`, field: 'spells.known' });
+      }
+    }
+    spells.known = current.filter((u) => !remove.includes(u));
+  }
   if (raw.spellsKnown != null) spells.known = mergeSpellList(spells.known, raw.spellsKnown);
   if (raw.spellsPrepared != null) spells.prepared = mergeSpellList(spells.prepared, raw.spellsPrepared);
   // The gate ran above: a level-locked caster's whole list is replaced (the wizard's step edits in place)
@@ -426,10 +453,15 @@ export function applyLevelUp(sheet: CharacterSheet, choices: LevelUpChoices, con
   };
   const levelUpLog = [...(sheet.levelUpLog ?? []), entry];
 
+  // Apply-time findings (D11) ride the sheet like every validator warning: they join the derived snapshot
+  // the level-up stores — the server persists result.sheet.derived as-is, warnings included.
+  const rideWarnings = warnings.length ? [...warnings, ...validation.warnings] : validation.warnings;
+  const derived = warnings.length ? { ...validation.sheet.derived, warnings: rideWarnings } : validation.sheet.derived;
+
   return {
-    sheet: { build, derived: validation.sheet.derived, levelUpLog },
+    sheet: { build, derived, levelUpLog },
     errors: [],
-    warnings: validation.warnings,
+    warnings: rideWarnings,
   };
 }
 

@@ -21,6 +21,7 @@ let roanId = ''; // Fighter 3: the ability-score level
 let emberId = ''; // Wizard 1: the subclass-and-spells level
 let ashId = ''; // Fighter 1: the 409 flow
 let vesId = ''; // Fighter 1: the draft
+let bardId = ''; // Bard 1 (R14-02): the "Replace one" swap
 
 /** A legal 2014 Fighter build (identifiers only; the same shape the engine's real-data tests use). */
 const fighter = (dex: number, level = 1) => ({
@@ -51,6 +52,21 @@ const wizard = () => ({
 });
 
 type SheetApi = { sheet: { revision: number; build: Record<string, unknown>; derived: Record<string, unknown>; concentration?: string } };
+
+/** A legal level-1 2014 Bard build (the R14-02 golden shape: 2 cantrips, 4 known) — the swap's anchor (C7.6). */
+const bard = () => ({
+  abilityMethod: 'standard' as const,
+  abilities: { str: 13, dex: 15, con: 14, int: 9, wis: 11, cha: 16 },
+  speciesUid: 'race:human|phb',
+  backgroundUid: 'background:acolyte|phb',
+  classes: [{ classUid: 'class:bard|phb', level: 1 }],
+  skills: ['insight', 'persuasion', 'deception'],
+  languages: ['common'],
+  spells: {
+    cantrips: ['spell:vicious mockery|phb', 'spell:light|phb'],
+    known: ['spell:charm person|phb', 'spell:healing word|phb', 'spell:sleep|phb', 'spell:thunderwave|phb'],
+  },
+});
 
 const wizardOf = async (page: Page, id: string) => {
   const dialog = page.getByRole('dialog', { name: /Level up/ });
@@ -92,6 +108,7 @@ test('seed: a 2014 campaign with a fighter for every level-up case, a wizard, an
   ashId = await make('Ash', fighter(14));
   vesId = await make('Ves', fighter(14));
   emberId = await make('Ember', wizard());
+  bardId = await make('Mar', bard());
 });
 
 test('the quiet level: a Fighter 1 to 2 walks exactly the three universal steps, and the summary matches the server', async () => {
@@ -553,4 +570,69 @@ test('the in-combat warning (C4.2): a running combat banners the wizard, warn-on
   await openWizard();
   await expect(dialog.getByText(/running combat/)).toHaveCount(0);
   await closeWizard();
+});
+
+test('the 2014 known caster replaces one known spell on the level-up (C7.6, D39)', async () => {
+  const { page } = shared;
+  const dialog = await wizardOf(page, bardId);
+  await dialog.getByRole('radio', { name: 'Advance in Bard' }).click();
+  await dialog.getByRole('button', { name: 'Next: Spells' }).click();
+  await expect(dialog).toContainText('· Spells');
+  // The known count grows 4 → 5: one new pick from the class list
+  const known = dialog.locator('fieldset', { hasText: 'Spells known' });
+  await expect(known).toContainText('Spells known — pick 1');
+  await known.getByRole('checkbox', { name: 'Detect Magic', exact: true }).check();
+  await expect(known).toContainText('1 of 1 picked');
+  // The "Replace one" sub-step is offered (D39): pick the known spell, then its replacement
+  const swap = dialog.locator('fieldset', { hasText: 'Replace one' });
+  await expect(swap).toBeVisible();
+  await swap.getByLabel('Spell to replace').selectOption({ label: 'Sleep' });
+  await swap.getByLabel('Replacement spell').selectOption({ label: 'Silent Image' });
+  await dialog.getByRole('button', { name: 'Next: Hit points' }).click();
+  await dialog.getByRole('radio', { name: /Average/ }).click();
+  await dialog.getByRole('button', { name: 'Next: Summary' }).click();
+  await dialog.getByRole('button', { name: 'Confirm level 2' }).click();
+  await expect(dialog).toHaveCount(0);
+  // The server's sheet: Sleep is gone, the pick and the replacement landed, the count is the level-2 row
+  const after = await api<SheetApi>(page, 'GET', `/api/campaigns/${cid}/pages/${bardId}/sheet`);
+  const known_ = (after.sheet.build as { spells: { known: string[] } }).spells.known;
+  expect(known_).toHaveLength(5);
+  expect(known_).not.toContain('spell:sleep|phb');
+  expect(known_).toContain('spell:detect magic|phb');
+  expect(known_).toContain('spell:silent image|phb');
+  // No count finding rides: the swap kept the count honest (D11 — a finding would ride, not block)
+  const warnings = (after.sheet.derived as { warnings?: { code?: string }[] }).warnings ?? [];
+  expect(warnings.some((w) => w.code === 'spell-known-over' || w.code === 'spell-known-missing')).toBe(false);
+  // The sheet shows the new list (the paragraph that carries the "Known:" label, not the label span itself)
+  const sheet = page.locator('cn-character-sheet');
+  await expect(sheet.locator('p', { hasText: 'Known:' })).toContainText('Silent Image');
+  await expect(sheet.locator('p', { hasText: 'Known:' })).not.toContainText('Sleep');
+  await expect(sheet.getByText('Bard 2 · Acolyte · Human')).toBeVisible();
+});
+
+test('the phone swap sub-step keeps every target 44 px and never scrolls sideways (C7.6)', async ({ browser }) => {
+  const context = await browser.newContext({ baseURL: baseUrl(), viewport: { width: 390, height: 844 } });
+  const phone = await context.newPage();
+  // This test's own level-1 bard: the desktop swap test above leaves the shared page sitting on Mar with a
+  // pending debounced autosave, and a peer write on the same character would stale this page mid-dialog
+  const id = (
+    await api<{ page: { id: string } }>(phone, 'POST', `/api/campaigns/${cid}/characters`, { title: 'Mira', build: bard() })
+  ).page.id;
+  await phone.goto(`/c/${cid}/p/${id}`);
+  const sheet = phone.locator('cn-character-sheet');
+  await sheet.locator('details', { hasText: 'Character sheet' }).locator('summary').click();
+  await sheet.getByRole('button', { name: 'Level up' }).click();
+  const dialog = phone.getByRole('dialog', { name: /Level up/ });
+  await dialog.getByRole('radio', { name: 'Advance in Bard' }).click();
+  await dialog.getByRole('button', { name: 'Next: Spells' }).click();
+  const swap = dialog.locator('fieldset', { hasText: 'Replace one' });
+  await expect(swap).toBeVisible();
+  await swap.getByLabel('Spell to replace').selectOption({ label: 'Sleep' });
+  await expect(swap.getByLabel('Replacement spell')).toBeVisible();
+  await expectNoSidewaysScroll(phone, 'level-up swap');
+  expect(await smallTargets(phone), 'targets swap').toEqual([]);
+  expect(await smallFields(phone), 'fields swap').toEqual([]);
+  await phone.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await context.close();
 });

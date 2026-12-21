@@ -255,6 +255,38 @@ const draftKeyOf = (pageId: string): string => `cn-lvl-${pageId}`;
                   <p class="mt-1 text-sm text-muted">{{ choices().knownAdds.length }} of {{ knownNeed() }} picked</p>
                 </fieldset>
               }
+              @if (knownReplaceOffered()) {
+                <!-- 1.6.2 (C7.6, D39): the optional "Replace one" sub-step — pick one known spell, then its
+                     replacement from the same filtered list (design §5.2's decided shape). -->
+                <fieldset class="mt-2">
+                  <legend class="text-sm text-muted">Replace one (optional — the known list changes only at level-up)</legend>
+                  <div class="mt-1 flex flex-wrap items-end gap-x-3 gap-y-2">
+                    <label class="flex min-h-[44px] flex-col justify-center gap-1 text-sm">
+                      <span class="text-muted">Spell to replace</span>
+                      <select class="cn-input min-h-[44px]" [value]="choices().knownRemove ?? ''" (change)="setKnownRemove($any($event.target).value)" aria-label="Spell to replace">
+                        <option value="">— none —</option>
+                        @for (uid of currentKnown(); track uid) {
+                          <option [value]="uid">{{ spellNameOf(uid) }}</option>
+                        }
+                      </select>
+                    </label>
+                    @if (choices().knownRemove) {
+                      <label class="flex min-h-[44px] flex-col justify-center gap-1 text-sm">
+                        <span class="text-muted">Replacement</span>
+                        <select class="cn-input min-h-[44px]" [value]="choices().knownReplaceWith ?? ''" (change)="setKnownReplaceWith($any($event.target).value)" aria-label="Replacement spell">
+                          <option value="">— pick —</option>
+                          @for (s of replaceOptions(); track s.uid) {
+                            <option [value]="s.uid">{{ s.name }}</option>
+                          }
+                        </select>
+                      </label>
+                    }
+                  </div>
+                  @if (choices().knownRemove && !choices().knownReplaceWith) {
+                    <p class="mt-1 text-sm text-muted">No replacement picked — the known list loses one spell (the count warning rides the sheet).</p>
+                  }
+                </fieldset>
+              }
               @if (preparedWhole() != null) {
                 <fieldset class="mt-2">
                   <legend class="text-sm text-muted">Prepared spells — the whole list, {{ preparedTotal() }} (this list changes only at level-up)</legend>
@@ -496,6 +528,12 @@ export class LevelUp {
   });
   protected readonly cantripNeed = computed(() => (this.plan()?.spells.cantrips ?? 0) - this.currentCounts().cantrips);
   protected readonly knownNeed = computed(() => (this.plan()?.spells.known ?? 0) - this.currentCounts().known);
+  /** The stored known list — the swap's "spell to replace" options (a tolerant read of the build). */
+  protected readonly currentKnown = computed(() => list(rec(this.build()['spells'])['known']).map(str).filter(Boolean));
+  /** The "Replace one" sub-step is offered (1.6.2, D39/C7.6) — the engine plan's word, never a UI guess. */
+  protected readonly knownReplaceOffered = computed(() => this.plan()?.spells.knownReplace ?? false);
+  /** The replacement offering: the same filtered class list, minus the spells already known. */
+  protected readonly replaceOptions = computed(() => this.spellOptions(99).filter((s) => !this.currentKnown().includes(s.uid)));
   protected readonly preparedNeed = computed(() => (this.plan()?.spells.prepared ?? 0) - this.currentCounts().prepared);
   protected readonly preparedWhole = computed<string[] | null>(() => this.choices().preparedWhole);
   protected readonly preparedTotal = computed(() => this.plan()?.spells.prepared ?? 0);
@@ -623,6 +661,15 @@ export class LevelUp {
       return c;
     });
     this.scheduleDraft();
+  }
+
+  /** The "Replace one" swap picks (1.6.2, D39/C7.6): changing the removed spell resets the replacement. */
+  protected setKnownRemove(uid: string) {
+    this.patch({ knownRemove: uid || null, knownReplaceWith: null });
+  }
+
+  protected setKnownReplaceWith(uid: string) {
+    this.patch({ knownReplaceWith: uid || null });
   }
 
   protected addPrepared(uid: string, on: boolean) {

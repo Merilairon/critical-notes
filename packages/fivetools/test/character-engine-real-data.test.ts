@@ -246,4 +246,134 @@ describe.skipIf(!hasData)('the build validator against the real clone', () => {
     expect(plan.featChoice).toEqual({ required: true, categories: ['EB'] });
     expect(plan.asiChoice).toBe(false); // 2024: the boon replaces the ASI
   });
+
+  describe('the "Replace one" known-spell swap (1.6.2, C7.6, D39)', () => {
+    // The R14-02 golden bard's build (Human + Acolyte, the same scores and picks) — the swap's anchor.
+    const KNOWN = ['spell:charm person|phb', 'spell:healing word|phb', 'spell:sleep|phb', 'spell:thunderwave|phb'];
+    const bardBuild = (level: number): CharacterBuild => ({
+      abilityMethod: 'standard',
+      abilities: { str: 13, dex: 15, con: 14, int: 9, wis: 11, cha: 16 },
+      speciesUid: 'race:human|phb',
+      backgroundUid: 'background:acolyte|phb',
+      classes: [{ classUid: 'class:bard|phb', level }],
+      skills: ['insight', 'persuasion', 'deception'],
+      languages: ['common'],
+      spells: { cantrips: ['spell:vicious mockery|phb', 'spell:light|phb'], known: [...KNOWN] },
+      ...(level > 1 ? { hpMethod: Array.from({ length: level - 1 }, (_, i) => ({ level: i + 2, method: 'average' as const })) } : {}),
+    });
+    const knownOf = (sheet: CharacterSheet): string[] => (sheet.build.spells as { known: string[] }).known;
+
+    it('the plan offers the swap for a 2014 known caster whose known count grows (R14-02 bard 1→2: 4 → 5)', () => {
+      const plan = planLevelUp(sheetOf(bardBuild(1)), 'class:bard|phb', content, RULESET_2014);
+      expect(plan.errors).toEqual([]);
+      expect(plan.spellChoice.known).toBe(5); // the real progression row
+      expect(plan.spellChoice.knownReplace).toBe(true);
+    });
+
+    it('the plan withholds the swap when the known count does not grow (bard 11→12: 15 → 15)', () => {
+      const plan = planLevelUp(sheetOf(bardBuild(11)), 'class:bard|phb', content, RULESET_2014);
+      expect(plan.errors).toEqual([]);
+      expect(plan.spellChoice.known).toBe(15); // the real progression row is flat here
+      expect(plan.spellChoice.knownReplace).toBe(false);
+    });
+
+    it('the plan withholds the swap outside 2014 and for casters without a known progression', () => {
+      // 2024: the ruleset constant is false — and the XPHB bard carries no known progression at all
+      const modern = planLevelUp(
+        sheetOf({ abilities: { str: 8, dex: 14, con: 14, int: 10, wis: 12, cha: 16 }, classes: [{ classUid: 'class:bard|xphb', level: 1 }], skills: ['acrobatics', 'history', 'persuasion'] }, RULESET_2024),
+        'class:bard|xphb',
+        content,
+        RULESET_2024,
+      );
+      expect(modern.errors).toEqual([]);
+      expect(modern.spellChoice.knownReplace).toBe(false);
+      // 2014 knownFixed caster (the R14-12 wizard): the book is not a known list
+      const wizard = planLevelUp(
+        sheetOf({
+          abilityMethod: 'standard',
+          abilities: { str: 9, dex: 14, con: 15, int: 16, wis: 13, cha: 11 },
+          speciesUid: 'race:human|phb',
+          backgroundUid: 'background:acolyte|phb',
+          classes: [{ classUid: 'class:wizard|phb', level: 1 }],
+          skills: ['arcana', 'history'],
+          languages: ['common'],
+          spells: { cantrips: ['spell:fire bolt|phb', 'spell:mage hand|phb', 'spell:light|phb'], known: [], prepared: ['spell:magic missile|phb', 'spell:shield|phb', 'spell:sleep|phb', 'spell:detect magic|phb'] },
+        }),
+        'class:wizard|phb',
+        content,
+        RULESET_2014,
+      );
+      expect(wizard.errors).toEqual([]);
+      expect(wizard.spellChoice.knownReplace).toBe(false);
+    });
+
+    it('the swap applies: the known list loses one, gains the replacement, the count matches the new level', () => {
+      const up = applyLevelUp(
+        sheetOf(bardBuild(1)),
+        {
+          classUid: 'class:bard|phb',
+          hp: { method: 'average' },
+          spellsKnown: ['spell:detect magic|phb', 'spell:silent image|phb'], // the needed pick + the replacement
+          spellsKnownRemove: ['spell:sleep|phb'],
+        },
+        content,
+        RULESET_2014,
+      );
+      expect(up.errors, JSON.stringify(up.errors)).toEqual([]);
+      expect(knownOf(up.sheet)).toEqual(['spell:charm person|phb', 'spell:healing word|phb', 'spell:thunderwave|phb', 'spell:detect magic|phb', 'spell:silent image|phb']);
+      expect(knownOf(up.sheet)).toHaveLength(5); // 4 − 1 removed + 2 added = the level-2 count
+      // The re-derived sheet carries no count finding: the swap kept the count honest
+      expect(up.warnings.some((w) => w.code === 'spell-known-over' || w.code === 'spell-known-missing')).toBe(false);
+    });
+
+    it('an illegal removal warns and stays a warning (D11): the write lands, the finding rides the sheet', () => {
+      const up = applyLevelUp(
+        sheetOf(bardBuild(1)),
+        { classUid: 'class:bard|phb', hp: { method: 'average' }, spellsKnown: ['spell:detect magic|phb'], spellsKnownRemove: ['spell:fireball|phb'] },
+        content,
+        RULESET_2014,
+      );
+      expect(up.errors, JSON.stringify(up.errors)).toEqual([]); // warn-only: never blocked
+      expect(up.warnings.some((w) => w.code === 'spell-known-remove-not-in-list')).toBe(true);
+      // It rides the stored derived snapshot, not just the answer
+      expect(up.sheet.derived.warnings.some((w) => w.code === 'spell-known-remove-not-in-list')).toBe(true);
+      // The removal was a no-op; the add landed: 4 + 1 = the level-2 count, nothing lost
+      expect(knownOf(up.sheet)).toHaveLength(5);
+      expect(knownOf(up.sheet)).toContain('spell:detect magic|phb');
+      expect(knownOf(up.sheet)).toContain('spell:sleep|phb');
+    });
+
+    it('the gate refuses a removal the plan never offered (invalid-field, like spellsPreparedSet)', () => {
+      const refused = (up: { errors: readonly { code: string; field?: string }[] }) =>
+        up.errors.some((e) => e.code === 'invalid-field' && e.field === 'choices.spellsKnownRemove');
+      // 2024: the ruleset allows no swap
+      const modern = applyLevelUp(
+        sheetOf({ abilities: { str: 8, dex: 14, con: 14, int: 10, wis: 12, cha: 16 }, classes: [{ classUid: 'class:bard|xphb', level: 1 }], skills: ['acrobatics', 'history', 'persuasion'] }, RULESET_2024),
+        { classUid: 'class:bard|xphb', hp: { method: 'average' }, spellsKnownRemove: ['spell:sleep|phb'] },
+        content,
+        RULESET_2024,
+      );
+      expect(refused(modern)).toBe(true);
+      // 2014 knownFixed caster: no known progression, no swap
+      const wizard = applyLevelUp(
+        sheetOf({
+          abilityMethod: 'standard',
+          abilities: { str: 9, dex: 14, con: 15, int: 16, wis: 13, cha: 11 },
+          speciesUid: 'race:human|phb',
+          backgroundUid: 'background:acolyte|phb',
+          classes: [{ classUid: 'class:wizard|phb', level: 1 }],
+          skills: ['arcana', 'history'],
+          languages: ['common'],
+          spells: { cantrips: ['spell:fire bolt|phb', 'spell:mage hand|phb', 'spell:light|phb'], known: [], prepared: ['spell:magic missile|phb', 'spell:shield|phb', 'spell:sleep|phb', 'spell:detect magic|phb'] },
+        }),
+        { classUid: 'class:wizard|phb', hp: { method: 'average' }, spellsKnownRemove: ['spell:sleep|phb'] },
+        content,
+        RULESET_2014,
+      );
+      expect(refused(wizard)).toBe(true);
+      // 2014 bard at a no-growth level (11→12)
+      const flat = applyLevelUp(sheetOf(bardBuild(11)), { classUid: 'class:bard|phb', hp: { method: 'average' }, spellsKnownRemove: ['spell:sleep|phb'] }, content, RULESET_2014);
+      expect(refused(flat)).toBe(true);
+    });
+  });
 });

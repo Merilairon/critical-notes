@@ -86,6 +86,9 @@ export interface CharacterRules {
   readonly multiclassPrerequisiteScore: number | null;
   /** Spell-list change timing assumed for classes whose data carries none (2014). */
   readonly defaultPreparedChange: 'restLong' | 'level' | null;
+  /** Whether a known-progression caster may replace one known spell when the known count grows on a level-up
+   * (1.6.2, D39/C7.6): 2014 yes (Bard/Sorcerer/Ranger/Warlock), 2024 no (level-locked lists grow only). */
+  readonly knownSpellSwapAtLevel: boolean;
   /** Highest exhaustion level of the ruleset's exhaustion model. */
   readonly exhaustionCap: number;
 
@@ -307,6 +310,8 @@ export const classicCharacterRules: CharacterRules = {
   multiclassPrerequisites: 'classRequirements',
   multiclassPrerequisiteScore: null,
   defaultPreparedChange: 'restLong',
+  // PHB class spellcasting sections: a known caster may replace one known spell on a level-up.
+  knownSpellSwapAtLevel: true,
   exhaustionCap: EXHAUSTION_CAPS.levels6,
   abilityModifier,
   proficiencyBonus,
@@ -365,6 +370,8 @@ export const modernCharacterRules: CharacterRules = {
   multiclassPrerequisites: 'primaryAbilities',
   multiclassPrerequisiteScore: 13,
   defaultPreparedChange: null,
+  // XPHB: the level-locked lists grow on a level-up; no replace-one swap (D39 scopes the swap to 2014).
+  knownSpellSwapAtLevel: false,
   exhaustionCap: EXHAUSTION_CAPS.d20Penalty,
   abilityModifier,
   proficiencyBonus,

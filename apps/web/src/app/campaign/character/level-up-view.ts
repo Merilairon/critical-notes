@@ -39,6 +39,8 @@ export interface LevelUpPlanDto {
     readonly timing: string | null;
     readonly list: readonly { uid: string; name: string; level: number }[];
     readonly preparedSet: boolean;
+    /** The "Replace one" swap sub-step is offered (1.6.2, D39/C7.6) — the engine's offer, read tolerantly. */
+    readonly knownReplace: boolean;
   };
   readonly multiclass:
     | {
@@ -121,6 +123,7 @@ export function planOf(raw: unknown): LevelUpPlanDto {  const r = rec(raw);
         return { uid: str(o['uid']), name: str(o['name']), level: num(o['level']) ?? 0 };
       }),
       preparedSet: bool(sc['preparedSet']),
+      knownReplace: bool(sc['knownReplace']),
     },
     multiclass: Object.keys(mc).length
       ? {
@@ -217,6 +220,9 @@ export interface WizardChoices {
   featScores: { ability: string; amount: number }[];
   cantrips: string[];
   knownAdds: string[];
+  /** The "Replace one" swap (1.6.2, D39/C7.6): the known spell being replaced, and its replacement. */
+  knownRemove: string | null;
+  knownReplaceWith: string | null;
   preparedWhole: string[] | null;
   preparedAdds: string[];
   invocations: string[];
@@ -239,6 +245,8 @@ export function emptyWizardChoices(classUid: string): WizardChoices {
     featScores: [],
     cantrips: [],
     knownAdds: [],
+    knownRemove: null,
+    knownReplaceWith: null,
     preparedWhole: null,
     preparedAdds: [],
     invocations: [],
@@ -273,6 +281,11 @@ export function payloadChoices(choices: WizardChoices): Record<string, unknown> 
   if (choices.featUid) out['feat'] = { uid: choices.featUid, ...(choices.featScores.length ? { scores: choices.featScores } : {}) };
   if (choices.cantrips.length) out['cantrips'] = choices.cantrips;
   if (choices.knownAdds.length) out['spellsKnown'] = choices.knownAdds;
+  // The "Replace one" swap (1.6.2, D39/C7.6): the removal rides beside the adds; the replacement joins them.
+  if (choices.knownRemove) {
+    out['spellsKnownRemove'] = [choices.knownRemove];
+    if (choices.knownReplaceWith) out['spellsKnown'] = [...((out['spellsKnown'] as string[] | undefined) ?? []), choices.knownReplaceWith];
+  }
   if (choices.preparedWhole != null) out['spellsPreparedSet'] = choices.preparedWhole;
   else if (choices.preparedAdds.length) out['spellsPrepared'] = choices.preparedAdds;
   if (choices.invocations.length) out['invocations'] = choices.invocations;
