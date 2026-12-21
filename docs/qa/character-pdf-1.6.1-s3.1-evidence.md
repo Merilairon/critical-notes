@@ -120,3 +120,22 @@ D4 confirmed intended. Conditions applied to this note: (1) D2 parenthetical cor
 notes: report.json verdict fields (auditability); the spec's "page 4+" continuation phrasing vs the
 tested emit order (main → page-1-overflow continuation → bands → spellcasting, identical in 1.6.0
 and 1.6.1 and golden-tested in both) — one-line errata candidate.
+
+## Owner decisions (2026-12-21)
+
+The owner ruled on the two gating defects and the two fixture caveats:
+
+- **D1 — fix before tag.** A `fonts.ts` fix task (correct the CFF header offSize + the un-remapped
+  local-subr calls, or an equivalent approach per its own proposal) runs with its own review cycle
+  before `v1.6.1` is tagged; a visual-render CI check is to be added regardless of the outcome.
+- **D2 — widen the Damage column.** The owner approved a narrow §16.4 spec errata widening the
+  ATTACKS Damage column fraction (currently 0.20) — signed by the Legal Compliance Checker and the
+  Game Designer before implementation — over the reduce-padding / lower-floor / full-values
+  alternatives.
+- **Fixture expertise — intended.** `longClassLine2014`'s acrobatics/stealth revert to 13 (rogue
+  Expertise: +3 dex + 2×5 proficiency); the rules-consistency guard test gains an explicit expertise
+  carve-out, and the payload's inability to model expertise is recorded as a backlog item (modelling
+  it would be a schema change, out of 1.6.1 scope).
+- **Attack strings — corrected.** The fixture attack strings are corrected to their own rules math:
+  stress40 Mace `+3` / `1d6+0 bludgeoning` (str +0, proficiency +3); `longClassLine2014` Shortsword
+  `1d6+3 piercing` (finesse dex +3; its `+8` bonus was already correct).
