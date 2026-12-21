@@ -157,6 +157,17 @@ The owner ruled on the two gating defects and the two fixture caveats:
 - **Attack strings — corrected.** The fixture attack strings are corrected to their own rules math:
   stress40 Mace `+3` / `1d6+0 bludgeoning` (str +0, proficiency +3); `longClassLine2014` Shortsword
   `1d6+3 piercing` (finesse dex +3; its `+8` bonus was already correct).
+- **Defect round 2 (2026-12-21, after the code review and the security review both returned FAIL).**
+  The owner ruled on four further items: (1) expertise encoded via the `build.skills` ':expertise'
+  suffix — `view.ts` already parses it and draws the §3.3 ring, so the marker matches the doubled
+  total; the guard derives proficiency from the suffix and the per-fixture carve-out is removed
+  (the earlier 'payload cannot model expertise' premise was wrong; the builder producing suffix
+  strings is the backlog item); (2) `simple2024`'s Quarterstaff corrected to `+1` /
+  `1d6-1 bludgeoning` (str 8, PB 2, strength-based); (3) the pre-existing superlinear `wrapPieces`
+  hard-break (security MED F-1.6.1-1) fixed before tag via a binary-search prefix fit; (4) the
+  restyle-introduced page-3 spell-list heading §8 scan bypass (security LOW F-1.6.1-2) fixed before
+  tag by routing the heading through `log.pieces`. Implemented in `4379715`; the D1 gate walker
+  rewrite (code-review MED) in `aca7cbc`.
 
 **Record correction (2026-12-21).** The D1 root-cause attribution originally recorded in this note
 (`fonts.ts`) was wrong: the CFF subsetting that produces the broken stream runs inside the installed
@@ -168,3 +179,16 @@ buckets keyed to the last pushed FD), not a missing operand remap. Commit attrib
 (`01ba876`) — but `git diff v1.6.0 840ca39 -- apps/server/src/pdf/` is empty, so every 1.6.0
 comparison in this note ran against genuine 1.6.0 PDF code and stands. The 'shipped in 1.6.0'
 conclusion is confirmed (byte-identical embedded CFF stream in a v1.6.0-tag render).
+
+**Resolution status (2026-12-21).** D2: erratum signed narrow by both rows (fractions pinned
+0 / 0.34 / 0.49 / 0.75 / 1), implemented in `87fcf64` with a regression test that fails on the old
+geometry; spec §16.4/§16.10 and the legal review record updated (`d5fb01b`). D1: owner approved the
+carried `@pdf-lib/fontkit` patch; implemented in `16eed4a` + `71329d9` (structural gate + cjk in the
+determinism list), gate walker rewritten to true Type2 semantics in `aca7cbc` after code review;
+host-tool evidence: 8/8 glyphs render in poppler + Ghostscript with zero errors, embedded CFF stream
+sha256 `59804a93d2bf…` exactly matching the pre-implementation simulation, all non-CJK fixtures
+byte-identical. Defect round 2 (`4379715`): `wrapPieces` binary search (F-1.6.1-1), page-3 heading
+§8 scan (F-1.6.1-2), expertise suffix encoding, Quarterstaff correction — byte-identity proof across
+the 32-cell matrix (24 cells identical; only the 8 intended fixture-change cells differ). Re-review
+by both rows and the S3.1 evidence re-run are in progress; this note is updated with the re-run
+results when they land.
