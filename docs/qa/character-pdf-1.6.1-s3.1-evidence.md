@@ -56,7 +56,7 @@ claims live in this note only, minor auditability gap noted by QA.)
 ## Defects and observations (filed per plan: back to S2 / owner decision)
 
 - **D1 — DEFECT, pre-existing (not an S2 regression): CJK glyphs render as tofu in real viewers.**
-  `cjkAndUncovered2014` page 1: the masthead name 龍裔法師·稲妻の雷 renders as 8 tofu boxes in poppler
+  `cjkAndUncovered2014` page 1: the masthead name 龍裔法師·稻妻の雷 renders as 8 tofu boxes in poppler
   (footer page label also tofu); Ghostscript renders 7/8 with the final 雷 as .notdef. Root cause —
   **attribution corrected 2026-12-21 by the fix investigation** (record correction below): the broken
   CFF is produced inside the installed dependency `@pdf-lib/fontkit@1.1.1` (`CFFSubset`, driven by
@@ -180,15 +180,28 @@ buckets keyed to the last pushed FD), not a missing operand remap. Commit attrib
 comparison in this note ran against genuine 1.6.0 PDF code and stands. The 'shipped in 1.6.0'
 conclusion is confirmed (byte-identical embedded CFF stream in a v1.6.0-tag render).
 
-**Resolution status (2026-12-21).** D2: erratum signed narrow by both rows (fractions pinned
+**Resolution status (2026-12-21) — FINAL.** D2: erratum signed narrow by both rows (fractions pinned
 0 / 0.34 / 0.49 / 0.75 / 1), implemented in `87fcf64` with a regression test that fails on the old
 geometry; spec §16.4/§16.10 and the legal review record updated (`d5fb01b`). D1: owner approved the
 carried `@pdf-lib/fontkit` patch; implemented in `16eed4a` + `71329d9` (structural gate + cjk in the
-determinism list), gate walker rewritten to true Type2 semantics in `aca7cbc` after code review;
-host-tool evidence: 8/8 glyphs render in poppler + Ghostscript with zero errors, embedded CFF stream
-sha256 `59804a93d2bf…` exactly matching the pre-implementation simulation, all non-CJK fixtures
-byte-identical. Defect round 2 (`4379715`): `wrapPieces` binary search (F-1.6.1-1), page-3 heading
-§8 scan (F-1.6.1-2), expertise suffix encoding, Quarterstaff correction — byte-identity proof across
-the 32-cell matrix (24 cells identical; only the 8 intended fixture-change cells differ). Re-review
-by both rows and the S3.1 evidence re-run are in progress; this note is updated with the re-run
-results when they land.
+determinism list), gate walker rewritten to true Type2 semantics in `aca7cbc` after code review.
+Defect round 2 (`4379715`): `wrapPieces` binary search (F-1.6.1-1), page-3 heading §8 scan
+(F-1.6.1-2), expertise suffix encoding, Quarterstaff correction. D5 (filed by the S3.2 auditor,
+owner decision fix-before-tag): face-aware measurement in `cd18b6a` — noto-kind pieces now measured
+with the Noto face; the CJK footer label overflow (17.05 pt past the right margin) is closed.
+Reviews: code reviewer **PASS** (re-review + D5 delta, tests proven non-vacuous pre-fix); security
+S4.2 **PASS** (report + D5 addendum in [../security/g61-pdf-renderer-1.6.1.md](../security/g61-pdf-renderer-1.6.1.md)).
+
+**Final evidence re-run (2026-12-21, on the D5-fixed tree `67abbd3`; renderer code unchanged at
+`5cd1f07`).** All 32 cells PASS: page counts per expectations, determinism 32/32 in-process +
+32/32 cross-process `cmp`, < 1 MB (max 83,699 B), pdffonts only the embedded OFL subsets with zero
+poppler syntax errors, 4612 label checks 0 failures, warnings only the 4 cjk cells (2 emoji each),
+monochrome 94/94 pages. Visual: every page-1 attacks table prints all damage strings in full at the
+new fractions (D2 fixed); longClassLine2014 draws the §3.3 expertise rings next to totals 13;
+simple2024 reads `+1` / `1d6-1 bludgeoning`; the cjk masthead renders 8/8 real glyphs in poppler and
+Ghostscript with embedded CFF sha256 `59804a93d2bf…` exactly as simulated (D1 fixed); pixel-diff vs
+the original matrix shows 0 unexplained regions. D5 re-verified: right ink margin 19.2 pt →
+35.5–36.5 pt on all 8 cjk page-renders, footer label flush at the margin, masthead name at 17 pt
+untruncated; 28/28 non-CJK cells byte-identical. Evidence outside the repo: `/tmp/s3-evidence-final/`,
+`/tmp/s3-evidence-final-rerun/`, `/tmp/s3-evidence-final-d5/` (FINDINGS.md in each). The S3.2
+print/accessibility record is [character-pdf-1.6.1-s3.2-check.md](character-pdf-1.6.1-s3.2-check.md).
