@@ -207,7 +207,9 @@ export const stress40 = (descriptions: boolean, ruleset: '2014' | '2024' = '2014
       alignment: 'Neutral good',
       classDisplays: [{ name: 'Cleric', subclass: 'Life' }],
       hitDice: '5d8',
-      attacks: [{ name: 'Mace', bonus: '+4', damage: '1d6+2 bludgeoning', notes: '' }],
+      // str +0, proficiency +3 — attack strings corrected to the fixture's own rules math
+      // (owner decision 2026-12-21); bonus/damage stay payload-given free text per L5.
+      attacks: [{ name: 'Mace', bonus: '+3', damage: '1d6+0 bludgeoning', notes: '' }],
       equipment: [
         { name: 'Chain mail', count: 1 },
         { name: 'Mace', count: 1 },
@@ -316,7 +318,11 @@ export const longClassLine2014 = parse({
     abilities: { str: 15, dex: 16, con: 14, int: 10, wis: 12, cha: 8 },
     saves: { str: 7, dex: 8, con: 2, int: 0, wis: 1, cha: -1 },
     saveProficiency: { str: true, dex: true },
-    skills: { acrobatics: 8, stealth: 8 },
+    // Owner decision 2026-12-21: acrobatics/stealth carry rogue Expertise (double proficiency:
+    // +3 dex + 2×5 = 13). The payload schema has no expertise field — a backlog item, since
+    // modelling it would be a schema change — so the doubled total is stored here as payload-given
+    // snapshot data and the rules-consistency guard recognises the expertise carve-out explicitly.
+    skills: { acrobatics: 13, stealth: 13 },
     passives: { perception: 11, investigation: 10, insight: 11 },
     features: [{ name: 'Extra Attack', level: 5 }],
     playerName: 'Ash',
@@ -329,7 +335,9 @@ export const longClassLine2014 = parse({
       { name: 'Rogue', subclass: 'Assassin' },
     ],
     hitDice: '5d10 + 5d8 + 5d8',
-    attacks: [{ name: 'Shortsword', bonus: '+8', damage: '1d6+5 piercing', notes: 'finesse' }],
+    // finesse: dex +3 drives both the +8 bonus (already correct) and the damage
+    // (owner decision 2026-12-21: corrected from '1d6+5 piercing').
+    attacks: [{ name: 'Shortsword', bonus: '+8', damage: '1d6+3 piercing', notes: 'finesse' }],
     equipment: [{ name: 'Shortsword', count: 2 }],
     coins: { cp: 0, sp: 30, ep: 0, gp: 120, pp: 0 },
     armorProficiencies: [],

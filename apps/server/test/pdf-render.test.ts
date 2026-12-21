@@ -359,7 +359,16 @@ describe('golden fixtures are rules-consistent (guard, added 2026-12-21)', () =>
   // fixtures must be internally consistent or the sheet prints wrong numbers faithfully. Guard:
   // save = ability mod + PB when saveProficiency flags it; a carried skill total = governing mod
   // + PB when build.skills lists the skill; a passive = 10 + the carried total, else 10 + the
-  // governing mod (+ PB when the build lists the skill).
+  // governing mod (+ PB when the build lists the skill). Expertise (double PB) is recognised only
+  // through the explicit carve-out below.
+  //
+  // Expertise carve-out (owner decision 2026-12-21): longClassLine2014 is a rogue 5 whose
+  // acrobatics/stealth totals carry Expertise (double proficiency). The payload schema has no
+  // expertise field — a backlog item, since modelling it would be a schema change — so the fixture
+  // stores the doubled total as payload-given snapshot data and the guard recognises it here.
+  const EXPERTISE: Record<string, string[]> = {
+    longClassLine2014: ['acrobatics', 'stealth'],
+  };
   const mod = (s: number) => Math.floor((s - 10) / 2);
   const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
   const SKILL_ABILITY: Record<string, (typeof ABILITIES)[number]> = {
@@ -398,15 +407,20 @@ describe('golden fixtures are rules-consistent (guard, added 2026-12-21)', () =>
         const expected = mod(abilities[k]) + (saveProficiency[k] ? pb : 0);
         if (saves[k] !== expected) problems.push(`${k} save ${saves[k]} != ${expected}`);
       }
-      for (const [skill, total] of Object.entries(skills)) {
+      const skillExpected = (skill: string): number => {
         const ab = SKILL_ABILITY[skill]!;
-        const expected = mod(abilities[ab]) + (buildSkills.includes(skill) ? pb : 0);
+        const proficient = buildSkills.includes(skill);
+        const expertise = (EXPERTISE[name] ?? []).includes(skill);
+        if (expertise && !proficient) problems.push(`expertise skill ${skill} not listed in build.skills`);
+        return mod(abilities[ab]) + (proficient ? (expertise ? 2 * pb : pb) : 0);
+      };
+      for (const [skill, total] of Object.entries(skills)) {
+        const expected = skillExpected(skill);
         if (total !== expected) problems.push(`skill ${skill} ${total} != ${expected}`);
       }
       for (const [p, val] of Object.entries(passives)) {
-        const ab = SKILL_ABILITY[p]!;
         const carried = skills[p];
-        const expected = 10 + (carried ?? mod(abilities[ab]) + (buildSkills.includes(p) ? pb : 0));
+        const expected = 10 + (carried ?? skillExpected(p));
         if (val !== expected) problems.push(`passive ${p} ${val} != ${expected}`);
       }
       expect(problems, name).toEqual([]);
