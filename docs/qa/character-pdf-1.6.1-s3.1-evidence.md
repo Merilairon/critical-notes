@@ -202,6 +202,12 @@ simple2024 reads `+1` / `1d6-1 bludgeoning`; the cjk masthead renders 8/8 real g
 Ghostscript with embedded CFF sha256 `59804a93d2bf…` exactly as simulated (D1 fixed); pixel-diff vs
 the original matrix shows 0 unexplained regions. D5 re-verified: right ink margin 19.2 pt →
 35.5–36.5 pt on all 8 cjk page-renders, footer label flush at the margin, masthead name at 17 pt
-untruncated; 28/28 non-CJK cells byte-identical. Evidence outside the repo: `/tmp/s3-evidence-final/`,
-`/tmp/s3-evidence-final-rerun/`, `/tmp/s3-evidence-final-d5/` (FINDINGS.md in each). The S3.2
+untruncated; 28/28 non-CJK cells byte-identical. Evidence outside the repo: `/tmp/s3-evidence-final/`
+(full 32-cell matrix, pre-D5 tree) + `/tmp/s3-evidence-final-rerun/` (its cross-process rerun) +
+`/tmp/s3-evidence-final-d5/` (the 4 cjk cells re-run on the D5-fixed tree) +
+`/tmp/s3-evidence-final-d5-rerun/` (the post-D5 cross-process rerun; FINDINGS.md in each). Label
+checks: 4,612 over the full pre-D5 matrix, plus 508 over the post-D5 cjk re-run, 0 failures in both.
+Game Designer final QA: **PASS** (1,962 independent assertions, 0 failures; all attack strings
+verified against each fixture's own rules math; expertise rings match the doubled totals; D1/D5
+host-renderer proof independently replicated). The S3.2
 print/accessibility record is [character-pdf-1.6.1-s3.2-check.md](character-pdf-1.6.1-s3.2-check.md).
