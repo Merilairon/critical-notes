@@ -713,9 +713,11 @@ function planAttacksTracking(ctx: PageCtx, ops: Op[], view: PdfView, sections: C
   const rx = X0 + leftW + 16;
   sectionHeader(ops, X0, 470, leftW, PAGE1_LABELS.attacks);
   sectionHeader(ops, rx, 470, rightW, PAGE1_LABELS.atTheTable);
-  // attacks table: inverted header row (top y 487, h 14, filled K); columns at zone fractions 0/0.40/0.55/0.75/1
+  // attacks table: inverted header row (top y 487, h 14, filled K); columns at zone fractions
+  // 0/0.34/0.49/0.75/1 — D2 erratum (§16.10, signed by both rows 2026-12-21): Damage widened
+  // 0.20 → 0.26 at Name's expense (0.40 → 0.34) so damage strings print in full at the 8 pt base
   ops.push(fillRect(X0, 487, leftW, 14, 'k'));
-  const fracs = [0, 0.4, 0.55, 0.75, 1];
+  const fracs = [0, 0.34, 0.49, 0.75, 1];
   const colX = fracs.slice(0, 4).map((f) => X0 + f * leftW);
   const colW = [0, 1, 2, 3].map((c) => (fracs[c + 1]! - fracs[c]!) * leftW);
   ATTACK_COLUMNS.forEach((label, c) => {

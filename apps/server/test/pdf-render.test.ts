@@ -12,7 +12,7 @@ import { getRuleset } from '@cn/fivetools';
 import type { CharacterSheetPayload } from '@cn/shared';
 import { renderSheetPdf, PdfPagesRangeError, PDF_EPOCH, fixedLabelText } from '../src/pdf';
 import { fontCoverage } from '../src/pdf/fonts';
-import { SKILL_NAMES, SAVE_NAMES, PASSIVE_NAMES, ABILITY_NAMES } from '../src/pdf/view';
+import { SKILL_NAMES, SAVE_NAMES, PASSIVE_NAMES, ABILITY_NAMES, buildView } from '../src/pdf/view';
 import { extractPdfText } from './pdf-text';
 import {
   cjkAndUncovered2014,
@@ -194,6 +194,27 @@ describe('release 1.6 layout revision (§4.1–§5.1, owner D16–D20, D33)', ()
   it('the attacks table head reads BONUS / DC on both rulesets (§4.4, direction L5)', async () => {
     for (const sheet of [simple2014, simple2024]) {
       expect(strip((await render(sheet)).text[0]!)).toContain('BONUS/DC');
+    }
+  });
+
+  it('every fixture attack damage string prints in full on page 1, both paper sizes (D2 erratum §16.10)', async () => {
+    // S3.1 defect D2: the signed 0.20 Damage fraction truncated '1d6+2 bludgeoning' on A4 at the
+    // 7 pt floor with no recovery path (1.6.0 printed the full string on both sizes). The
+    // 2026-12-21 erratum (signed narrow by both QA rows) widened Damage 0.20 → 0.26 — zone
+    // fractions 0/0.34/0.49/0.75/1, the width taken from Name — so every fixture damage string
+    // must now print in full at the 8 pt base on both sizes.
+    const sheets = [
+      simple2014, simple2024, stress40(false), stress40(true),
+      longName2024, longClassLine2014, cjkAndUncovered2014, pactMulticlass2024,
+    ];
+    for (const size of ['a4', 'letter'] as const) {
+      for (const sheet of sheets) {
+        const page1 = strip((await render(sheet, { size })).text[0]!);
+        for (const a of buildView(sheet).attacks) {
+          if (a.damage === '') continue;
+          expect(page1, `${size} ${a.name} damage`).toContain(strip(a.damage));
+        }
+      }
     }
   });
 
