@@ -367,6 +367,13 @@ describe('D1 gate detecting power: the Type2 walker uses charstring semantics, n
     expect(problems.some((p) => p.includes('callsubr') && p.includes('out of range'))).toBe(true);
   });
 
+  it('reports a non-integer (fixed-16.16) call operand instead of crashing', () => {
+    // byte 255 fixed 0.5 (0x00008000 = 32768/65536) then callsubr: index 0.5 + bias 1131 — invalid
+    // Type2 for a call target; the gate must report the problem, not throw (code-review LOW).
+    const problems = checkType2Program(new Uint8Array([255, 0x00, 0x00, 0x80, 0x00, 10, 14]), ctx);
+    expect(problems.some((p) => p.includes('not an integer'))).toBe(true);
+  });
+
   it('detects an out-of-range callgsubr (byte 29 is the callgsubr operator, not a DICT longint)', () => {
     // shortint 500 then callgsubr: 500 + bias 107 = 607 ≥ 593 global subrs. The old walker consumed
     // byte 29 as a 5-byte DICT longint, so this range check was unreachable dead code.
@@ -610,21 +617,26 @@ describe('wrapPieces hard-break (security finding F-1.6.1-1, fixed 2026-12-21)',
   };
 
   it('hard-breaks at exactly the prefix the pre-fix linear scan found', () => {
+    // Single-kind ss3 words only: they form one chunk, so every width below the word's full width
+    // forces the hard-break path (lines.length > 1 pins that the changed code actually ran — a
+    // code-review LOW caught rows that never executed the search, e.g. noto pieces, which chunk
+    // per character and never hard-break).
     const words = [
       'A'.repeat(100),
       'Wilfrederick'.repeat(8),
       'Supercalifragilisticexpialidocious'.repeat(3),
-      '龍裔法師'.repeat(20),
       'fi'.repeat(50), // ligature-shaped Latin
       'AVATAR'.repeat(15), // kern pairs
     ];
     for (const word of words) {
       const pieces = classify(word, 'regular');
-      expect(pieces).toHaveLength(1); // single-kind words: one chunk, the hard-break path
+      expect(pieces).toHaveLength(1);
       const piece = pieces[0]!;
-      for (const maxWidth of [40, 120, 253.5]) {
-        const size = 8;
+      const size = 8;
+      const full = pieceWidth(piece, size);
+      for (const maxWidth of [40, 120, full * 0.5]) {
         const { lines } = wrapPieces([piece], maxWidth, size);
+        expect(lines.length, `${word.slice(0, 12)}… @${maxWidth}pt must hard-break`).toBeGreaterThan(1);
         const firstLine = lines[0]!.pieces.map((p) => p.text).join('');
         expect(firstLine.length, `${word.slice(0, 12)}… @${maxWidth}pt`).toBe(linearFit(piece, word, maxWidth, size));
       }

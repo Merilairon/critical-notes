@@ -325,6 +325,15 @@ function walkType2(
       if (operand === null) continue; // operand not on the simplified stack: skip, never false-fail
       const bias = subrBias(subrs.length);
       const index = operand + bias;
+      if (!Number.isInteger(index)) {
+        // a fractional fixed-16.16 operand (byte 255) is invalid Type2 for a call target — report,
+        // never crash (code-review LOW: subrs[107.5] would throw a TypeError and fail the suite
+        // loudly but without a problem report)
+        problems.push(
+          `${ctx.label}: call${isLocal ? 'subr' : 'gsubr'} operand ${operand} is not an integer — invalid Type2 call target`,
+        );
+        continue;
+      }
       if (index < 0 || index >= subrs.length) {
         problems.push(
           `${ctx.label}: call${isLocal ? 'subr' : 'gsubr'} operand ${operand} resolves to index ${index} ` +
