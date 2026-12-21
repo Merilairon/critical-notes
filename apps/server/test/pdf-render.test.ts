@@ -12,6 +12,7 @@ import { getRuleset } from '@cn/fivetools';
 import type { CharacterSheetPayload } from '@cn/shared';
 import { renderSheetPdf, PdfPagesRangeError, PDF_EPOCH, fixedLabelText } from '../src/pdf';
 import { fontCoverage } from '../src/pdf/fonts';
+import { classify, pieceWidth, wrapPieces, type Piece } from '../src/pdf/text';
 import { SKILL_NAMES, SAVE_NAMES, PASSIVE_NAMES, ABILITY_NAMES, buildView } from '../src/pdf/view';
 import { extractPdfText } from './pdf-text';
 import {
@@ -524,17 +525,9 @@ describe('golden fixtures are rules-consistent (guard, added 2026-12-21)', () =>
   // The renderer prints the stored snapshot and never re-derives a number (C5.2), so the golden
   // fixtures must be internally consistent or the sheet prints wrong numbers faithfully. Guard:
   // save = ability mod + PB when saveProficiency flags it; a carried skill total = governing mod
-  // + PB when build.skills lists the skill; a passive = 10 + the carried total, else 10 + the
-  // governing mod (+ PB when the build lists the skill). Expertise (double PB) is recognised only
-  // through the explicit carve-out below.
-  //
-  // Expertise carve-out (owner decision 2026-12-21): longClassLine2014 is a rogue 5 whose
-  // acrobatics/stealth totals carry Expertise (double proficiency). The payload schema has no
-  // expertise field — a backlog item, since modelling it would be a schema change — so the fixture
-  // stores the doubled total as payload-given snapshot data and the guard recognises it here.
-  const EXPERTISE: Record<string, string[]> = {
-    longClassLine2014: ['acrobatics', 'stealth'],
-  };
+  // + the proficiency its build.skills entry carries ('key' = PB, 'key:half' = ⌊PB/2⌋,
+  // 'key:expertise' = 2×PB — the suffix encoding view.ts parses for the §3.3 markers); a passive
+  // = 10 + the carried total, else 10 + the governing mod + the same proficiency.
   const mod = (s: number) => Math.floor((s - 10) / 2);
   const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
   const SKILL_ABILITY: Record<string, (typeof ABILITIES)[number]> = {
@@ -569,16 +562,26 @@ describe('golden fixtures are rules-consistent (guard, added 2026-12-21)', () =>
       const pb = pbRaw ?? 0;
       if (pbRaw === undefined) problems.push('proficiencyBonus missing');
       const buildSkills: string[] = f.build.skills ?? [];
+      // Proficiency per skill from the build.skills suffix encoding ('key' | 'key:half' |
+      // 'key:expertise' — parsed by view.ts for the §3.3 markers). Owner decision 2026-12-21,
+      // revised after code review: the payload models expertise after all; what does not exist
+      // yet is a producer (the builder/validator never emits suffix strings) — that is the
+      // backlog item, not a schema gap. The guard derives expectations from the suffix, so no
+      // per-fixture carve-out is needed and a suffix/total mismatch cannot hide.
+      const skillLevel = new Map<string, 'proficient' | 'half' | 'expertise'>();
+      for (const raw of buildSkills) {
+        const [key, level] = raw.split(':');
+        if (key) skillLevel.set(key, level === 'half' || level === 'expertise' ? level : 'proficient');
+      }
       for (const k of ABILITIES) {
         const expected = mod(abilities[k]) + (saveProficiency[k] ? pb : 0);
         if (saves[k] !== expected) problems.push(`${k} save ${saves[k]} != ${expected}`);
       }
       const skillExpected = (skill: string): number => {
         const ab = SKILL_ABILITY[skill]!;
-        const proficient = buildSkills.includes(skill);
-        const expertise = (EXPERTISE[name] ?? []).includes(skill);
-        if (expertise && !proficient) problems.push(`expertise skill ${skill} not listed in build.skills`);
-        return mod(abilities[ab]) + (proficient ? (expertise ? 2 * pb : pb) : 0);
+        const level = skillLevel.get(skill);
+        const bonus = level === 'expertise' ? 2 * pb : level === 'half' ? Math.floor(pb / 2) : level === 'proficient' ? pb : 0;
+        return mod(abilities[ab]) + bonus;
       };
       for (const [skill, total] of Object.entries(skills)) {
         const expected = skillExpected(skill);
@@ -591,5 +594,50 @@ describe('golden fixtures are rules-consistent (guard, added 2026-12-21)', () =>
       }
       expect(problems, name).toEqual([]);
     }
+  });
+});
+
+describe('wrapPieces hard-break (security finding F-1.6.1-1, fixed 2026-12-21)', () => {
+  // The pre-fix linear decrement re-measured every prefix from the top — O(n) shaping calls per
+  // hard-broken line, quadratic per word — so a schema-legal unbroken 100-char language/tool entry
+  // rendered in seconds (measured 12.6 s aggregate on a warn-only-saved sheet). The fix
+  // binary-searches the longest fitting prefix (the fitOneLine pattern). These tests pin the
+  // equivalence with the old linear scan and the termination/performance of the new search.
+  const linearFit = (piece: Piece, text: string, maxWidth: number, size: number): number => {
+    let fit = text.length;
+    while (fit > 1 && pieceWidth({ ...piece, text: text.slice(0, fit) }, size) > maxWidth) fit--;
+    return fit;
+  };
+
+  it('hard-breaks at exactly the prefix the pre-fix linear scan found', () => {
+    const words = [
+      'A'.repeat(100),
+      'Wilfrederick'.repeat(8),
+      'Supercalifragilisticexpialidocious'.repeat(3),
+      '龍裔法師'.repeat(20),
+      'fi'.repeat(50), // ligature-shaped Latin
+      'AVATAR'.repeat(15), // kern pairs
+    ];
+    for (const word of words) {
+      const pieces = classify(word, 'regular');
+      expect(pieces).toHaveLength(1); // single-kind words: one chunk, the hard-break path
+      const piece = pieces[0]!;
+      for (const maxWidth of [40, 120, 253.5]) {
+        const size = 8;
+        const { lines } = wrapPieces([piece], maxWidth, size);
+        const firstLine = lines[0]!.pieces.map((p) => p.text).join('');
+        expect(firstLine.length, `${word.slice(0, 12)}… @${maxWidth}pt`).toBe(linearFit(piece, word, maxWidth, size));
+      }
+    }
+  });
+
+  it('hard-breaks an adversarial unbroken word in milliseconds, not seconds', () => {
+    // 20 words of the schema-legal maximum shape (100 unbroken chars) at a narrow column width.
+    // Pre-fix this took seconds per word (O(n) shaping calls per hard-broken line); the bound
+    // below is generous for slow CI but far under the pre-fix cost.
+    const piece = classify('W'.repeat(100), 'regular')[0]!;
+    const start = performance.now();
+    for (let i = 0; i < 20; i++) wrapPieces([piece], 253, 8);
+    expect(performance.now() - start).toBeLessThan(1000);
   });
 });

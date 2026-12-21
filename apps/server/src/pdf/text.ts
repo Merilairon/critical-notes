@@ -117,8 +117,19 @@ export function wrapPieces(pieces: Piece[], maxWidth: number, size: number, maxL
           stop = true;
           break;
         }
-        let fit = text.length;
-        while (fit > 1 && measureOrRect({ ...chunk.piece, text: text.slice(0, fit) }, size) > maxWidth) fit--;
+        // Binary-search the longest fitting prefix (fitOneLine uses the same search). The pre-fix
+        // linear decrement re-measured every prefix from the top — O(n) shaping calls per
+        // hard-broken line, quadratic per word — so schema-legal unbroken 100-char words rendered
+        // in seconds (security finding F-1.6.1-1, owner decision 2026-12-21: fix before tag).
+        // The found prefix is identical to the linear scan's; a test pins the equivalence.
+        let lo = 1;
+        let hi = text.length;
+        while (lo < hi) {
+          const mid = Math.ceil((lo + hi) / 2);
+          if (measureOrRect({ ...chunk.piece, text: text.slice(0, mid) }, size) <= maxWidth) lo = mid;
+          else hi = mid - 1;
+        }
+        const fit = lo;
         current.push({ ...chunk.piece, text: text.slice(0, fit) });
         currentWidth += measureOrRect(current[current.length - 1]!, size);
         text = text.slice(fit);

@@ -124,7 +124,9 @@ export const simple2024 = parse({
     alignment: 'Neutral',
     classDisplays: [{ name: 'Wizard', subclass: '' }],
     hitDice: '1d6',
-    attacks: [{ name: 'Quarterstaff', bonus: '+2', damage: '1d6 bludgeoning', notes: '' }],
+    // str 8 (−1) + PB 2 on a strength-based non-finesse weapon — corrected to the fixture's own
+    // rules math (owner decision 2026-12-21, code-review finding; was '+2' / '1d6 bludgeoning').
+    attacks: [{ name: 'Quarterstaff', bonus: '+1', damage: '1d6-1 bludgeoning', notes: '' }],
     equipment: [
       { name: 'Quarterstaff', count: 1 },
       { name: 'Spellbook', count: 1 },
@@ -302,7 +304,11 @@ export const longClassLine2014 = parse({
       { classUid: 'monk', subclassUid: 'open-hand', level: 5, order: 1 },
       { classUid: 'rogue', subclassUid: 'assassin', level: 5, order: 2 },
     ],
-    skills: ['acrobatics', 'stealth'],
+    // ':expertise' suffix — parsed by the PDF view (view.ts skillProficiency) to draw the §3.3
+    // expertise ring, so the marker matches the doubled totals below (owner decision 2026-12-21,
+    // revised after code review: the payload models expertise via this suffix; the builder /
+    // validator does not produce suffix strings yet — that producer is the backlog item).
+    skills: ['acrobatics:expertise', 'stealth:expertise'],
     languages: ['Common', 'Thieves’ cant'],
     equipment: [{ name: 'Shortsword', count: 2 }],
     hpMethod: [{ level: 1, method: 'average' }],
@@ -318,10 +324,8 @@ export const longClassLine2014 = parse({
     abilities: { str: 15, dex: 16, con: 14, int: 10, wis: 12, cha: 8 },
     saves: { str: 7, dex: 8, con: 2, int: 0, wis: 1, cha: -1 },
     saveProficiency: { str: true, dex: true },
-    // Owner decision 2026-12-21: acrobatics/stealth carry rogue Expertise (double proficiency:
-    // +3 dex + 2×5 = 13). The payload schema has no expertise field — a backlog item, since
-    // modelling it would be a schema change — so the doubled total is stored here as payload-given
-    // snapshot data and the rules-consistency guard recognises the expertise carve-out explicitly.
+    // Rogue Expertise (owner decision 2026-12-21): double proficiency, +3 dex + 2×5 = 13, encoded
+    // via the build.skills ':expertise' suffix above so the §3.3 ring marker matches the total.
     skills: { acrobatics: 13, stealth: 13 },
     passives: { perception: 11, investigation: 10, insight: 11 },
     features: [{ name: 'Extra Attack', level: 5 }],

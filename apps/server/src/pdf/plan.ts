@@ -1163,7 +1163,13 @@ function planSpellList(ctx: PageCtx, ops: Op[], sc: NonNullable<PdfView['spellca
       queue.push(list);
       continue;
     }
-    subHeader(ops, X0, y, cw, list.heading);
+    // the heading is payload-derived (class names) — through the §8 coverage scan (log.pieces),
+    // not subHeader's labelPieces, which marks every string ss3 blindly (security finding
+    // F-1.6.1-2, owner decision 2026-12-21: fix before tag). For covered strings the pieces are
+    // identical to labelPieces, so existing output is byte-identical; uncovered code points draw
+    // the §8.4 rectangle + warning instead of silent tofu.
+    ops.push(text(X0, y + 6, TYPE.label.size, log.pieces(list.heading, 'semibold', 'spell list heading'), 'g50', TYPE.label.tracking));
+    ops.push(hairline(X0, y + 9, X0 + cw, y + 9));
     y += 13;
     for (let gi = 0; gi < list.levels.length; gi++) {
       const group = list.levels[gi]!;
