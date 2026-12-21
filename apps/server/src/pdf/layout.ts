@@ -8,8 +8,13 @@
 import type { BodyRole, GlyphKind } from './fonts';
 import type { Piece } from './text';
 
-/** §2.5 ink tokens: K (black) for text, borders and markers; G50 for hairlines and structural text; G25 for table separators. */
-export type Ink = 'k' | 'g50' | 'g25';
+/**
+ * §2.5/§16.1 ink tokens. Release 1.6.1 addendum (§16.5): `zebra` (0.94 grey) for zebra row fills only,
+ * never text; `paper` (white) for knocked-out text on K fills only, never lines/borders/fills on white
+ * paper. `g25` is deprecated — §16.1 dropped G25 amendment-wide; the token stays until the S2 page-2/3
+ * coordinate re-sign pins the slot-table separator ink (addendum review nit), then it is removed.
+ */
+export type Ink = 'k' | 'g50' | 'g25' | 'zebra' | 'paper';
 
 /** One run of text at a baseline. `tracking` (pt) is §3.2's heading tracking. */
 export interface TextOp {
@@ -51,7 +56,7 @@ export interface CircleOp {
   ring?: boolean;
 }
 
-/** A hairline. */
+/** A hairline. `dash` is the §16.5 dotted primitive (release 1.6.1): a dash array in pt, e.g. [1, 2]; absent = solid. */
 export interface LineOp {
   op: 'line';
   x1: number;
@@ -60,6 +65,8 @@ export interface LineOp {
   y2: number;
   ink: Ink;
   strokeWidth: number;
+  /** §16.5: optional dash array in pt; absence reproduces the 1.6.0 solid line byte-for-byte. */
+  dash?: number[];
 }
 
 /** §3.3's overflow marker triangle (a drawn shape, never a glyph): `y` is the baseline it sits on. */
@@ -86,6 +93,16 @@ export const hairline = (x1: number, y1: number, x2: number, y2: number): LineOp
 /** Table separator: 0.5 pt G25 (§2.5). */
 export const separator = (x1: number, y1: number, x2: number, y2: number): LineOp => ({
   op: 'line', x1, y1, x2, y2, ink: 'g25', strokeWidth: 0.5,
+});
+
+/** §16.5 (release 1.6.1): dotted write-in baseline — 0.7 pt K, dash [1, 2]. */
+export const dottedBaseline = (x1: number, y1: number, x2: number, y2: number): LineOp => ({
+  op: 'line', x1, y1, x2, y2, ink: 'k', strokeWidth: 0.7, dash: [1, 2],
+});
+
+/** §16.5 (release 1.6.1): dotted row leader — 0.5 pt G50, dash [1, 2]. */
+export const dottedLeader = (x1: number, y1: number, x2: number, y2: number): LineOp => ({
+  op: 'line', x1, y1, x2, y2, ink: 'g50', strokeWidth: 0.5, dash: [1, 2],
 });
 
 export const text = (x: number, y: number, size: number, pieces: Piece[], ink: Ink = 'k', tracking?: number): TextOp => ({

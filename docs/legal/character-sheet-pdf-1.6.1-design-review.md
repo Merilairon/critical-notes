@@ -133,3 +133,14 @@ F1 accepted as correct: the diamond markers contradicted the project's own signe
 **Game Designer round-5 summary (PASS):** carry-rule coverage check complete (every payload-conditional behaviour in `view.ts` either re-specified in §16.4/§16.7 or covered by the §16.8 general clause); item A disposed (zero 6 pt text remains; sizes match the §16.3 table); nits (i)–(iv) verified fixed; clearance ripples and the full y-chain verified consistent; both stats layouts end exactly at the shared slot end 384; content ends 739.5 ≤ 758; regression sweep clean (all round-3 restorations present, death saves per §3.3, treasure page 2 only, British spelling, no rules numbers changed). Residual nits (v)–(vii) non-blocking — (v) same stale parenthetical as legal N1 (factual error, fixed in the recording pass), (vi) the 7 pt SKILLS-sub-header gap (within the §16.3 tolerance), (vii) hit-dice floor missing from the §16.3 re-map list (fixed in the recording pass).
 
 **Recording pass (this commit):** sign-offs recorded in spec §16.10; N1/(v) corrected to 4/8/9 in the stack line and the O1 disposition; N3 fixed ("first baseline y 418"); N4 fixed (measured ≈ 157 pt); (vii) fixed (hit-dice floor added to the §16.3 list); N2/(vi) and N5 accepted as non-blocking and listed in §16.10 for the S2 errata pass. S2 (renderer restyle) is unblocked; S3 evidence remains gated on the §16.7 S2 legal re-sign of the detailed page 2–3 coordinates.
+
+---
+
+# Addendum review — the complete op-model extension set at `68326ff` (2026-12-20)
+
+| | |
+|---|---|
+| Reviewed | The §16.5 addendum + corrected §16.1 ink sentence (diff `dead71e..68326ff`); every white-text and zebra-fill usage in signed §16.4/§16.7; the op model (`layout.ts`/`draw.ts`); the round-2 signed mockup script |
+| Result | **Legal: SIGNED (narrow)** · **Game Designer: SIGNED (narrow)**. The two ink tokens (`paper` white for knocked-out text on K fills only; `zebra` 0.94 grey for row fills only) exactly cover every usage in the signed idiom and nothing more; all four inks achromatic (monochrome print-safe holds — knocked-out white is paper, not a colour); the addendum reconciles the §16.1 ink sentence with the already-signed §16.4 and matches the round-2 mockup's actual usage; dash + the two tokens are the complete extension set. Wording nits (M1 attribution, M2/GD-1/GD-2 parenthetical lists, GD-3 grouped tab "filled K") applied in the S2 errata pass; GD-4 (page-3 slot-table separator ink, G25 dropped) tracked for the §16.7 page-2/3 coordinate re-sign. |
+
+**Sign-off consequence:** S2 may implement the full extension set — dash (already in the working tree, verified conformant and byte-inert when absent), `paper`, `zebra` — plus the §16.3-specified coordinate conversion, geometry and type scale, each mapped to its spec section in the S2 diff.

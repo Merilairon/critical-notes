@@ -10,11 +10,13 @@ import { rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import { RECT_SIDE } from './fonts';
 import type { Geometry, Ink, Op } from './layout';
 
-/** §2.5's three inks: K (black), G50 (structural grey) and G25 (table separators). */
+/** §2.5/§16.1's inks (release 1.6.1 addendum): K, G50, zebra (0.94 grey row fills), paper (knocked-out white on K fills). g25 deprecated — see layout.ts. */
 const INKS: Record<Ink, ReturnType<typeof rgb>> = {
   k: rgb(0, 0, 0),
   g50: rgb(0.5, 0.5, 0.5),
   g25: rgb(0.75, 0.75, 0.75),
+  zebra: rgb(0.94, 0.94, 0.94),
+  paper: rgb(1, 1, 1),
 };
 
 export interface EmbeddedFonts {
@@ -73,7 +75,14 @@ export function drawOps(page: PDFPage, ops: Op[], fonts: EmbeddedFonts, geo: Geo
         page.drawCircle({ x: cx, y: cy, size: r, borderColor: INKS[op.ink], borderWidth: op.strokeWidth });
       }
     } else if (op.op === 'line') {
-      page.drawLine({ start: { x: px(op.x1), y: py(op.y1) }, end: { x: px(op.x2), y: py(op.y2) }, thickness: op.strokeWidth, color: INKS[op.ink] });
+      // §16.5 (release 1.6.1): the optional dash array maps to pdf-lib's dashArray; absence = solid, byte-identical
+      page.drawLine({
+        start: { x: px(op.x1), y: py(op.y1) },
+        end: { x: px(op.x2), y: py(op.y2) },
+        thickness: op.strokeWidth,
+        color: INKS[op.ink],
+        ...(op.dash ? { dashArray: op.dash } : {}),
+      });
     } else {
       // §3.3's overflow / by-hand marker: a 4 pt triangle on the text baseline, pointing right
       const s = op.size;

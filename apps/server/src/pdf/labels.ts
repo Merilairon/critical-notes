@@ -152,6 +152,19 @@ export const BY_HAND = 'by hand';
 /** §5: the level tag prefix of FT-1 rows. */
 export const LEVEL_TAG = (level: number) => `Lv ${level}`;
 
+/** §16.4 (release 1.6.1, S1 signed): the masthead-and-rule idiom's new fixed strings (the E3 list). "Save" already lives in PAGE1_LABELS. */
+export const IDIOM_LABELS = {
+  characterSheet: 'CHARACTER SHEET',
+  successes: 'SUCCESSES',
+  failures: 'FAILURES',
+  tickNote: 'mark with a tick when gained',
+  currentHp: 'CURRENT HP',
+  tempHp: 'TEMP HP',
+  statsHeader: 'ABILITIES, SAVES & SKILLS',
+  combat: 'COMBAT',
+  markerLegend: 'filled circle = proficient · half-filled circle = half · ringed circle = expertise',
+} as const;
+
 /**
  * Every fixed string the renderer can print, concatenated for the build-time glyph gate (§8.5): a test
  * verifies each code point against the shipped Source Sans 3 build before any render runs.
@@ -180,6 +193,7 @@ export function fixedLabelText(): string {
     GRANTED_ORIGIN,
     BY_HAND,
     LEVEL_TAG(20),
+    ...Object.values(IDIOM_LABELS),
     // §4–§6 fixed value formats
     'Max 99',
     'Current',
