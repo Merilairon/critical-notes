@@ -16,6 +16,7 @@ import type { CharacterContent } from './content';
 import { classSpellList } from './content';
 import { readClass } from './class';
 import { readSpell } from './spell-item';
+import { preparedChangeOf } from './spellcasting';
 import { int, isStr, key } from './parse';
 import type { ClassOptions, LevelPlan } from './types';
 import { validateBuild } from './validate';
@@ -192,7 +193,7 @@ export function planLevelUp(sheet: CharacterSheet, classUid: string, content: Ch
   const info = options.spellcasting;
   const at = (table: readonly number[] | null, cl: number): number | null =>
     table && cl >= 1 && cl <= table.length ? table[cl - 1]! : null;
-  const timing = preparedTiming(options, ruleset);
+  const timing = preparedChangeOf(info, ruleset.character);
   let knownFixed: number | null = null;
   if (info.knownFixed) knownFixed = info.knownFixed.slice(0, classLevel).reduce((sum, v) => sum + (v ?? 0), 0);
   let prepared: number | null = null;
@@ -280,10 +281,6 @@ const mergeSpellList = (list: readonly string[] | undefined, add: readonly strin
   ...new Set([...(Array.isArray(list) ? list : []), ...(Array.isArray(add) ? add.filter(isStr) : [])]),
 ];
 
-/** When a caster's prepared list may change: from its data, else the class model, else the ruleset default. */
-const preparedTiming = (options: ClassOptions, ruleset: Ruleset): 'restLong' | 'level' | null =>
-  options.spellcasting.prepared?.change ?? (options.spellcasting.known ? 'level' : ruleset.character.defaultPreparedChange);
-
 /**
  * Merges the choices into the build and re-derives the sheet. The level-up log gains its entry
  * (level, class, the choices, the HP result). Invalid input returns errors with the input sheet
@@ -340,7 +337,7 @@ export function applyLevelUp(sheet: CharacterSheet, choices: LevelUpChoices, con
   }
   // The wholesale prepared list of a level-locked caster (the wizard's spell step edits it in place): the
   // timing gates it — a restLong caster's list never changes here, so the answer is an error, not a silent write.
-  if (raw.spellsPreparedSet != null && preparedTiming(options, ruleset) !== 'level') {
+  if (raw.spellsPreparedSet != null && preparedChangeOf(options.spellcasting, ruleset.character) !== 'level') {
     errors.push({ code: 'invalid-field', message: `${options.name}'s prepared list changes on a long rest; a level-up can only add to it`, field: 'choices.spellsPreparedSet' });
   }
   if (errors.length) return { sheet, errors, warnings };

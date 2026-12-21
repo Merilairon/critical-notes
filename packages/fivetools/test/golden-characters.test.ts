@@ -49,7 +49,7 @@ const FORBIDDEN_WARNING_CODES: readonly string[] = [
   'origin-feat-level', 'subclass-missing', 'subclass-early', 'multiclass-prerequisite', 'multiclass-prerequisite-unknown',
   'extra-attack-stack', 'ac-formula-stack', 'hp-method-missing', 'skill-over', 'skill-offer',
   'expertise-without-proficiency', 'language-over', 'language-unknown', 'tool-over', 'cantrip-over', 'spell-known-over',
-  'spell-known-missing', 'spell-prepared-over', 'spell-prepared-missing', 'spell-not-on-list', 'spell-level-unavailable',
+  'spell-known-missing', 'spell-prepared-over', 'spell-prepared-missing', 'spell-prepared-not-in-book', 'spell-not-on-list', 'spell-level-unavailable',
   'equipment-line-missing', 'equipment-line-unknown', 'equipment-kit-missing', 'equipment-kit-unknown',
   'equipment-gold-unavailable', 'creation-step-missing', 'ability-score-missing', 'method-unchecked',
   'abilities-inconsistent', 'abilities-missing', 'background-ability-missing', 'background-ability-shape',

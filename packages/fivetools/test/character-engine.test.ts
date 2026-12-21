@@ -37,10 +37,14 @@ import {
   applyLevelUp,
   indexCharacterContent,
   planLevelUp,
+  preparedChangeOf,
+  reprepareGate,
   validateBuild,
   type CharacterBuild,
   type CharacterContent,
   type CharacterSheet,
+  type PreparedSpellsInfo,
+  type SpellcastingInfo,
 } from '../src/character/index';
 import { RULESET_2014, RULESET_2024, type Ruleset } from '../src/ruleset/index';
 import { engineFiles, uid } from './fixtures/character-engine';
@@ -404,6 +408,114 @@ describe('spellcasting (§7)', () => {
       }),
     );
     expect(levelLocked.warnings.find((w) => w.code === 'spell-prepared-missing')!.message).toContain('level-up');
+  });
+});
+
+describe('spell-list change timing and the re-prepare gate (1.6.2, C7.1, D37/D38)', () => {
+  const info = (over: Partial<SpellcastingInfo>): SpellcastingInfo => ({
+    progression: 'full',
+    ability: 'int',
+    slotTable: null,
+    cantrips: null,
+    prepared: null,
+    known: null,
+    knownFixed: null,
+    pactTable: null,
+    markers: [],
+    ...over,
+  });
+  const prepared = (over: Partial<PreparedSpellsInfo>): PreparedSpellsInfo => ({
+    formula: null,
+    formulaAbility: null,
+    progression: null,
+    change: null,
+    markers: [],
+    ...over,
+  });
+
+  it('preparedChangeOf: the data wins, then the known-caster model, then the ruleset default', () => {
+    expect(preparedChangeOf(info({ prepared: prepared({ change: 'level' }) }), RULESET_2014.character)).toBe('level');
+    expect(preparedChangeOf(info({ known: [2, 3] }), RULESET_2014.character)).toBe('level'); // a known-spells caster
+    expect(preparedChangeOf(info({ prepared: prepared({ formula: 'level', formulaAbility: 'int' }) }), RULESET_2014.character)).toBe('restLong'); // the 2014 default
+    expect(preparedChangeOf(info({ prepared: prepared({ progression: [4] }) }), RULESET_2024.character)).toBeNull(); // the 2024 default is data-driven
+  });
+
+  it('reprepareGate truth table (D38: mixed timing is allowed with a warning)', () => {
+    expect(reprepareGate([])).toBe('refused'); // a non-caster
+    expect(reprepareGate([{ prepared: null, preparedChange: 'level' }])).toBe('refused'); // a known-only caster
+    expect(reprepareGate([{ prepared: 4, preparedChange: 'restLong' }])).toBe('allowed');
+    expect(reprepareGate([{ prepared: 4, preparedChange: 'level' }])).toBe('refused'); // pure level-locked
+    expect(reprepareGate([{ prepared: 4, preparedChange: null }])).toBe('refused'); // untimed
+    expect(reprepareGate([{ prepared: 4, preparedChange: 'restLong' }, { prepared: 5, preparedChange: 'level' }])).toBe('warned'); // mixed
+    expect(reprepareGate([{ prepared: 4, preparedChange: 'restLong' }, { prepared: null, preparedChange: 'level' }])).toBe('allowed'); // known-only beside a restLong caster
+  });
+
+  it('a mixed-timing build carries the standing spell-timing-mixed marker (D38)', () => {
+    const mixed = V(
+      baseBuild({
+        abilities: { str: 8, dex: 14, con: 15, int: 14, wis: 10, cha: 14 },
+        classes: [
+          { classUid: uid.bladeslinger, level: 1, order: 0 },
+          { classUid: uid.tidecaller, level: 1, order: 1 },
+        ],
+        spells: { cantrips: [], known: [], prepared: [] },
+      }),
+    );
+    expect(has(mixed, 'spell-timing-mixed')).toBe(true);
+    // a lone restLong caster and a pure level-locked caster carry no marker
+    expect(has(V(baseBuild()), 'spell-timing-mixed')).toBe(false);
+    expect(
+      has(
+        V(
+          baseBuild({
+            classes: [{ classUid: uid.tidecaller, level: 1 }],
+            spells: { cantrips: [], known: [], prepared: [] },
+          }),
+        ),
+        'spell-timing-mixed',
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('spellbook prepared membership and creation counts (1.6.2, C7.1, D36)', () => {
+  /** A level-1 Scriptorium (int 12 → +1): prepared = level + mod = 2, the book holds 6, cantrips 2. */
+  const scriptoriumBuild = (spells: CharacterBuild['spells']): CharacterBuild => ({
+    abilityMethod: 'standard',
+    baseAbilities: { str: 8, dex: 14, con: 15, int: 12, wis: 10, cha: 8 },
+    speciesUid: uid.species,
+    backgroundUid: uid.background,
+    classes: [{ classUid: uid.scriptorium, level: 1 }],
+    skills: ['insight', 'perception'],
+    languages: ['common', 'giant', 'ignan'],
+    spells,
+  });
+  const BOOK = [uid.spell.codexBolt, uid.spell.marginNote, uid.spell.gloss, uid.spell.index, uid.spell.appendix, uid.spell.colophon];
+
+  it('creation counts: the level-1 model reads cantrips/prepared/knownFixed from the same readers the validator uses', () => {
+    const result = V(scriptoriumBuild({ cantrips: [uid.spell.footnote], known: BOOK, prepared: [uid.spell.codexBolt, uid.spell.marginNote] }));
+    expect(result.sheet.derived.spellcasting.classes[0]).toMatchObject({ cantrips: 2, prepared: 2, known: null, knownFixed: 6, preparedChange: 'restLong' });
+  });
+
+  it('passing: prepared from the recorded book validates with no spell warnings', () => {
+    const result = V(scriptoriumBuild({ cantrips: [uid.spell.footnote], known: BOOK, prepared: [uid.spell.codexBolt, uid.spell.marginNote] }));
+    expect(result.errors).toEqual([]);
+    expect(codes(result).filter((c) => c.startsWith('spell'))).toEqual([]);
+  });
+
+  it('failing: a prepared spell outside the recorded book warns — warn only (D11)', () => {
+    const result = V(scriptoriumBuild({ cantrips: [uid.spell.footnote], known: BOOK, prepared: [uid.spell.codexBolt, uid.spell.errata] }));
+    expect(result.errors).toEqual([]);
+    expect(has(result, 'spell-prepared-not-in-book')).toBe(true);
+    expect(result.warnings.find((w) => w.code === 'spell-prepared-not-in-book')!.field).toBe('spells.prepared');
+    expect(has(result, 'spell-not-on-list')).toBe(false); // Errata is on the class list — only the book membership fails
+    expect(has(result, 'spell-prepared-over')).toBe(false); // 2 prepared = 2 granted
+  });
+
+  it('an unrecorded book stays spellbook-missing’s honest gap, not a per-spell double report', () => {
+    const result = V(scriptoriumBuild({ cantrips: [uid.spell.footnote], prepared: [uid.spell.codexBolt] }));
+    expect(has(result, 'spellbook-missing')).toBe(true);
+    expect(has(result, 'spell-prepared-not-in-book')).toBe(false);
   });
 });
 

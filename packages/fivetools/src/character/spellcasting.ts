@@ -4,7 +4,7 @@
  * carries its slot level as a `{@filter …|level=N}` tag, the 2024 one as a plain number; the prepared
  * count is a `<$…$>` formula (2014) or a fixed per-level progression (2024). Malformed shapes → markers.
  */
-import type { CasterProgression } from '../ruleset/character';
+import type { CasterProgression, CharacterRules } from '../ruleset/character';
 import { marker, type Marker } from './markers';
 import { asObject, filterLevel, int, isStr, key, levelTable, tagTexts } from './parse';
 import { asArray } from '../util/object';
@@ -177,6 +177,32 @@ export function readSpellcasting(data: Record<string, unknown>): SpellcastingInf
     pactTable: pact.table,
     markers,
   };
+}
+
+/**
+ * When a caster's prepared/known list may change (C-12): from its data, else the class model
+ * (a known-spells caster changes on level-up), else the ruleset default. One home for the timing
+ * rule (1.6.2, C7.1) — levelup.ts and validate.ts each carried their own copy before.
+ */
+export function preparedChangeOf(info: SpellcastingInfo, rules: CharacterRules): 'restLong' | 'level' | null {
+  return info.prepared?.change ?? (info.known ? 'level' : rules.defaultPreparedChange);
+}
+
+/**
+ * The re-prepare gate of the two 1.6.2 write paths (D37/D38), over the derived per-class values.
+ * 'refused' when no prepared-casting class is restLong-editable (pure level-locked or known-only
+ * builds, untimed casters, non-casters); 'warned' when at least one restLong-editable prepared
+ * caster exists beside a level-locked or untimed one (mixed timing — the edit is allowed and the
+ * warning rides the sheet, D38); 'allowed' otherwise. Pure and total; server and web share it.
+ */
+export function reprepareGate(
+  classes: readonly { prepared: number | null; preparedChange: 'restLong' | 'level' | null }[],
+): 'allowed' | 'warned' | 'refused' {
+  const casters = classes.filter((c) => c.prepared != null);
+  if (!casters.length) return 'refused';
+  const restLong = casters.filter((c) => c.preparedChange === 'restLong');
+  if (!restLong.length) return 'refused';
+  return restLong.length === casters.length ? 'allowed' : 'warned';
 }
 
 /** The per-level view the level plan carries (index lookups; null when the class has no such table). */

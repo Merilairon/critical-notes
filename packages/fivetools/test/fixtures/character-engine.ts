@@ -6,7 +6,8 @@
  * `ruleset/character`).
  *
  * Classes: Bladeslinger (d10 full caster, subclass at 3), Riverwarden (d8 half caster, requirements
- * wis 13), Tidecaller (d8 pact caster, requirements cha 13, prepared progression with level change).
+ * wis 13), Tidecaller (d8 pact caster, requirements cha 13, prepared progression with level change),
+ * Scriptorium (d6 spellbook caster, 1.6.2 C7.1: fixed known counts + a prepared formula).
  */
 import type { RawDataFile } from '../../src/dataset/build';
 
@@ -181,6 +182,33 @@ const tidecaller = {
   },
 };
 
+/** A spellbook caster (1.6.2, C7.1): fixed known counts (the book) + a prepared formula. */
+const scriptorium = {
+  name: 'Scriptorium', source: 'TST', edition: 'classic',
+  hd: { number: 1, faces: 6 },
+  proficiency: ['int', 'wis'],
+  primaryAbility: [{ int: true }],
+  casterProgression: 'full',
+  spellcastingAbility: 'int',
+  cantripProgression: repeat(20, () => 2),
+  preparedSpells: '<$level$> + <$int_mod$>',
+  spellsKnownProgressionFixed: [6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44],
+  classTableGroups: [{ title: 'Slots', rowsSpellProgression: FULL_SLOTS }],
+  classFeatures: refs('Scriptorium', [['Scriptorium Casting', 1], ['Ability Score Improvement', 4]]),
+  startingProficiencies: {
+    skills: [{ any: 2 }],
+    weapons: ['simple'],
+  },
+  multiclassing: {
+    requirements: { int: 13 },
+    proficienciesGained: {},
+  },
+  startingEquipment: {
+    defaultData: [{ A: [{ item: 'pouch|tst' }], B: [{ value: 400 }] }],
+    entries: ['Choose A or B'],
+  },
+};
+
 const subFeatures = (className: string, subShort: string, entries: [string, number][]): unknown[] =>
   entries.map(([name, level]) => ({
     name, className, classSource: 'TST', subclassShortName: subShort, subclassSource: 'TST', level, source: 'TST',
@@ -193,7 +221,7 @@ export const engineFiles: RawDataFile[] = [
   {
     path: 'class/class-engine.json',
     json: {
-      class: [bladeslinger, riverwarden, tidecaller, emberwright],
+      class: [bladeslinger, riverwarden, tidecaller, emberwright, scriptorium],
       subclass: [
         {
           name: 'Path of Storms', source: 'TST', className: 'Bladeslinger', classSource: 'TST', shortName: 'Storm',
@@ -214,6 +242,7 @@ export const engineFiles: RawDataFile[] = [
         ...features('Riverwarden', riverwardenFeatures),
         ...features('Tidecaller', tidecallerFeatures),
         ...features('Emberwright', [['Ember Bolt', 1]]),
+        ...features('Scriptorium', [['Scriptorium Casting', 1], ['Ability Score Improvement', 4]]),
       ],
       subclassFeature: [
         ...subFeatures('Bladeslinger', 'Storm', [['Storm Arts', 3], ['Gale Step', 7]]),
@@ -304,6 +333,14 @@ export const engineFiles: RawDataFile[] = [
         'Tidal Ward': { class: [{ name: 'Riverwarden', source: 'TST' }] },
         'Ember Mark': { class: [{ name: 'Tidecaller', source: 'TST' }] },
         'Mist Veil': { class: [{ name: 'Tidecaller', source: 'TST' }] },
+        'Codex Bolt': { class: [{ name: 'Scriptorium', source: 'TST' }] },
+        'Margin Note': { class: [{ name: 'Scriptorium', source: 'TST' }] },
+        'Errata': { class: [{ name: 'Scriptorium', source: 'TST' }] },
+        'Gloss': { class: [{ name: 'Scriptorium', source: 'TST' }] },
+        'Index': { class: [{ name: 'Scriptorium', source: 'TST' }] },
+        'Appendix': { class: [{ name: 'Scriptorium', source: 'TST' }] },
+        'Colophon': { class: [{ name: 'Scriptorium', source: 'TST' }] },
+        'Footnote': { class: [{ name: 'Scriptorium', source: 'TST' }] },
       },
     },
   },
@@ -319,6 +356,14 @@ export const engineFiles: RawDataFile[] = [
         { name: 'Tidal Ward', source: 'TST', level: 1, school: 'A', time: [{ number: 1, unit: 'action' }], range: { type: 'touch' }, components: { v: true }, duration: [{ type: 'timelimit' }] },
         { name: 'Ember Mark', source: 'TST', level: 1, school: 'V', time: [{ number: 1, unit: 'action' }], range: { type: 'touch' }, components: { v: true }, duration: [{ type: 'instant' }] },
         { name: 'Mist Veil', source: 'TST', level: 0, school: 'I', time: [{ number: 1, unit: 'action' }], range: { type: 'touch' }, components: { v: true }, duration: [{ type: 'timelimit' }] },
+        { name: 'Codex Bolt', source: 'TST', level: 1, school: 'V', time: [{ number: 1, unit: 'action' }], range: { type: 'point', amount: 30 }, components: { v: true }, duration: [{ type: 'instant' }] },
+        { name: 'Margin Note', source: 'TST', level: 1, school: 'A', time: [{ number: 1, unit: 'action' }], range: { type: 'touch' }, components: { v: true }, duration: [{ type: 'timelimit' }] },
+        { name: 'Errata', source: 'TST', level: 1, school: 'T', time: [{ number: 1, unit: 'action' }], range: { type: 'touch' }, components: { s: true }, duration: [{ type: 'instant' }] },
+        { name: 'Gloss', source: 'TST', level: 1, school: 'I', time: [{ number: 1, unit: 'action' }], range: { type: 'point', amount: 20 }, components: { v: true }, duration: [{ type: 'instant' }] },
+        { name: 'Index', source: 'TST', level: 1, school: 'D', time: [{ number: 1, unit: 'action' }], range: { type: 'touch' }, components: { v: true, s: true }, duration: [{ type: 'instant' }] },
+        { name: 'Appendix', source: 'TST', level: 1, school: 'C', time: [{ number: 1, unit: 'action' }], range: { type: 'point', amount: 30 }, components: { v: true }, duration: [{ type: 'instant' }] },
+        { name: 'Colophon', source: 'TST', level: 1, school: 'E', time: [{ number: 1, unit: 'action' }], range: { type: 'touch' }, components: { v: true, s: true }, duration: [{ type: 'timelimit' }] },
+        { name: 'Footnote', source: 'TST', level: 0, school: 'T', time: [{ number: 1, unit: 'action' }], range: { type: 'touch' }, components: { v: true, s: true }, duration: [{ type: 'instant' }] },
       ],
     },
   },
@@ -357,6 +402,7 @@ export const uid = {
   riverwarden: 'class:riverwarden|tst',
   tidecaller: 'class:tidecaller|tst',
   emberwright: 'class:emberwright|tst',
+  scriptorium: 'class:scriptorium|tst',
   stormSubclass: 'subclass:bladeslinger|tst|storm|tst',
   kindlekin: 'race:kindlekin|tst',
   fordSubclass: 'subclass:riverwarden|tst|ford|tst',
@@ -379,6 +425,14 @@ export const uid = {
     tidalWard: 'spell:tidal ward|tst',
     emberMark: 'spell:ember mark|tst',
     mistVeil: 'spell:mist veil|tst',
+    codexBolt: 'spell:codex bolt|tst',
+    marginNote: 'spell:margin note|tst',
+    errata: 'spell:errata|tst',
+    gloss: 'spell:gloss|tst',
+    index: 'spell:index|tst',
+    appendix: 'spell:appendix|tst',
+    colophon: 'spell:colophon|tst',
+    footnote: 'spell:footnote|tst',
   },
   item: {
     shortblade: 'item:shortblade|tst',

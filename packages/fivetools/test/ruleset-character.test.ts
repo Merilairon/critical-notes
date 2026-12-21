@@ -383,8 +383,8 @@ describe('prepared spells', () => {
 
 describe('per-ruleset constants', () => {
   it('creation step order', () => {
-    expect(classic.creationSteps).toEqual(['species', 'class', 'abilities', 'background', 'equipment', 'alignment', 'details']);
-    expect(modern.creationSteps).toEqual(['class', 'background', 'equipment', 'species', 'languages', 'abilities', 'alignment', 'details']);
+    expect(classic.creationSteps).toEqual(['species', 'class', 'abilities', 'spells', 'background', 'equipment', 'alignment', 'details']);
+    expect(modern.creationSteps).toEqual(['class', 'background', 'equipment', 'species', 'languages', 'abilities', 'spells', 'alignment', 'details']);
   });
 
   it.each(both)('%s: ability score methods', (_edition, r) => {

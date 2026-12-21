@@ -82,6 +82,8 @@ export type RuleWarningCode =
   | 'spell-prepared-over' // §7.2
   | 'spell-prepared-missing' // §7.2: prepared below count, with the timing that governs the fix
   | 'spellbook-missing' // §7.2: a fixed known count (the wizard's spellbook) with spells not recorded
+  | 'spell-prepared-not-in-book' // §7.2/1.6.2: a prepared spell outside the recorded spellbook (knownFixed caster)
+  | 'spell-timing-mixed' // §7.2/1.6.2 (D38): prepared casters mix change timings; one shared list serves them all
   | 'spell-not-on-list' // §7.2: a chosen spell no class of the build may take
   | 'spell-level-unavailable' // §7.2: a chosen spell above the build's highest slot
   | 'fighting-style-unoffered' // §8/C-8: a fighting style no gained feature offers

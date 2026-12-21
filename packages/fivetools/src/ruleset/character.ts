@@ -12,6 +12,7 @@ export type CreationStepId =
   | 'equipment'
   | 'languages'
   | 'abilities'
+  | 'spells'
   | 'alignment'
   | 'details';
 
@@ -298,7 +299,8 @@ const CLASSIC_REST_RESOURCES: readonly ClassResourceRule[] = [
 ];
 
 export const classicCharacterRules: CharacterRules = {
-  creationSteps: ['species', 'class', 'abilities', 'background', 'equipment', 'alignment', 'details'],
+  // 1.6.2 (D36): the Spells step follows the scores step — the 2014 prepared formula needs the casting modifier.
+  creationSteps: ['species', 'class', 'abilities', 'spells', 'background', 'equipment', 'alignment', 'details'],
   standardArray: STANDARD_ARRAY,
   pointBuy: { budget: 27, min: 8, max: 15, costs: POINT_BUY_COSTS },
   scoreCap: 20,
@@ -355,7 +357,8 @@ const MODERN_REST_RESOURCES: readonly ClassResourceRule[] = [
 ];
 
 export const modernCharacterRules: CharacterRules = {
-  creationSteps: ['class', 'background', 'equipment', 'species', 'languages', 'abilities', 'alignment', 'details'],
+  // 1.6.2 (D36): the Spells step follows the scores step, as in 2014.
+  creationSteps: ['class', 'background', 'equipment', 'species', 'languages', 'abilities', 'spells', 'alignment', 'details'],
   standardArray: STANDARD_ARRAY,
   pointBuy: { budget: 27, min: 8, max: 15, costs: POINT_BUY_COSTS },
   scoreCap: 20,

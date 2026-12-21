@@ -758,7 +758,7 @@ export const GOLDEN_2024: readonly GoldenCharacter[] = [
         { name: 'Hunter', level: 3 },
         { name: 'Wild Magic Sorcery', level: 3 },
       ],
-      expectedWarnings: ['asi-unrecorded', 'by-hand', 'weapon-mastery'],
+      expectedWarnings: ['asi-unrecorded', 'by-hand', 'weapon-mastery', 'spell-timing-mixed'],
     },
   },
   {

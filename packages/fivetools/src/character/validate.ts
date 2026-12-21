@@ -40,6 +40,7 @@ import { int, isStr, key } from './parse';
 import { marker, type Marker } from './markers';
 import { readSpecies } from './species';
 import { readSpell, readItem } from './spell-item';
+import { preparedChangeOf, reprepareGate } from './spellcasting';
 import { readSubclass } from './subclass';
 import type { PactTableRow } from '../ruleset/character';
 import type { AdditionalSpells, BackgroundOptions, ClassOptions, LevelPlan, PactLevelRow, SkillChoice, SpeciesOptions, SubclassOptions, ToolGrants } from './types';
@@ -578,8 +579,8 @@ function classSpellCounts(options: ClassOptions, classLevel: number, scores: Abi
   if (info.knownFixed) {
     knownFixed = info.knownFixed.slice(0, classLevel).reduce((sum, v) => sum + (v ?? 0), 0);
   }
-  // C-12: the change timing the data carries, else the ruleset default (2014: restLong for prepared, level for known).
-  const change = info.prepared?.change ?? (info.known ? 'level' : rules.defaultPreparedChange);
+  // C-12: the change timing — one home for the rule since 1.6.2 (preparedChangeOf in spellcasting.ts).
+  const change = preparedChangeOf(info, rules);
   const counts = { cantrips, known, prepared, knownFixed };
 
   let derived: Omit<DerivedSpellcasting, 'slots' | 'pact'> | null = null;
@@ -967,6 +968,17 @@ export function validateBuild(build: CharacterBuild, ruleset: Ruleset, content: 
     }
   }
 
+  // 1.6.2 (D38): a build whose prepared casters mix change timings carries a standing honest marker —
+  // one shared prepared list serves them all, and a re-prepare edits it for every class (the shared
+  // gate's 'warned' state; every write path stays warn-only, D11).
+  if (reprepareGate(spellcasting.map((s) => ({ prepared: s.prepared, preparedChange: s.preparedChange }))) === 'warned') {
+    pushWarning(warnings, {
+      code: 'spell-timing-mixed',
+      message: 'prepared lists mix change timings (some re-prepare on a long rest, others change only on level-up); one shared list serves them all',
+      field: 'spells.prepared',
+    });
+  }
+
   // The chosen spell lists (§7.2): uids must resolve (error), membership and counts warn.
   const spellsBlock = safeBuild.spells ?? {};
   const chosenCantrips = (Array.isArray(spellsBlock.cantrips) ? spellsBlock.cantrips : []).filter(isStr);
@@ -1008,6 +1020,22 @@ export function validateBuild(build: CharacterBuild, ruleset: Ruleset, content: 
   const knownFixedTotal = spellcasting.reduce((sum, s) => sum + (s.knownFixed ?? 0), 0);
   if (knownFixedTotal > chosenKnown.length) {
     pushWarning(warnings, { code: 'spellbook-missing', message: `the spellbook holds ${knownFixedTotal} spells; ${chosenKnown.length} are recorded`, field: 'spells.known' });
+  }
+  // 1.6.2 (C7.1): a spellbook caster prepares only from the recorded book. When the book IS
+  // recorded, a prepared uid outside it warns; an unrecorded book is already spellbook-missing's
+  // honest gap — no per-spell double report on top of it.
+  if (knownFixedTotal > 0 && chosenKnown.length > 0) {
+    const inBook = new Set(chosenKnown);
+    for (const uid of chosenPrepared) {
+      if (inBook.has(uid)) continue;
+      const entity = content.spells.find((s) => s.uid === uid);
+      if (!entity) continue; // unknown uids are checkSpell's error, not this warning
+      pushWarning(warnings, {
+        code: 'spell-prepared-not-in-book',
+        message: `${readSpell(entity).name} is prepared but not in the recorded spellbook`,
+        field: 'spells.prepared',
+      });
+    }
   }
   if (hasPrepared && chosenPrepared.length > preparedTotal) {
     pushWarning(warnings, { code: 'spell-prepared-over', message: `${chosenPrepared.length} spells prepared, ${preparedTotal} granted`, field: 'spells.prepared' });
