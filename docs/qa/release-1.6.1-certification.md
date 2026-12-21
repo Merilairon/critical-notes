@@ -34,6 +34,11 @@ Mechanism (Chrome netlog + SQLite forensics, `/tmp/g71-diag/`): on page load the
 - **The S3.2 owner-machine legs** (from `docs/qa/character-pdf-1.6.1-s3.2-check.md`): Firefox/pdf.js, headed Chrome incl. a CJK-name export, a system viewer, and real paper both sizes — including the **writability of the dotted write-in baselines**, the **CJK footer label flush**, and footer legibility. The untagged-PDF limit and the G50 contrast are accepted by design; the web sheet remains the accessible surface. The owner closes them or accepts the gap in writing.
 - **The pre-existing e2e race fix** (above) — backlog'd post-release per the owner's 2026-12-21 decision.
 
-## Shipment record (appended after the owner's go-ahead)
+## Shipment record (appended after the owner's go-ahead, 2026-12-21)
 
-Pending.
+- `main` pushed (`840ca39..744124b`); CI and CodeQL green on the push (runs `50824444006`, `50824438812`).
+- Tag `v1.6.1` pushed (annotated, on `744124b`); the release workflow green end to end (run `50825242185`: check tag/version/changelog → typecheck/lint/test/build → publish image and release).
+- GitHub Release `Critical Notes 1.6.1` published (not a draft, not a prerelease) at 2026-12-21T14:51:10Z with the changelog notes.
+- Image `ghcr.io/merilairon/critical-notes:1.6.1`: multi-arch OCI index (`linux/amd64`, `linux/arm64`), index digest `sha256:f8a4aa59…`; pulled without credentials, runs as `node`, `/api/health` → `{"ok":true,"version":"1.6.1"}`; `latest` and `1.6` point at the same digest.
+- Shipment recorded in `docs/STATUS.md` and `docs/PROJECT.md` as this docs commit.
+- **Still open (owner):** the S3.2 owner-machine legs (Firefox/pdf.js, headed Chrome incl. a CJK-name export, a system viewer, real paper both sizes incl. the dotted-baseline writability and the CJK footer label flush); the backlog'd pre-existing e2e `:464` race fix (post-release web change).
