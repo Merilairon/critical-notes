@@ -9,6 +9,51 @@ Before you update, read the entries between your version and the new one, and
 
 ## [Unreleased]
 
+## [1.6.2] - 2026-12-21
+
+Character spells: creation selection, sheet management, and the long-rest re-prepare. A caster is created
+with legal cantrips, known and prepared picks; the sheet manages the lists the rules say are manageable
+between levels; and a long rest is the moment a rest-long caster re-prepares — while level-locked and
+known-list casters stay honestly read-only. **No database migration, no schema change** (`SHEET_VERSION`
+stays 1; the shared build schema gains one optional modelled key, `spells.cantrips`, which the bounded
+catchall already preserved), so updating from a populated 1.6.1 volume loses nothing; back up first as for
+any update ([Updating](README.md#updating)) and update as usual.
+
+### Added
+
+- **Spell selection in the character builder.** The creation stepper gains a Spells step after Abilities
+  (eight web steps in 2014, six in 2024): cantrips, known and prepared picks offered from the class's own
+  spell list (names and levels only), count-validated against the level-1 rows, slot-level filtered, with the
+  prepared offering drawn from the recorded spellbook for spellbook casters and live "N of M picked"
+  counters.
+- **Spell management on the sheet.** The spells section renders the lists with per-class timing markers: a
+  rest-long caster gets a **Re-prepare** button (an inline editor over the shared pick-list, count-validated,
+  warn-only per the standing rule — an over- or under-count list saves with its warning riding the sheet); a
+  level-locked or known-list caster stays read-only with its "changes at level-up" marker; cantrips are
+  read-only — they change at creation and level-up.
+- **Long rest with re-prepare** in the tracking band: a separate **Long rest + re-prepare** offer opens the
+  same editor and posts the recovery and the new prepared list in **one** write; without picks it submits
+  exactly today's body, and the plain Short rest / Long rest buttons are unchanged.
+- **The 2014 known-caster "Replace one" swap at level-up**: when a known-spells caster's known count grows,
+  the spells step offers picking one known spell and its replacement from the same filtered list; the swap
+  applies together with the level's adds, and an illegal removal warns rather than blocks.
+
+### Changed
+
+- **Mixed-timing multiclass prepared edits are allowed with a warning** (owner decision D38): a build mixing
+  a rest-long class and a level-locked class shares one flat prepared list; the edit is validated against the
+  summed count and a standing `spell-timing-mixed` warning rides the sheet on every write path. Per-class
+  prepared lists stay backlog.
+- The character options route answers a `classUid` parameter with that class's spell list (uid, name, level —
+  names and numbers only, policy-filtered like every other option).
+- A prepared spell absent from a recorded spellbook warns (`spell-prepared-not-in-book`, warn-only).
+
+### Fixed
+
+- A pre-existing latent resize bug the new sheet editor exposed: the autosizing page title's ResizeObserver
+  callback now defers to `requestAnimationFrame`, ending the 'ResizeObserver loop completed with undelivered
+  notifications' console errors on sheets whose height changes.
+
 ## [1.6.1] - 2026-12-21
 
 Character-sheet PDF styling: the exported sheet keeps the 1.6.0 content contract and gains the
@@ -777,7 +822,9 @@ What to test:
 The changes in 1.0.0 are listed in the draft above, under "Unreleased". A release candidate publishes only the tag
 `1.0.0-rc.1`; it does not move `1.0` or `latest`.
 
-[Unreleased]: https://github.com/Merilairon/critical-notes/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/Merilairon/critical-notes/compare/v1.6.1...HEAD
+[1.6.2]: https://github.com/Merilairon/critical-notes/compare/v1.6.1...v1.6.2
+[1.6.1]: https://github.com/Merilairon/critical-notes/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/Merilairon/critical-notes/compare/v1.5.3...v1.6.0
 [1.5.3]: https://github.com/Merilairon/critical-notes/compare/v1.5.2...v1.5.3
 [1.5.2]: https://github.com/Merilairon/critical-notes/compare/v1.5.1...v1.5.2

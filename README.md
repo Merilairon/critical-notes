@@ -900,8 +900,11 @@ export. The GM builds anyone's character; a player builds their own (at most 3 p
 server enforces the cap; a campaign can also switch player building off, on the campaign settings page under
 *Characters* — when off, the player's builder entries hide with an explanation and the server refuses the
 build). The builder walks the choices the
-campaign's edition and enabled sources offer (seven steps in 2014, five in 2024); an older character page keeps
-its form and offers **Build this character** to adopt it. The sheet writes the tracker's fields (hp, ac,
+campaign's edition and enabled sources offer (eight steps in 2014, six in 2024 — the Spells step follows
+Abilities); an older character page keeps
+its form and offers **Build this character** to adopt it. A caster is created with its spells: the Spells
+step offers the class's own cantrips, known and prepared picks, count-validated against the level-1 rows and
+slot-level filtered (a spellbook caster prepares from its recorded spellbook). The sheet writes the tracker's fields (hp, ac,
 abilities and the rest) in the same transaction, so the tracker, the party view and encounter difficulty never
 disagree with it.
 
@@ -930,7 +933,12 @@ saves, conditions, exhaustion (six levels in 2014, ten in 2024), concentration a
 state. The tracking band's **Short rest** and **Long rest** buttons apply the ruleset's recovery (spell slots,
 pact slots, hit dice and the tracked class resources: rage, ki or focus points, sorcery points, bardic
 inspiration, channel divinity), and the band's spend steppers record what was used; the server derives every
-maximum from the build and the class data and refuses a spend beyond it. On a phone (since 1.5.3) the combat
+maximum from the build and the class data and refuses a spend beyond it. A rest-long caster's prepared list
+re-prepares at a long rest: the band offers **Long rest + re-prepare** (the recovery and the new list in one
+write), and the sheet's spells section carries a **Re-prepare** button for the same edit between rests —
+count-validated and warn-only, like every rule finding. Level-locked and known-list casters stay read-only
+with their "changes at level-up" markers, cantrips change only at creation and level-up, and a 2014 known
+caster may replace one known spell when its known count grows at level-up. On a phone (since 1.5.3) the combat
 rows — death saves, conditions, exhaustion, concentration — stay visible and the rest controls sit behind a
 collapsed **Rest and resources** disclosure, so the page editor starts higher on the screen; desktop is
 unchanged. What is not automated: NPC and
