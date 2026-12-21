@@ -10,6 +10,9 @@ FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-bookworm-slim AS build
 RUN npm install -g pnpm@11.0.9
 WORKDIR /src
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
+# pnpm-workspace.yaml declares patchedDependencies (the carried @pdf-lib/fontkit D1 CFF-subset fix),
+# so the patch files must be present before the frozen-lockfile install or pnpm refuses to proceed
+COPY patches ./patches
 COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 COPY packages/blocks/package.json packages/blocks/
