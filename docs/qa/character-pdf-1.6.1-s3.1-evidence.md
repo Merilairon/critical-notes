@@ -57,18 +57,26 @@ claims live in this note only, minor auditability gap noted by QA.)
 
 - **D1 — DEFECT, pre-existing (not an S2 regression): CJK glyphs render as tofu in real viewers.**
   `cjkAndUncovered2014` page 1: the masthead name 龍裔法師·稲妻の雷 renders as 8 tofu boxes in poppler
-  (footer page label also tofu); Ghostscript renders 7/8 with the final 雷 as .notdef. Root cause in
-  the CFF subsetting path (`fonts.ts`, untouched by S2): (A) the embedded CFF header carries
-  `offSize=0x18` (spec allows 1–4) so poppler rejects the entire font — proven by patching the byte to
-  `0x04` + rebuilding the xref (`/tmp/cjk-161-patched-header.pdf`: syntax errors gone, 7 glyphs
-  render); (B) glyph cid00008 (雷) calls local subrs at un-remapped original-font indices
-  (11329/5123, out of range) — unrenderable in any renderer. The embedded Noto CFF stream is
-  byte-identical to 1.6.0 (sha256 314656652dc1c0ea) and 1.6.0 @ `840ca39` behaves identically, so this
-  shipped in 1.6.0. Text-extraction tests cannot catch it (the ToUnicode map is intact; the glyph
+  (footer page label also tofu); Ghostscript renders 7/8 with the final 雷 as .notdef. Root cause —
+  **attribution corrected 2026-12-21 by the fix investigation** (record correction below): the broken
+  CFF is produced inside the installed dependency `@pdf-lib/fontkit@1.1.1` (`CFFSubset`, driven by
+  pdf-lib's `CustomFontSubsetEmbedder` from `render.ts`'s `embedFont(..., { subset: true })`);
+  `fonts.ts` only loads font bytes and contains no subsetting code. (A) `CFFSubset.encode` writes the
+  header `offSize` from `this.cff.length` — a stray decode side effect equal to 24 (`0x18`) for this
+  font, outside the spec's 1–4 — so poppler rejects the entire font (proven by patching the byte to
+  `0x04` + rebuilding the xref: `/tmp/cjk-161-patched-header.pdf`, syntax errors gone, 7 glyphs
+  render); (B) `subsetFontdict` attributes each glyph to the last pushed FD instead of its own (both
+  `FDSelect.fds` and the used-subr buckets), so glyph cid00008 (雷) is mapped to a 207-subr FD
+  (bias 107) instead of its own 22 387-subr FD (bias 1131) and its verbatim charstring's subr calls
+  resolve to 11329/5123 — out of range, unrenderable in any renderer. The embedded Noto CFF stream is
+  byte-identical to a v1.6.0-tag render (sha256 314656652dc1c0ea; the whole `apps/server/src/pdf/`
+  tree is identical between the v1.6.0 tag `01ba876` and `840ca39`), so this shipped in 1.6.0. Text-extraction tests cannot catch it (the ToUnicode map is intact; the glyph
   outlines are broken) — poppler prints `Syntax Error: Embedded font file may be invalid` ×8 on these
-  PDFs only. **Owner decision needed before tag**: fix before tagging (correct offSize + remap/inline
-  subr calls, or switch CJK to a TrueType-flavoured face / pre-subset with fontTools — a fonts.ts task
-  with its own review), or document as a known pre-existing defect + backlog item. **Game Designer QA
+  PDFs only. **Owner decision (2026-12-21, recorded below): fix before tag** — after the investigation
+  corrected the diagnosis, the owner approved carrying a two-hunk `pnpm patchedDependencies` patch on
+  `@pdf-lib/fontkit@1.1.1` (spec-valid header `offSize` + FD-keyed `subsetFontdict` bookkeeping),
+  proven in-memory against the real renderer (8/8 glyphs render in poppler + Ghostscript with zero
+  errors, double render byte-identical, +65 B, non-CJK fixtures byte-identical). **Game Designer QA
   confirmed at byte level** (Noto CFF stream byte-identical between a fresh 1.6.0-code render and the
   evidence PDF; viewed all three renders: unpatched 1.6.0 and 1.6.1 show 8 tofu boxes, the
   offSize→0x04 patched file renders real glyphs) and framed it as a **gate-scope gap** — the §8 gate
@@ -109,7 +117,9 @@ reproducible — QA re-rendered three cells on HEAD (`f1e6ae6`) with `cmp`-byte-
 independently re-verified monochrome on 7 sampled pages (max channel delta 0). Rules numbers: no
 issues (spot-checks against payloads all match; post-`f1e6ae6` fixtures rules-consistent). D1
 confirmed at byte level (Noto CFF stream byte-identical between a fresh 1.6.0-code render and the
-evidence PDF; offSize 0x18 at header byte[3]; fonts.ts unchanged since `840ca39`) — QA's view: a
+evidence PDF; offSize 0x18 at header byte[3]; the PDF font path — `fonts.ts`/`render.ts` — is
+content-identical between v1.6.0 and main, and the subsetting code lives in the installed
+`@pdf-lib/fontkit@1.1.1`) — QA's view: a
 gate-scope gap (the §8 gate is a per-run coverage scan; D1 is outline corruption in CFF subsetting),
 **does not block S3.1-done, must be an explicit owner decision before tag** (QA recommends
 fix-before-tag if CJK names are exportable in the release window, plus a visual-render CI check
@@ -125,9 +135,17 @@ and 1.6.1 and golden-tested in both) — one-line errata candidate.
 
 The owner ruled on the two gating defects and the two fixture caveats:
 
-- **D1 — fix before tag.** A `fonts.ts` fix task (correct the CFF header offSize + the un-remapped
-  local-subr calls, or an equivalent approach per its own proposal) runs with its own review cycle
-  before `v1.6.1` is tagged; a visual-render CI check is to be added regardless of the outcome.
+- **D1 — fix before tag.** The fix investigation (phase 1, read-only) corrected the diagnosis: the
+  root cause lives in the installed `@pdf-lib/fontkit@1.1.1` dependency (`CFFSubset`), not in
+  `fonts.ts` — the originally envisioned fonts.ts task was not executable as stated. The owner
+  approved on 2026-12-21 carrying a minimal two-hunk `pnpm patchedDependencies` patch on
+  `@pdf-lib/fontkit@1.1.1` (spec-valid header `offSize` + FD-keyed `subsetFontdict` bookkeeping),
+  proven in-memory: 8/8 CJK glyphs render in poppler + Ghostscript with zero errors, double render
+  byte-identical, size +65 B (83,700 B), `pdffonts` unchanged, all non-CJK fixtures byte-identical
+  (zero blast radius). Implementation with the full test-evidence plan (in-test structural CFF gate,
+  cjk fixture in the byte-determinism list, host-tool render checks, blast-radius re-proof) plus its
+  own review cycle runs before `v1.6.1` is tagged; a visual-render CI check is to be added
+  regardless. Full proposal: `/tmp/fonts-fix-proposal.md` (outside the repo).
 - **D2 — widen the Damage column.** The owner approved a narrow §16.4 spec errata widening the
   ATTACKS Damage column fraction (currently 0.20) — signed by the Legal Compliance Checker and the
   Game Designer before implementation — over the reduce-padding / lower-floor / full-values
@@ -139,3 +157,14 @@ The owner ruled on the two gating defects and the two fixture caveats:
 - **Attack strings — corrected.** The fixture attack strings are corrected to their own rules math:
   stress40 Mace `+3` / `1d6+0 bludgeoning` (str +0, proficiency +3); `longClassLine2014` Shortsword
   `1d6+3 piercing` (finesse dex +3; its `+8` bonus was already correct).
+
+**Record correction (2026-12-21).** The D1 root-cause attribution originally recorded in this note
+(`fonts.ts`) was wrong: the CFF subsetting that produces the broken stream runs inside the installed
+`@pdf-lib/fontkit@1.1.1` dependency (`CFFSubset`, via pdf-lib's `CustomFontSubsetEmbedder`); `fonts.ts`
+only loads font bytes. Cause (B) was also refined: charstrings are copied verbatim and `subsetSubrs`
+is index-preserving, so the defect is the FD misattribution in `subsetFontdict` (FDSelect + used-subr
+buckets keyed to the last pushed FD), not a missing operand remap. Commit attributions of the form
+'1.6.0 @ `840ca39`' were imprecise: `840ca39` is a post-tag graphify chore on main, not the v1.6.0 tag
+(`01ba876`) — but `git diff v1.6.0 840ca39 -- apps/server/src/pdf/` is empty, so every 1.6.0
+comparison in this note ran against genuine 1.6.0 PDF code and stands. The 'shipped in 1.6.0'
+conclusion is confirmed (byte-identical embedded CFF stream in a v1.6.0-tag render).
