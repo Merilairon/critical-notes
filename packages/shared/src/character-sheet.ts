@@ -113,6 +113,7 @@ export const sheetBuildSchema = tree({
     .max(20)
     .optional(),
   spells: tree({
+    cantrips: uidList(20),
     known: uidList(100),
     prepared: uidList(100),
     pact: uid.nullable().optional(),

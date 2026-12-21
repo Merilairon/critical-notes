@@ -52,9 +52,11 @@ export class SheetService {
     return firstValueFrom(this.http.get<{ sheet: SheetDto | null; drift: boolean }>(`${this.base(campaignId)}/pages/${encodeURIComponent(pageId)}/sheet`));
   }
 
-  /** The builder's option lists (C2.2): spell and condition names of the campaign's visible sources, never rule text. */
-  async options(campaignId: string): Promise<OptionsDto> {
-    return firstValueFrom(this.http.get<OptionsDto>(`${this.base(campaignId)}/options`));
+  /** The builder's option lists (C2.2): spell and condition names of the campaign's visible sources, never rule text.
+   * 1.6.2 (C7.2): with `classUid`, the answer also carries that class's own spell list with levels (`classSpells`). */
+  async options(campaignId: string, classUid?: string): Promise<OptionsDto> {
+    const query = classUid ? `?classUid=${encodeURIComponent(classUid)}` : '';
+    return firstValueFrom(this.http.get<OptionsDto>(`${this.base(campaignId)}/options${query}`));
   }
 
   /**

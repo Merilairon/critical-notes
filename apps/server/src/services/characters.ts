@@ -18,6 +18,7 @@ import { and, desc, eq, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import {
   applyLevelUp,
   applyRest,
+  classSpellList,
   getRuleset,
   RULESET_IDS,
   indexCharacterContent,
@@ -28,6 +29,8 @@ import {
   mergeSpent,
   planLevelUp,
   readClass,
+  readSpell,
+  reprepareGate,
   restViewOf,
   selectableSpecies,
   stableStringify,
@@ -113,6 +116,9 @@ export interface CharacterOptionsDto {
   conditions: CharacterOptionDto[];
   /** Present when `?classUid=` was given: the subclasses that class offers. */
   subclasses?: CharacterOptionDto[];
+  /** Present when `?classUid=` was given: the class's own spell list with levels (1.6.2, C7.2) — the same
+   * policy-visible content view the level-up preview offers; names and numbers only (§4). */
+  classSpells?: { uid: string; name: string; level: number }[];
 }
 
 /** The sheet as an API response. `gmNotes` is GM-only: the player projection removes it (§6). */
@@ -662,15 +668,53 @@ export class CharacterService {
    * the D14 tracking line, not history revisions of their own). The maxima are derived on every read, never
    * stored, so a rest cannot drift from the rules data; a rest that spends nothing recovers nothing and is
    * still recorded. The stale check is the sheet row's revision, like every sheet write.
+   *
+   * 1.6.2 (D37/D38): a LONG rest may carry an optional wholesale `prepared` list — the re-prepare rides the
+   * same transaction as the recovery, through the engine's one shared gate: `refused` (no prepared-casting
+   * class re-prepares on a long rest) and short rests are 400s; `warned` (mixed timing, D38) proceeds and
+   * the standing warning rides the re-derived sheet (D11); `allowed` replaces the list wholesale. The build
+   * re-validates on every write, so an over-count list saves with its warning, exactly like a build edit.
    */
-  rest(campaignId: string, viewer: Viewer, pageId: string, input: { revision: number; type: 'short' | 'long' }, ctx: WriteContext, policy: CampaignPolicy): CharacterSheetDto {
+  rest(
+    campaignId: string,
+    viewer: Viewer,
+    pageId: string,
+    input: { revision: number; type: 'short' | 'long'; prepared?: string[] },
+    ctx: WriteContext,
+    policy: CampaignPolicy,
+  ): { sheet: CharacterSheetDto; reprepare: 'none' | 'allowed' | 'warned' } {
     const page = this.pcPage(campaignId, pageId);
     const row = this.requireSheet(campaignId, pageId);
     if (input.revision !== row.revision) throw conflict('This character was changed by someone else', { current: this.dto(pageId, row, viewer.gm, policy) });
 
     const payload = payloadOf(row);
-    const next = applyRest(this.restView(payload, policy), input.type, this.rulesetOf(payload.ruleset).character);
-    const nextPayload: CharacterSheetPayload = { ...payload, restState: next as CharacterSheetPayload['restState'] };
+    const ruleset = this.rulesetOf(payload.ruleset);
+    let reprepare: 'none' | 'allowed' | 'warned' = 'none';
+    let build = payload.build;
+    let derived = payload.derived;
+    if (input.prepared !== undefined) {
+      if (input.type !== 'long') {
+        throw badRequest('A short rest never changes spell lists; re-prepare on a long rest', [
+          { code: 'invalid-field', field: 'prepared', message: 'prepared is only accepted with a long rest' },
+        ]);
+      }
+      const classes = (payload.derived as unknown as DerivedSheet).spellcasting?.classes ?? [];
+      const gate = reprepareGate(classes.map((c) => ({ prepared: c.prepared, preparedChange: c.preparedChange })));
+      if (gate === 'refused') {
+        throw badRequest('No prepared-casting class of this character re-prepares on a long rest', [
+          { code: 'invalid-field', field: 'prepared', message: 'the prepared list changes only at level-up for this character' },
+        ]);
+      }
+      const current = payload.build as unknown as CharacterBuild;
+      const validation = validateBuild({ ...current, spells: { ...current.spells, prepared: input.prepared } }, ruleset, this.contentFor(policy));
+      if (validation.errors.length) throw buildErrors(validation.errors);
+      reprepare = gate;
+      build = validation.sheet.build as unknown as CharacterSheetPayload['build'];
+      derived = validation.sheet.derived as unknown as CharacterSheetPayload['derived'];
+    }
+
+    const next = applyRest(this.restView({ ...payload, build, derived }, policy), input.type, ruleset.character);
+    const nextPayload: CharacterSheetPayload = { ...payload, build, derived, restState: next as CharacterSheetPayload['restState'] };
     this.deps.pages.update(
       campaignId,
       pageId,
@@ -678,7 +722,7 @@ export class CharacterService {
       { ...ctx, cause: 'character_tracking' },
       this.playerVisible(campaignId, viewer),
     );
-    return this.dto(pageId, this.sheetRow(pageId), viewer.gm, policy)!;
+    return { sheet: this.dto(pageId, this.sheetRow(pageId), viewer.gm, policy)!, reprepare };
   }
 
   // endregion
@@ -842,7 +886,18 @@ export class CharacterService {
       spells: list(content.spells),
       optionalFeatures: list(content.optionalFeatures),
       conditions: list(entities.filter((e) => e.kind === 'condition')),
-      ...(classEntity ? { subclasses: list(listSubclasses(classEntity, content, ctx)) } : {}),
+      ...(classEntity
+        ? {
+            subclasses: list(listSubclasses(classEntity, content, ctx)),
+            // 1.6.2 (C7.2): the class's own spells with their levels — the same mapping the level-up
+            // preview builds (classSpellList over the policy-visible content), names and numbers only.
+            classSpells: classSpellList(classEntity.name, classEntity.source, content).map((spell) => ({
+              uid: spell.uid,
+              name: spell.name,
+              level: readSpell(spell).level ?? 0,
+            })),
+          }
+        : {}),
     };
   }
 

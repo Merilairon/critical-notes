@@ -46,6 +46,8 @@ export interface OptionsDto {
   spells: OptionDto[];
   optionalFeatures: OptionDto[];
   conditions: OptionDto[];
+  /** Present when the request carried `classUid` (1.6.2, C7.2): the class's own spells with their levels. */
+  classSpells?: { uid: string; name: string; level: number }[];
 }
 
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});

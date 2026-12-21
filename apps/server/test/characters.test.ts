@@ -528,6 +528,28 @@ describe('the builder options', () => {
     expect(subclasses.body.subclasses.map((s: { uid: string }) => s.uid)).toEqual([uid.stormSubclass]);
     expect((await pat.get(`${base()}/options`)).status).toBe(200);
   });
+
+  it('adds the class spell list with levels when classUid is given (1.6.2, C7.2)', async () => {
+    const res = await dm.get(`${base()}/options?classUid=${encodeURIComponent(uid.bladeslinger)}`);
+    expect(res.status).toBe(200);
+    const classSpells = res.body.classSpells as { uid: string; name: string; level: number }[];
+    expect(classSpells.map((s) => s.uid).sort()).toEqual(
+      [uid.spell.gust, uid.spell.spark, uid.spell.riverLance, uid.spell.flare, uid.spell.deepSigil].sort(),
+    );
+    expect(classSpells.find((s) => s.uid === uid.spell.riverLance)?.level).toBe(1);
+    expect(classSpells.find((s) => s.uid === uid.spell.gust)?.level).toBe(0);
+    // names and numbers only (§4): no rules text rides the list
+    expect(Object.keys(classSpells[0]!).sort()).toEqual(['level', 'name', 'uid']);
+    // policy-filtered by construction: every class spell sits inside the campaign-visible spell list
+    const all = await dm.get(`${base()}/options`);
+    const visible = new Set((all.body.spells as { uid: string }[]).map((s) => s.uid));
+    expect(classSpells.every((s) => visible.has(s.uid))).toBe(true);
+    expect(all.body.classSpells).toBeUndefined(); // no classUid, no classSpells key
+    // a player sees the same policy-filtered list
+    const patRes = await pat.get(`${base()}/options?classUid=${encodeURIComponent(uid.bladeslinger)}`);
+    expect(patRes.status).toBe(200);
+    expect((patRes.body.classSpells as { uid: string }[]).map((s) => s.uid).sort()).toEqual(classSpells.map((s) => s.uid).sort());
+  });
 });
 
 describe('the page-updated event', () => {

@@ -250,3 +250,99 @@ describe('the rest route (2024 ruleset)', () => {
     expect(long.body.sheet.rest.hitDice[0].spent).toBe(0); // 2024: all spent hit dice return
   });
 });
+
+describe('the long-rest re-prepare (1.6.2, D37/D38)', () => {
+  it('stores a wholesale prepared list with the long rest in one transaction', async () => {
+    // Spend a slot first, so the recovery is observable in the same answer.
+    const before = (await gmSheet(charId))!;
+    const spent = await dm.patch(sheetPath(charId), { revision: before.revision, rest: { slots: [1] } });
+    expect(spent.status).toBe(200);
+    expect(spent.body.sheet.rest.slots.spent).toEqual([1]);
+    const res = await dm.post(restPath(charId), { type: 'long', revision: spent.body.sheet.revision, prepared: [uid.spell.riverLance] });
+    expect(res.status).toBe(200);
+    expect(res.body.sheet.rest.slots.spent).toEqual([0]); // the recovery rode along
+    expect(res.body.sheet.revision).toBe(spent.body.sheet.revision + 1); // one revision for rest + re-prepare
+    expect((res.body.sheet.build as { spells: { prepared: string[] } }).spells.prepared).toEqual([uid.spell.riverLance]);
+    // The derived snapshot re-validated: the list changed and the honest gap rides (D11 warn-only).
+    const derived = JSON.stringify(res.body.sheet.derived);
+    expect(derived).toContain('River Lance');
+    expect(derived).not.toContain('Sudden Flare');
+    const warnings = (res.body.sheet.derived as { warnings: { code: string }[] }).warnings;
+    expect(warnings.some((w) => w.code === 'spell-prepared-missing')).toBe(true);
+    // And it persisted.
+    const stored = (await gmSheet(charId))!;
+    expect((stored.build as { spells: { prepared: string[] } }).spells.prepared).toEqual([uid.spell.riverLance]);
+  });
+
+  it('saves an over-count list with the warning riding (D11)', async () => {
+    const revision = (await gmSheet(charId))!.revision as number;
+    const res = await dm.post(restPath(charId), {
+      type: 'long',
+      revision,
+      prepared: [uid.spell.riverLance, uid.spell.flare, uid.spell.deepSigil],
+    });
+    expect(res.status).toBe(200);
+    expect((res.body.sheet.build as { spells: { prepared: string[] } }).spells.prepared).toHaveLength(3);
+    const warnings = (res.body.sheet.derived as { warnings: { code: string }[] }).warnings;
+    expect(warnings.some((w) => w.code === 'spell-prepared-over')).toBe(true);
+  });
+
+  it('refuses a short rest with a prepared list, a stale revision, an unknown uid, and casters that never re-prepare', async () => {
+    const revision = (await gmSheet(charId))!.revision as number;
+    // A short rest never changes spell lists.
+    expect((await dm.post(restPath(charId), { type: 'short', revision, prepared: [uid.spell.riverLance] })).status).toBe(400);
+    // A stale revision stays the 409 with the current sheet, prepared or not.
+    const stale = await dm.post(restPath(charId), { type: 'long', revision: 1, prepared: [uid.spell.riverLance] });
+    expect(stale.status).toBe(409);
+    expect(stale.body.details.current.rest).toBeDefined();
+    // An unknown spell uid is a technical error, not a warning.
+    expect((await dm.post(restPath(charId), { type: 'long', revision, prepared: ['spell:nope|tst'] })).status).toBe(400);
+    // The pact caster changes its prepared list only at level-up.
+    const pactRevision = (await gmSheet(pactId))!.revision as number;
+    expect((await dm.post(restPath(pactId), { type: 'long', revision: pactRevision, prepared: [uid.spell.emberMark] })).status).toBe(400);
+    // The 2024 ruleset leaves the timing to the class data; this class carries none, so no re-prepare.
+    const modernRevision = (await gmSheet(modernCharId, modernId))!.revision as number;
+    expect(
+      (await dm.post(`/api/campaigns/${modernId}/pages/${modernCharId}/rest`, { type: 'long', revision: modernRevision, prepared: [uid.spell.riverLance] })).status,
+    ).toBe(400);
+  });
+
+  it('allows a mixed-timing multiclass re-prepare with the standing warning riding (D38)', async () => {
+    const mixed = await dm.post(`${base()}/characters`, {
+      title: 'Mixed Timing',
+      build: build({
+        classes: [
+          { classUid: uid.bladeslinger, level: 1, order: 0 },
+          { classUid: uid.tidecaller, level: 1, order: 1 },
+        ],
+      }),
+    });
+    expect(mixed.status).toBe(201);
+    const mixedId = mixed.body.page.id as string;
+    // The standing marker rides the sheet from creation.
+    const created = (mixed.body.sheet.derived as { warnings: { code: string }[] }).warnings;
+    expect(created.some((w) => w.code === 'spell-timing-mixed')).toBe(true);
+    const res = await dm.post(restPath(mixedId), {
+      type: 'long',
+      revision: mixed.body.sheet.revision,
+      prepared: [uid.spell.riverLance, uid.spell.flare, uid.spell.emberMark],
+    });
+    expect(res.status).toBe(200);
+    expect((res.body.sheet.build as { spells: { prepared: string[] } }).spells.prepared).toEqual([
+      uid.spell.riverLance,
+      uid.spell.flare,
+      uid.spell.emberMark,
+    ]);
+    const warnings = (res.body.sheet.derived as { warnings: { code: string }[] }).warnings;
+    expect(warnings.some((w) => w.code === 'spell-timing-mixed')).toBe(true);
+  });
+
+  it('keeps the write permission: the owning player may re-prepare, others may not', async () => {
+    const revision = (await gmSheet(charId))!.revision as number;
+    expect((await sam.post(restPath(charId), { type: 'long', revision, prepared: [uid.spell.riverLance] })).status).toBe(403);
+    expect((await outsider.post(restPath(charId), { type: 'long', revision, prepared: [uid.spell.riverLance] })).status).toBe(404);
+    const owner = await pat.post(restPath(charId), { type: 'long', revision, prepared: [uid.spell.riverLance, uid.spell.flare] });
+    expect(owner.status).toBe(200);
+    expect((owner.body.sheet.build as { spells: { prepared: string[] } }).spells.prepared).toEqual([uid.spell.riverLance, uid.spell.flare]);
+  });
+});

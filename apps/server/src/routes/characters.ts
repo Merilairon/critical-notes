@@ -166,8 +166,14 @@ const levelUpChoicesInput = z.object({
 
 const levelUpInput = z.object({ revision: z.number().int().min(1), choices: levelUpChoicesInput });
 
-/** C3.4: the rest a character takes — the type decides the recovery, the revision is the stale-write check. */
-const restInput = z.object({ type: z.enum(['short', 'long']), revision: z.number().int().min(1) });
+/** C3.4: the rest a character takes — the type decides the recovery, the revision is the stale-write check.
+ * 1.6.2 (D37): a long rest may carry an optional wholesale `prepared` list (the re-prepare rides the same
+ * transaction); a short rest refuses it (400). */
+const restInput = z.object({
+  type: z.enum(['short', 'long']),
+  revision: z.number().int().min(1),
+  prepared: z.array(z.string().max(300)).max(100).optional(),
+});
 
 const sheetBodyLimit = bodyLimit({
   maxSize: MAX_SHEET_BODY_BYTES,
@@ -276,8 +282,14 @@ export function characterRoutes(deps: { campaigns: CampaignService; characters: 
     const pageId = c.req.param('pageId');
     canEditSheet(ctx, pageId);
     const input = c.req.valid('json');
-    const sheet = characters.rest(ctx.campaignId, ctx.viewer, pageId, input, writeContext(c, 'character', !ctx.viewer.gm), ctx.policy);
-    audit('character.rested', { campaignId: ctx.campaignId, pageId, actor: uid(c), type: input.type });
+    const { sheet, reprepare } = characters.rest(ctx.campaignId, ctx.viewer, pageId, input, writeContext(c, 'character', !ctx.viewer.gm), ctx.policy);
+    audit('character.rested', {
+      campaignId: ctx.campaignId,
+      pageId,
+      actor: uid(c),
+      type: input.type,
+      ...(reprepare !== 'none' ? { reprepared: true, warned: reprepare === 'warned' } : {}),
+    });
     return c.json({ sheet });
   });
 
