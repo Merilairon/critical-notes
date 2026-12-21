@@ -4,7 +4,7 @@
  * wrapped with the real fontkit metrics (never the renderer's guesses). Wrapping only ever drops trailing
  * space at a line break; a fitted layout consumes whole words, whole lines and whole rows — never half.
  */
-import { classifyCodePoint, measureText, RECT_WIDTH, type BodyRole, type GlyphKind } from './fonts';
+import { classifyCodePoint, measureNotoText, measureText, RECT_WIDTH, type BodyRole, type GlyphKind } from './fonts';
 
 /** One run of text in a single face (or a drawn rectangle standing for an uncovered code point). */
 export interface Piece {
@@ -19,8 +19,14 @@ export interface Line {
   pieces: Piece[];
 }
 
+/**
+ * The advance width of one piece at `size` pt, measured with the face the piece is DRAWN in
+ * (draw.ts picks the font by kind): rect pieces measure as their placeholder rectangle, noto pieces
+ * with the Noto CJK face (defect D5 — role-based measurement used the SS3 .notdef advance for CJK
+ * and under-measured every CJK run), ss3 pieces with their role's Source Sans 3 face.
+ */
 export const pieceWidth = (p: Piece, size: number): number =>
-  p.kind === 'rect' ? RECT_WIDTH(size) : measureText(p.role, p.text, size);
+  p.kind === 'rect' ? RECT_WIDTH(size) : p.kind === 'noto' ? measureNotoText(p.text, size) : measureText(p.role, p.text, size);
 
 export const lineWidth = (line: Line, size: number): number => line.pieces.reduce((w, p) => w + pieceWidth(p, size), 0);
 

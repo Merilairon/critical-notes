@@ -8,11 +8,14 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { PDFDocument, PDFName } from 'pdf-lib';
+import fontkit from '@pdf-lib/fontkit';
 import { getRuleset } from '@cn/fivetools';
 import type { CharacterSheetPayload } from '@cn/shared';
 import { renderSheetPdf, PdfPagesRangeError, PDF_EPOCH, fixedLabelText } from '../src/pdf';
-import { fontCoverage } from '../src/pdf/fonts';
+import { fontBytes, fontCoverage, RECT_WIDTH } from '../src/pdf/fonts';
 import { classify, pieceWidth, wrapPieces, type Piece } from '../src/pdf/text';
+import { geometry, type Op } from '../src/pdf/layout';
+import { buildPlan } from '../src/pdf/plan';
 import { SKILL_NAMES, SAVE_NAMES, PASSIVE_NAMES, ABILITY_NAMES, buildView } from '../src/pdf/view';
 import { extractPdfText } from './pdf-text';
 import {
@@ -320,6 +323,64 @@ describe('C5.2 font coverage: no tofu, no silent drops (§8)', () => {
     expect(emojis[0]!).toContain('placeholder rectangle');
     // the PDF stays valid and parseable with the drawn replacement
     expect(r.doc.getPageCount()).toBe(2);
+  });
+
+  it('measures noto-kind pieces with the Noto face, not the SS3 .notdef advance (defect D5)', () => {
+    // CJK glyphs are full-width in Noto Sans SC (~1 em); the pre-fix role-based measurement used
+    // the SS3 .notdef advance (~0.67 em) and under-measured every CJK run by ~2.5 pt/char, which
+    // pushed right-aligned CJK text (the footer page label) past the 36 pt right margin.
+    const w = pieceWidth({ text: '龍', kind: 'noto', role: 'regular' }, 10);
+    expect(w).toBeGreaterThan(9); // ≈ 1 em = 10 pt; the SS3 .notdef advance measured ≈ 6.7 pt
+    expect(w).toBeLessThan(11);
+    // and the ss3 path is untouched: a Latin glyph still measures with its role's SS3 face
+    const latin = pieceWidth({ text: 'A', kind: 'ss3', role: 'regular' }, 10);
+    expect(latin).toBeGreaterThan(5);
+    expect(latin).toBeLessThan(8);
+  });
+
+  it('keeps every text op inside the page margins on a CJK-name export, both sizes (D5 regression)', () => {
+    // Pre-fix the footer page label on CJK-name exports overflowed the right margin by ~17 pt
+    // (ink measured 19.2 pt from the paper edge against the 36 pt margin). The plan is pure, but
+    // the op x positions are computed FROM the production measurement — so the verification must
+    // use an INDEPENDENT ruler (fontkit straight from the font files), otherwise the test measures
+    // with the same broken ruler and passes vacuously. Every text run's true drawn advance box
+    // must stay inside x 36 → pageWidth − 36 on both paper sizes.
+    const faces = new Map<string, ReturnType<typeof fontkit.create>>();
+    const face = (key: 'regular' | 'semibold' | 'noto') => {
+      let f = faces.get(key);
+      if (!f) {
+        f = fontkit.create(fontBytes(key));
+        faces.set(key, f);
+      }
+      return f;
+    };
+    const trueWidth = (op: Extract<Op, { op: 'text' }>): number => {
+      let w = 0;
+      let cps = 0;
+      for (const p of op.pieces) {
+        cps += [...p.text].length;
+        if (p.kind === 'rect') {
+          w += RECT_WIDTH(op.size);
+          continue;
+        }
+        const f = face(p.kind === 'noto' ? 'noto' : p.role);
+        w += (f.layout(p.text).advanceWidth / f.unitsPerEm) * op.size;
+      }
+      return w + (op.tracking ?? 0) * Math.max(cps - 1, 0);
+    };
+    const view = buildView(cjkAndUncovered2014);
+    for (const size of ['a4', 'letter'] as const) {
+      const geo = geometry(size);
+      const plan = buildPlan(view, { size, pages: 'all', descriptions: 'on' });
+      for (const page of plan.pages) {
+        for (const op of page.ops) {
+          if (op.op !== 'text') continue;
+          const where = `${size} p${page.label} y=${op.y} "${op.pieces.map((p) => p.text).join('').slice(0, 20)}"`;
+          expect(op.x, `left edge ${where}`).toBeGreaterThanOrEqual(36 - 0.01);
+          expect(op.x + trueWidth(op), `right edge ${where}`).toBeLessThanOrEqual(geo.w - 36 + 0.01);
+        }
+      }
+    }
   });
 });
 

@@ -67,6 +67,20 @@ export function measureText(role: BodyRole, text: string, size: number): number 
   return (run.advanceWidth / fontOf(role).font.unitsPerEm) * size;
 }
 
+/**
+ * The advance width of `text` in the CJK fallback face at `size` pt. Noto-kind pieces are DRAWN with
+ * this face (draw.ts picks the font by kind, not role), so they must be MEASURED with it too —
+ * defect D5 (S3.2, owner decision 2026-12-21: fix before tag): the role-based measurement used the
+ * SS3 .notdef advance for CJK code points and under-measured every CJK run by ~2.5 pt/char, which
+ * pushed right-aligned CJK text (the footer page label) past the 36 pt right margin and defeated
+ * the masthead name-fit ladder's truncation guard. Pre-existing since 1.6.0, invisible until the
+ * D1 patch made CJK render at all.
+ */
+export function measureNotoText(text: string, size: number): number {
+  const f = fontOf('noto');
+  return (f.font.layout(text).advanceWidth / f.font.unitsPerEm) * size;
+}
+
 const classificationCache = new Map<number, GlyphKind>();
 
 /**
