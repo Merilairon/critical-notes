@@ -1,0 +1,122 @@
+# S3.1 evidence — golden-image re-done (release 1.6.1, 2026-12-21)
+
+Task S3.1 of [plans/1.6.1.md](../plans/1.6.1.md), on the S2 tree + fixture fix (`f1e6ae6`).
+Evidence collector: in-session agent. All rendering/inspection ran with `env -u LD_LIBRARY_PATH`;
+scripts and images live OUTSIDE the repository in `/tmp/s3-evidence/` (32 PDFs, 94 PNGs @150dpi,
+per-page pdftotext, report.json) and `/tmp/s3-evidence-rerun/` (independent cross-process rerun).
+Repo untouched by the evidence run (`git status` clean before/after).
+
+## Verdict matrix (32 cells: 8 fixtures × 2 sizes × 2 descriptions modes)
+
+| fixture | size | pages (off/on) | bytes (off/on) | determinism | fonts | warnings | visual |
+|---|---|---|---|---|---|---|---|
+| simple2014 | a4 / letter | 2 / 2 | 40342 / 40017 (mode-identical) | PASS (in-process + cross-process `cmp`) | SS3 subsets | [] | PASS |
+| simple2024 | a4 / letter | 3 / 3 | 49522 / 49253 (mode-identical) | PASS | SS3 subsets | [] | PASS |
+| pactMulticlass2024 | a4 / letter | 3 / 3 | 50564 / 50341 (mode-identical) | PASS | SS3 subsets | [] | PASS |
+| stress40(false) | a4 / letter | 4 / 4 | 52611 / 52112 (mode-identical) | PASS | SS3 subsets | [] | PASS |
+| stress40(true) | a4 / letter | off 4 / on 5 | off 52611·52112 / on 57962·57342 | PASS | SS3 subsets | [] | PASS |
+| longName2024 | a4 / letter | 2 / 2 | 43630 / 43473 (mode-identical) | PASS | SS3 subsets | [] | PASS |
+| longClassLine2014 | a4 / letter | 3 / 3 | 42610 / 42228 (mode-identical) | PASS | SS3 subsets | [] | PASS (D4 note) |
+| cjkAndUncovered2014 | a4 / letter | 2 / 2 | 83635 / 83314 (mode-identical) | PASS | SS3 + NotoSansSC | 2 (the emoji) | **FAIL — D1** |
+
+Page-count actuals match expectations (stress40(false) carries no descriptions so on≡off; only the
+four stress40(true)-on cells have unique bytes). All PDFs < 1 MB (max 83,635 B). Determinism verified
+both in-process (double render) and cross-process (independent rerun, `cmp` byte-identical, 32/32).
+**Visual verdict arithmetic: 28/32 cells PASS; the 4 cjkAndUncovered2014 cells (2 sizes × 2 modes,
+2 distinct byte-streams, off≡on per size) FAIL on D1.** (Cell arithmetic corrected per Game Designer
+QA condition 2; the collector's report.json carries no visual/monochrome/grid verdict fields — those
+claims live in this note only, minor auditability gap noted by QA.)
+
+## Contract re-verification on real output
+- **pdffonts**: every PDF shows only the embedded OFL subsets — SourceSans3-Regular-* +
+  SourceSans3-Semibold-* (CID TrueType, Identity-H, emb=yes, uni=yes; `sub=no` matches the 1.6.0 QA
+  baseline); the four cjk PDFs add NotoSansSC-Regular (CID Type 0C). No other faces anywhere.
+- **pdftotext / extractPdfText**: 4612 label checks, 0 failures — page 1 of every render shows
+  CHARACTER SHEET, the identity labels, ABILITIES, SAVES & SKILLS, COMBAT, AT THE TABLE and the frozen
+  attribution; page 2 the section headings; page 3 SPELLCASTING / SPELL SLOTS / SPELL LIST when
+  present; footer (frozen attribution centred + right-aligned page label, no rule line) on every page.
+- **Warnings**: only the four cjk cells, exactly 2 each (U+1F642/U+1F643 drawn as §8.4 placeholder
+  rectangles); the other 28 cells are [].
+- **Monochrome scan**: 94/94 pages fully grey (#FFFFFF / #000000 / #F0F0F0 zebra / #808080 G50 +
+  antialias blends only). Zebra phase objectively verified (#F0F0F0 on odd visual rows, all columns).
+- **Grid conformance (visual, per §16.4)**: masthead + knocked-out name + right block (clean 2-line
+  wrap on the 80-char name), double rule, identity pairs, blank Size/XP write-ins, 2014 list layout
+  (six plates, inverted modifier tabs, 18 skills in 3 zebra-banded columns) vs 2024 grouped layout
+  (2×3 plates, no zebra — matches the signed spec), combat plates with heavy bottom rules, blank
+  tracking band (3 circles + 3 squares; 6/10 exhaustion squares), EQ∥FT zones, page-2 blank dotted
+  write-ins, page-3 slot circles + inverted spell-list group headers, CONTINUED mastheads.
+- **Coverage (honest)**: 55 distinct pages directly inspected in 7 batches; 73/94 pages covered
+  visually (directly or via byte-identical siblings); all task-required coverage met (32/32 page-1s;
+  simple2014 + simple2024 all pages both sizes; all named stress/continuation spot-checks). The
+  remaining 21 letter-size continuation/character/spellcasting pages were verified programmatically
+  (4612 label checks, pdffonts, monochrome scan, determinism) with their templates visually verified
+  on A4/byte-identical siblings. Attacks-table and spell-list zebra are not exercised by any fixture
+  (1 attack row; single-line spell rows) — verified in code + the owner-approved mockup only.
+
+## Defects and observations (filed per plan: back to S2 / owner decision)
+
+- **D1 — DEFECT, pre-existing (not an S2 regression): CJK glyphs render as tofu in real viewers.**
+  `cjkAndUncovered2014` page 1: the masthead name 龍裔法師·稲妻の雷 renders as 8 tofu boxes in poppler
+  (footer page label also tofu); Ghostscript renders 7/8 with the final 雷 as .notdef. Root cause in
+  the CFF subsetting path (`fonts.ts`, untouched by S2): (A) the embedded CFF header carries
+  `offSize=0x18` (spec allows 1–4) so poppler rejects the entire font — proven by patching the byte to
+  `0x04` + rebuilding the xref (`/tmp/cjk-161-patched-header.pdf`: syntax errors gone, 7 glyphs
+  render); (B) glyph cid00008 (雷) calls local subrs at un-remapped original-font indices
+  (11329/5123, out of range) — unrenderable in any renderer. The embedded Noto CFF stream is
+  byte-identical to 1.6.0 (sha256 314656652dc1c0ea) and 1.6.0 @ `840ca39` behaves identically, so this
+  shipped in 1.6.0. Text-extraction tests cannot catch it (the ToUnicode map is intact; the glyph
+  outlines are broken) — poppler prints `Syntax Error: Embedded font file may be invalid` ×8 on these
+  PDFs only. **Owner decision needed before tag**: fix before tagging (correct offSize + remap/inline
+  subr calls, or switch CJK to a TrueType-flavoured face / pre-subset with fontTools — a fonts.ts task
+  with its own review), or document as a known pre-existing defect + backlog item. **Game Designer QA
+  confirmed at byte level** (Noto CFF stream byte-identical between a fresh 1.6.0-code render and the
+  evidence PDF; viewed all three renders: unpatched 1.6.0 and 1.6.1 show 8 tofu boxes, the
+  offSize→0x04 patched file renders real glyphs) and framed it as a **gate-scope gap** — the §8 gate
+  is a per-run coverage scan, D1 is outline corruption in CFF subsetting — that does not block
+  S3.1-done but must be an explicit owner decision before tag (QA recommends fix-before-tag if CJK
+  names are exportable in the release window, plus a visual-render CI check either way). Note: 1.6.0's
+  P4.2 owner-machine legs (headed Chrome incl. a CJK export) were still open at ship — that leg would
+  have caught this. Suggested follow-up regardless: a visual-render CI check.
+- **D2 — DEFECT, S2-introduced regression (Game Designer QA finding): A4 ATTACKS damage column loses
+  the damage type with no recovery path.** Verified by QA against a 1.6.0 archive render (`840ca39`,
+  identical fixture string): 1.6.0 printed `Mace +4 1d6+2 bludgeoning` **in full on both sizes**
+  (fixed 90 pt damage column, 88 pt fit width at fixed 9 pt). S2 re-derived the column to the §16.4
+  fraction 0.20 × left-zone width ≈ 67.6 pt on A4 with cell fit width colW − 12 ≈ 55.6 pt on an
+  8→7 pt ladder → mid-word cut `1d6+2 bludgeoni…`. The earlier framing "full string present in the
+  text layer" is **false for A4** (true only for Letter — no A4 page contains "bludgeoning", paper or
+  text layer). No fallback exists: §7.2's full-values block covers identity fields only, and the S2
+  attack-cell code discards `fitOneLine`'s `truncated` flag (plan.ts `planAttacksTracking`). The damage
+  type is rules content; losing it on one paper size with no recovery path is a content-contract
+  regression vs 1.6.0. **Game Designer recommendation: spec errata before tag** (widen the Damage
+  fraction / reduce the 12 pt cell padding / lower the attack-cell floor toward the 6.5 pt global
+  invariant, or feed attack-cell truncations into the full-values block) — not "accept as designed"
+  without explicit owner sign-off. **Owner decision required before tag.**
+- **D3 — observation, confirmed acceptable by QA:** feature entries split mid-entry across column/page
+  breaks in stress40(true) on-mode (entry 22's name line orphaned at a column bottom with its
+  description at the next column top; entry 37's description splits across pages at a **line
+  boundary** — whole lines, no half-cut row, consistent with §7.1's letter). QA also found the
+  `keepNext` flag is dead code in **both** 1.6.0 and 1.6.1 (declared and set, never read by
+  `placeList`) — pre-existing, not an S2 regression; errata-pass note (honor keepNext or document
+  the split).
+- **D4 — confirmed intended by QA, no errata:** all continuation blockHeading-class labels use G50
+  (personality labels, spell-list headings, full-values labels) while section headers are K and
+  §16.4's own identity labels are G50 — idiom-consistent; the legal §16.7 re-sign signed the tree
+  with inks K/G50/paper/zebra only.
+
+## QA
+**Game Designer: PASS-with-conditions (2026-12-21).** The evidence is sufficient and independently
+reproducible — QA re-rendered three cells on HEAD (`f1e6ae6`) with `cmp`-byte-identical PDFs, and
+independently re-verified monochrome on 7 sampled pages (max channel delta 0). Rules numbers: no
+issues (spot-checks against payloads all match; post-`f1e6ae6` fixtures rules-consistent). D1
+confirmed at byte level (Noto CFF stream byte-identical between a fresh 1.6.0-code render and the
+evidence PDF; offSize 0x18 at header byte[3]; fonts.ts unchanged since `840ca39`) — QA's view: a
+gate-scope gap (the §8 gate is a per-run coverage scan; D1 is outline corruption in CFF subsetting),
+**does not block S3.1-done, must be an explicit owner decision before tag** (QA recommends
+fix-before-tag if CJK names are exportable in the release window, plus a visual-render CI check
+either way). D2 re-framed as an S2-introduced regression per above — **owner decision before tag,
+errata recommended**. D3 acceptable (whole-line splits; keepNext dead code in both versions).
+D4 confirmed intended. Conditions applied to this note: (1) D2 parenthetical corrected and re-framed;
+(2) cell arithmetic stated precisely (28/32 visual PASS, D1 = 4 cells). QA's non-blocking errata
+notes: report.json verdict fields (auditability); the spec's "page 4+" continuation phrasing vs the
+tested emit order (main → page-1-overflow continuation → bands → spellcasting, identical in 1.6.0
+and 1.6.1 and golden-tested in both) — one-line errata candidate.
