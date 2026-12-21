@@ -116,8 +116,8 @@ function mount(gm = false, canEdit = true, live: { pageUpdated: ReturnType<typeo
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
 /** Everything the ready state needs: the sheet read, the options and the inventory (the options request leaves after the read resolves). */
-async function flushReady(http: HttpTestingController, drift = false) {
-  http.expectOne('/api/campaigns/c1/pages/p1/sheet').flush({ sheet: SHEET, drift });
+async function flushReady(http: HttpTestingController, drift = false, sheet: SheetDto = SHEET) {
+  http.expectOne('/api/campaigns/c1/pages/p1/sheet').flush({ sheet, drift });
   await settle();
   http.expectOne('/api/campaigns/c1/options').flush(OPTIONS);
   http.expectOne('/api/campaigns/c1/inventory').flush(INVENTORY);
@@ -448,5 +448,153 @@ describe('CharacterSheet live updates (page-updated)', () => {
     await settle();
     fixture.detectChanges();
     expect(el.querySelector('[aria-live=polite]')!.textContent).toContain("Wren's sheet was updated.");
+  });
+});
+
+describe('CharacterSheet re-prepare (1.6.2, C7.4, D37/D38)', () => {
+  /** A restLong prepared caster: the derived classes carry the counts and the change timing (the current snapshot shape). */
+  const CASTER: SheetDto = {
+    ...SHEET,
+    derived: {
+      ...(SHEET.derived as object),
+      spellcasting: {
+        classes: [{ classUid: 'class:wizard|phb', ability: 'int', saveDC: '13', attackBonus: '+5', prepared: 4, preparedChange: 'restLong', knownFixed: 6, cantrips: 3 }],
+      },
+    },
+  };
+  const LOCKED: SheetDto = {
+    ...CASTER,
+    derived: {
+      ...(CASTER.derived as object),
+      spellcasting: { classes: [{ classUid: 'class:bard|phb', ability: 'cha', prepared: 4, preparedChange: 'level' }] },
+    },
+  };
+  const MIXED: SheetDto = {
+    ...CASTER,
+    derived: {
+      ...(CASTER.derived as object),
+      spellcasting: {
+        classes: [
+          { classUid: 'class:wizard|phb', ability: 'int', prepared: 4, preparedChange: 'restLong' },
+          { classUid: 'class:bard|phb', ability: 'cha', prepared: 2, preparedChange: 'level' },
+        ],
+      },
+    },
+  };
+  const CLASS_SPELLS = {
+    ...OPTIONS,
+    classSpells: [
+      { uid: 'spell:magic missile|phb', name: 'A Test Missile', level: 1 },
+      { uid: 'spell:shield|phb', name: 'A Test Shield', level: 1 },
+    ],
+  };
+
+  const reprepareButton = (el: HTMLElement) => [...el.querySelectorAll('button')].find((b) => b.textContent!.includes('Re-prepare'));
+  /** The lazy classSpells request (the query rides the URL string, so match urlWithParams exactly). */
+  const classSpellsReq = (http: HttpTestingController, classUid: string) =>
+    http.expectOne(`/api/campaigns/c1/options?classUid=${encodeURIComponent(classUid)}`);
+
+  it('shows the button and the re-preparable marker for an editor of a restLong caster, and none for a viewer', async () => {
+    const { fixture, el, http } = mount(true, true);
+    await flushReady(http, false, CASTER);
+    await settle();
+    fixture.detectChanges();
+    expect(reprepareButton(el)).toBeDefined();
+    expect(el.textContent).toContain('Prepared spells re-prepare on a long rest.');
+    TestBed.resetTestingModule();
+    const viewer = mount(false, false);
+    await flushReady(viewer.http, false, CASTER);
+    await settle();
+    viewer.fixture.detectChanges();
+    expect(reprepareButton(viewer.el)).toBeUndefined();
+  });
+
+  it('shows the level-locked marker and no button for a caster that changes only at level-up', async () => {
+    const { fixture, el, http } = mount(true, true);
+    await flushReady(http, false, LOCKED);
+    await settle();
+    fixture.detectChanges();
+    expect(reprepareButton(el)).toBeUndefined();
+    expect(el.textContent).toContain('Prepared spells change only at level-up.');
+  });
+
+  it('shows the mixed-timing marker and the editor warning (D38)', async () => {
+    const { fixture, el, http } = mount(true, true);
+    await flushReady(http, false, MIXED);
+    await settle();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Mixed timing');
+    reprepareButton(el)!.click();
+    await settle();
+    fixture.detectChanges();
+    classSpellsReq(http, 'class:wizard|phb').flush(CLASS_SPELLS);
+    classSpellsReq(http, 'class:bard|phb').flush({ ...OPTIONS, classSpells: [] });
+    await settle();
+    fixture.detectChanges();
+    expect(el.querySelector('[role=note]')!.textContent).toContain('Mixed timing');
+    // The offering is the union of both classes' lists, deduplicated
+    expect(el.querySelector('cn-spell-pick-list')).not.toBeNull();
+  });
+
+  it('re-prepares through the shared pick-list and saves the wholesale list (D37b)', async () => {
+    const { fixture, el, http } = mount(true, true);
+    await flushReady(http, false, CASTER);
+    await settle();
+    fixture.detectChanges();
+    reprepareButton(el)!.click();
+    await settle();
+    fixture.detectChanges();
+    // The offering arrives lazily (no request until the editor opens)
+    classSpellsReq(http, 'class:wizard|phb').flush(CLASS_SPELLS);
+    await settle();
+    fixture.detectChanges();
+    const pickList = el.querySelector('cn-spell-pick-list')!;
+    expect(pickList.textContent).toContain('Prepared spells — pick 4');
+    expect(pickList.textContent).toContain('1 of 4 picked'); // the stored list: one prepared spell
+    // Pick one more (the first unchecked box), then save
+    const boxes = [...pickList.querySelectorAll('input[type=checkbox]')] as HTMLInputElement[];
+    boxes.find((b) => !b.checked)!.click();
+    await settle();
+    fixture.detectChanges();
+    [...el.querySelectorAll('button')].find((b) => b.textContent!.includes('Save prepared list'))!.click();
+    await settle();
+    const req = http.expectOne('/api/campaigns/c1/pages/p1/sheet');
+    expect(req.request.method).toBe('PATCH');
+    const body = req.request.body as { revision: number; build: { spells: { cantrips: string[]; prepared: string[] } } };
+    expect(body.revision).toBe(3);
+    expect(body.build.spells.prepared).toEqual(['spell:magic missile|phb', 'spell:shield|phb']);
+    expect(body.build.spells.cantrips).toEqual(['spell:fire bolt|phb']); // the rest of build.spells untouched
+    req.flush({ sheet: { ...CASTER, revision: 4 } });
+    await settle();
+    fixture.detectChanges();
+    expect(el.querySelector('cn-spell-pick-list')).toBeNull(); // the editor closed
+    expect(el.querySelector('[aria-live=polite]')!.textContent).toContain('Prepared spells updated.');
+    // Focus returns to the re-created opener button (@if destroyed the original), never to body
+    const opener = el.querySelector<HTMLButtonElement>('#cn-reprepare-open');
+    expect(opener).not.toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('adopts the current sheet on a stale 409 without a second request', async () => {
+    const { fixture, el, http } = mount(true, true);
+    await flushReady(http, false, CASTER);
+    await settle();
+    fixture.detectChanges();
+    reprepareButton(el)!.click();
+    await settle();
+    fixture.detectChanges();
+    classSpellsReq(http, 'class:wizard|phb').flush(CLASS_SPELLS);
+    await settle();
+    fixture.detectChanges();
+    [...el.querySelectorAll('button')].find((b) => b.textContent!.includes('Save prepared list'))!.click();
+    await settle();
+    http.expectOne('/api/campaigns/c1/pages/p1/sheet').flush(
+      { error: 'This character was changed by someone else', details: { current: { ...CASTER, revision: 9 } } },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await settle();
+    fixture.detectChanges();
+    expect(el.querySelector('[role=alert]')!.textContent).toContain('Changed underneath');
+    http.expectNone('/api/campaigns/c1/pages/p1/sheet'); // the 409 body carried the fresh sheet; no refetch
   });
 });

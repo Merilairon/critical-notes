@@ -25,6 +25,8 @@ let legacyId = '';
 let brakkId = '';
 let modernCid = '';
 let modernBrakkId = '';
+let clericId = '';
+let modernBardId = '';
 let inviteToken = '';
 let playerContext: BrowserContext | undefined;
 let playerId = '';
@@ -54,6 +56,22 @@ const barbarianBuild = () => ({
   classes: [{ classUid: 'class:barbarian|phb', level: 1 }],
   skills: ['athletics', 'intimidation'],
   languages: ['common'],
+});
+
+/** A legal level-1 2014 cleric: restLong prepared caster, 3 cantrips, prepared 4 = level 1 + Wis mod 3 (C7.4 e2e). */
+const clericBuild = () => ({
+  abilityMethod: 'standard' as const,
+  abilities: { str: 9, dex: 14, con: 15, int: 10, wis: 16, cha: 11 },
+  speciesUid: 'race:human|phb',
+  backgroundUid: 'background:acolyte|phb',
+  classes: [{ classUid: 'class:cleric|phb', level: 1 }],
+  skills: ['medicine', 'persuasion'],
+  languages: ['common'],
+  spells: {
+    cantrips: ['spell:guidance|phb', 'spell:spare the dying|phb', 'spell:thaumaturgy|phb'],
+    known: [],
+    prepared: ['spell:cure wounds|phb', 'spell:bless|phb', 'spell:shield of faith|phb', 'spell:detect magic|phb'],
+  },
 });
 
 /** A player session: the one players.spec.ts saved when the whole suite ran, else one fresh sign-up (the limit is 8 per minute). */
@@ -102,6 +120,14 @@ test('seed: a campaign with a sheet-backed character, an ownerless one and a leg
   brakkId = (await api<{ page: { id: string } }>(page, 'POST', `/api/campaigns/${cid}/characters`, { title: 'Brakk', build: barbarianBuild() })).page.id;
   modernCid = (await api<{ id: string }>(page, 'POST', '/api/campaigns', { name: 'Sheet test modern', ruleset: '2024', crossEdition: true })).id;
   modernBrakkId = (await api<{ page: { id: string } }>(page, 'POST', `/api/campaigns/${modernCid}/characters`, { title: 'Brakk the Modern', build: barbarianBuild() })).page.id;
+  // C7.4: a 2014 restLong prepared caster (the re-prepare flow) and a 2024 level-locked caster (the read-only marker)
+  clericId = (await api<{ page: { id: string } }>(page, 'POST', `/api/campaigns/${cid}/characters`, { title: 'Cedric the Devout', build: clericBuild() })).page.id;
+  modernBardId = (
+    await api<{ page: { id: string } }>(page, 'POST', `/api/campaigns/${modernCid}/characters`, {
+      title: 'Bardic the Modern',
+      build: { ...barbarianBuild(), classes: [{ classUid: 'class:bard|xphb', level: 1 }] },
+    })
+  ).page.id;
 });
 
 test('the sheet renders for a sheet-backed character', async () => {
@@ -290,7 +316,7 @@ test('a rest flows: spend, short rest, long rest (C3.4, 2014 ruleset)', async ()
 
   // The rest group renders with the pools this wizard has — slots and hit dice, no class resources
   await expect(band.getByRole('button', { name: 'Short rest' })).toBeVisible();
-  await expect(band.getByRole('button', { name: 'Long rest' })).toBeVisible();
+  await expect(band.getByRole('button', { name: 'Long rest', exact: true })).toBeVisible();
   await expect(slots.getByText('0/2')).toBeVisible();
   await expect(dice.getByText('0/1')).toBeVisible();
   await expect(band.getByRole('group', { name: 'Class resources of Wren the Bold' })).toHaveCount(0);
@@ -308,7 +334,7 @@ test('a rest flows: spend, short rest, long rest (C3.4, 2014 ruleset)', async ()
   await expect(dice.getByText('1/1')).toBeVisible();
 
   // A long rest: everything returns, and the state survives a reload
-  await band.getByRole('button', { name: 'Long rest' }).click();
+  await band.getByRole('button', { name: 'Long rest', exact: true }).click();
   await expect(slots.getByText('0/2')).toBeVisible();
   await expect(dice.getByText('0/1')).toBeVisible();
   await page.reload();
@@ -333,7 +359,7 @@ test('rage recovers on a short rest only in the 2024 ruleset (C3.4)', async () =
   await band.getByRole('button', { name: 'Short rest' }).click();
   await expect(page.locator('cn-character-sheet [role=status]').first()).toContainText('took a short rest');
   await expect(resources.getByText('2/2')).toBeVisible(); // 2014 rage: no short-rest recovery
-  await band.getByRole('button', { name: 'Long rest' }).click();
+  await band.getByRole('button', { name: 'Long rest', exact: true }).click();
   await expect(resources.getByText('0/2')).toBeVisible();
 
   // 2024: one use returns on a short rest, all on a long rest
@@ -347,7 +373,7 @@ test('rage recovers on a short rest only in the 2024 ruleset (C3.4)', async () =
   await expect(modernResources.getByText('2/2')).toBeVisible();
   await modern.getByRole('button', { name: 'Short rest' }).click();
   await expect(modernResources.getByText('1/2')).toBeVisible(); // 2024 rage: one use returns on a short rest
-  await modern.getByRole('button', { name: 'Long rest' }).click();
+  await modern.getByRole('button', { name: 'Long rest', exact: true }).click();
   await expect(modernResources.getByText('0/2')).toBeVisible();
 });
 
@@ -403,7 +429,7 @@ test('the phone treatment: 390 and 320 px (as the character owner sees it)', asy
     await restSummary.click();
     await expect(slots.getByText('1/2')).toBeVisible();
     // A long rest through the disclosed button resets the pools, so the next width's leg starts clean
-    await restDisclosure.getByRole('button', { name: 'Long rest' }).click();
+    await restDisclosure.getByRole('button', { name: 'Long rest', exact: true }).click();
     await expect(slots.getByText('0/2')).toBeVisible();
     // Keyboard operation: Enter on the focused summary toggles (native details semantics), focus never body.
     // The disclosure is open here (opened above): Enter closes it, Enter opens it again.
@@ -419,4 +445,156 @@ test('the phone treatment: 390 and 320 px (as the character owner sees it)', asy
     expect(await phone.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY');
     await context.close();
   }
+});
+
+test('the 2014 caster re-prepares on the sheet: add, remove, save, the list updates (C7.4, D37b)', async () => {
+  const { page } = shared;
+  await page.goto(`/c/${cid}/p/${clericId}`);
+  const sheet = page.locator('cn-character-sheet');
+  await expect(sheet.getByRole('heading', { name: /Cleric 1/ })).toBeVisible();
+  // The timing marker (character-rules line 205) and the editor's entry (D37b)
+  await expect(sheet.getByText('Prepared spells re-prepare on a long rest.')).toBeVisible();
+  const before = (
+    await api<{ sheet: { build: { spells: { prepared: string[] } } } }>(page, 'GET', `/api/campaigns/${cid}/pages/${clericId}/sheet`)
+  ).sheet;
+  expect(before.build.spells.prepared).toHaveLength(4);
+  await sheet.getByRole('button', { name: 'Re-prepare', exact: true }).click();
+  const editor = sheet.locator('#cn-reprepare-region');
+  await expect(editor).toBeVisible();
+  // Focus moves into the opened editor, never stays on the removed button
+  await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('cn-reprepare-region');
+  const pickList = editor.locator('cn-spell-pick-list');
+  await expect(pickList).toContainText('Prepared spells — pick 4');
+  await expect(pickList).toContainText('4 of 4 picked'); // the stored list fills the count
+  // Swap one spell: uncheck first (the grid disables unchecked boxes at the count), then check the replacement
+  await pickList.getByRole('checkbox', { name: 'Bless', exact: true }).uncheck();
+  await expect(pickList).toContainText('3 of 4 picked');
+  await pickList.getByRole('checkbox', { name: 'Sanctuary', exact: true }).check();
+  await expect(pickList).toContainText('4 of 4 picked');
+  await editor.getByRole('button', { name: 'Save prepared list' }).click();
+  await expect(editor).not.toBeVisible(); // saved: the editor closes
+  await expect(sheet.getByRole('button', { name: 'Re-prepare', exact: true })).toBeVisible();
+  // An update sentence is announced. The component's own 'Prepared spells updated.' (unit-proven) may be
+  // replaced by the live echo's diff sentence — the pre-existing behavior of every sheet write path
+  await expect.poll(async () => (await sheet.locator('[role=status]').allTextContents()).join(' ')).toContain('updated');
+  // Focus returns to the re-created opener button (@if destroyed the original), never to body
+  await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('cn-reprepare-open');
+  // The server stored the wholesale list; the rest of build.spells rode unchanged
+  const after = (
+    await api<{ sheet: { build: { spells: { prepared: string[]; cantrips: string[] } } } }>(
+      page,
+      'GET',
+      `/api/campaigns/${cid}/pages/${clericId}/sheet`,
+    )
+  ).sheet;
+  expect(after.build.spells.prepared).toEqual([
+    'spell:cure wounds|phb',
+    'spell:shield of faith|phb',
+    'spell:detect magic|phb',
+    'spell:sanctuary|phb',
+  ]);
+  expect(after.build.spells.cantrips).toHaveLength(3);
+  await expect(sheet.locator('p', { hasText: 'Prepared:' })).toContainText('Sanctuary');
+});
+
+test('an under-count re-prepare saves with the warning riding (D11)', async () => {
+  const { page } = shared;
+  await page.goto(`/c/${cid}/p/${clericId}`);
+  const sheet = page.locator('cn-character-sheet');
+  await expect(sheet.getByRole('button', { name: 'Re-prepare', exact: true })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Re-prepare', exact: true }).click();
+  const editor = sheet.locator('#cn-reprepare-region');
+  const pickList = editor.locator('cn-spell-pick-list');
+  await expect(pickList).toContainText('4 of 4 picked');
+  // Drop below the count: the save is NOT blocked (D11) — the warning rides the sheet instead
+  await pickList.getByRole('checkbox', { name: 'Detect Magic', exact: true }).uncheck();
+  await expect(pickList).toContainText('3 of 4 picked');
+  await editor.getByRole('button', { name: 'Save prepared list' }).click();
+  await expect(editor).not.toBeVisible();
+  // The warning rides the sheet's Rule warnings list (the sr-only chip text matches too — target the list item)
+  const warningItem = sheet.locator('li', { hasText: 'prepared-spell choices missing' });
+  await expect(warningItem).toBeVisible();
+  const short = (
+    await api<{ sheet: { build: { spells: { prepared: string[] } }; derived: { warnings?: { code?: string; message: string }[] } } }>(
+      page,
+      'GET',
+      `/api/campaigns/${cid}/pages/${clericId}/sheet`,
+    )
+  ).sheet;
+  expect(short.build.spells.prepared).toHaveLength(3);
+  expect(short.derived.warnings?.some((w) => w.code === 'spell-prepared-missing')).toBe(true);
+  // Completing the list again clears the warning
+  await sheet.getByRole('button', { name: 'Re-prepare', exact: true }).click();
+  await expect(pickList).toContainText('3 of 4 picked');
+  await pickList.getByRole('checkbox', { name: 'Detect Magic', exact: true }).check();
+  await expect(pickList).toContainText('4 of 4 picked');
+  await editor.getByRole('button', { name: 'Save prepared list' }).click();
+  await expect(editor).not.toBeVisible();
+  await expect(warningItem).toHaveCount(0);
+  const whole = (
+    await api<{ sheet: { build: { spells: { prepared: string[] } }; derived: { warnings?: { code?: string }[] } } }>(
+      page,
+      'GET',
+      `/api/campaigns/${cid}/pages/${clericId}/sheet`,
+    )
+  ).sheet;
+  expect(whole.build.spells.prepared).toHaveLength(4);
+  expect(whole.derived.warnings?.some((w) => w.code === 'spell-prepared-missing')).toBe(false);
+});
+
+test('a stale re-prepare save (409) shows the fresh values without a second request (C7.4)', async () => {
+  const { page } = shared;
+  await page.goto(`/c/${cid}/p/${clericId}`);
+  const sheet = page.locator('cn-character-sheet');
+  await expect(sheet.getByRole('button', { name: 'Re-prepare', exact: true })).toBeVisible(); // the initial read landed
+  const current = (await api<{ sheet: { revision: number } }>(page, 'GET', `/api/campaigns/${cid}/pages/${clericId}/sheet`)).sheet;
+  // The dropped-stream case: the live refetch cannot land, so the browser's revision goes stale
+  await page.route('**/pages/*/sheet', (route) => (route.request().method() === 'GET' ? route.fulfill({ status: 404 }) : route.continue()));
+  // A peer's write lands between the browser's read and its save
+  await api(page, 'PATCH', `/api/campaigns/${cid}/pages/${clericId}/sheet`, {
+    revision: current.revision,
+    tracking: { concentration: 'a peer held spell' },
+  });
+  await sheet.getByRole('button', { name: 'Re-prepare', exact: true }).click();
+  const editor = sheet.locator('#cn-reprepare-region');
+  await expect(editor).toBeVisible();
+  await expect(editor.locator('cn-spell-pick-list')).toContainText('4 of 4 picked');
+  await editor.getByRole('button', { name: 'Save prepared list' }).click();
+  await expect(sheet.locator('[role=alert]')).toContainText('Changed underneath');
+  // The fresh values render from the 409 body — no refetch (the route would 404 it); the editor stays open
+  await expect(sheet.getByRole('textbox', { name: /Concentration of/ })).toHaveValue('a peer held spell');
+  await expect(editor).toBeVisible();
+  // Focus never dropped to body: the busy state is aria-disabled, so the Save button kept it through the 409
+  expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY');
+  await page.unroute('**/pages/*/sheet');
+});
+
+test('the 2024 level-locked caster shows the read-only marker and no Re-prepare button (C7.4)', async () => {
+  const { page } = shared;
+  await page.goto(`/c/${modernCid}/p/${modernBardId}`);
+  const sheet = page.locator('cn-character-sheet');
+  await expect(sheet.getByRole('heading', { name: /Bard 1/ })).toBeVisible();
+  await expect(sheet.getByText('Prepared spells change only at level-up.')).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Re-prepare', exact: true })).toHaveCount(0);
+});
+
+test('the phone re-prepare editor keeps its grid inside its own scroll wrapper (C7.4)', async ({ browser }) => {
+  // The cleric is GM-owned: the DM's session, not the player's (a player would be a viewer here)
+  const dm = await shared.page.context().storageState();
+  const context = await browser.newContext({ baseURL: baseUrl(), storageState: dm, ...PHONE_DEVICE });
+  const phone = await context.newPage();
+  await phone.goto(`/c/${cid}/p/${clericId}`);
+  const sheet = phone.locator('cn-character-sheet');
+  // The build sections sit in their own collapsed details on phone
+  const buildDetails = sheet.locator('details', { hasText: 'Character sheet' });
+  await expect(buildDetails).toHaveJSProperty('open', false);
+  await buildDetails.locator('summary').click();
+  await expect(buildDetails).toHaveJSProperty('open', true);
+  await sheet.getByRole('button', { name: 'Re-prepare', exact: true }).click();
+  const editor = sheet.locator('#cn-reprepare-region');
+  await expect(editor).toBeVisible();
+  await expect(editor.locator('cn-spell-pick-list')).toContainText('4 of 4 picked');
+  await expectNoSidewaysScroll(phone, 'sheet re-prepare editor');
+  expect(await smallTargets(phone), 'targets re-prepare editor').toEqual([]);
+  await context.close();
 });

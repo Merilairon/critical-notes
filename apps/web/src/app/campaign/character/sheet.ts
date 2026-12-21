@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked, viewChild, type ElementRef } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, inject, Injector, input, signal, untracked, viewChild, type ElementRef } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { InventoryDto, PageDto } from '@cn/shared';
 import { LayoutService } from '../../core/layout.service';
@@ -16,22 +16,28 @@ import {
   abilityRows,
   abilityChips as abilityChipsOf,
   abilitiesHeadingChips,
+  castingRows,
   classLine,
   digestLine,
   describeRestChanges,
   describeTrackingChanges,
   hasSpells,
+  maxSlotLevelOf,
+  preparedMarkerOf,
+  preparedTotalOf,
   saveRows,
   sectionChips,
   signed,
   skillRows,
   slotCells,
+  spellGateOf,
   spellName,
   warningsSummary,
   warningViews,
   type OptionsDto,
   type SheetDto,
 } from './sheet-view';
+import { SpellPickList } from './spell-pick-list';
 
 type State = 'loading' | 'error' | 'none' | 'ready';
 
@@ -39,9 +45,6 @@ const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object'
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-
-/** A display string of the derived snapshot ("13", "+5") as a number; null when it is not an integer. */
-const intOf = (v: string): number | null => (/^[+-]?\d+$/.test(v.trim()) ? Number(v.trim()) : null);
 
 /**
  * The structured character sheet section of a PC page (task C3.1; docs/design/character-builder-ui.md §6): the
@@ -55,7 +58,7 @@ const intOf = (v: string): number | null => (/^[+-]?\d+$/.test(v.trim()) ? Numbe
  */
 @Component({
   selector: 'cn-character-sheet',
-  imports: [RouterLink, CharacterBuilder, TrackingBand, SheetPdf, LevelUp],
+  imports: [RouterLink, CharacterBuilder, TrackingBand, SheetPdf, LevelUp, SpellPickList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="sr-only" role="status" aria-live="polite">{{ announcement() }}</div>
@@ -239,7 +242,58 @@ const intOf = (v: string): number | null => (/^[+-]?\d+$/.test(v.trim()) ? Numbe
                   @if (pact(); as p) {<p>Pact magic: {{ p.slots }} slots of {{ ordinal(p.slotLevel) }} level</p>}
                   @for (list of spellLists(); track list.label) {
                     <p class="mt-1"><span class="text-muted">{{ list.label }}:</span> {{ list.spells.join(', ') }}</p>
+                    @if (list.label === 'Known') {
+                      <p class="text-xs text-muted">Changes at level-up.</p>
+                    }
+                    @if (list.label === 'Cantrips') {
+                      <p class="text-xs text-muted">Change at creation and level-up.</p>
+                    }
                   } @empty {<p class="text-muted">No spells chosen.</p>}
+                  @if (preparedMarker(); as marker) {
+                    <p class="mt-1 text-xs text-muted">{{ marker }}</p>
+                  }
+                  @if (canReprepare() && !reprepareOpen()) {
+                    <button type="button" id="cn-reprepare-open" class="cn-btn mt-2 min-h-[44px]" (click)="openReprepare()">Re-prepare</button>
+                  }
+                  @if (reprepareOpen()) {
+                    <div
+                      id="cn-reprepare-region"
+                      tabindex="-1"
+                      class="mt-2 rounded-lg border border-line bg-panel-2 p-2"
+                      role="group"
+                      aria-label="Re-prepare prepared spells"
+                    >
+                      @if (mixedTiming()) {
+                        <p class="text-sm" role="note">
+                          △ Mixed timing: one shared prepared list serves classes that change at different times; the warning rides the sheet.
+                        </p>
+                      }
+                      @if (classSpellsLoading()) {
+                        <p class="mt-1 text-sm text-muted">Loading the class spell list…</p>
+                      } @else {
+                        <cn-spell-pick-list
+                          legend="Prepared spells — pick {{ preparedTotal() }}"
+                          [options]="sheetClassSpells()"
+                          [chosen]="reprepareDraft()"
+                          [count]="preparedTotal()"
+                          [maxLevel]="maxSlotLevel()"
+                          (changed)="reprepareDraft.set($event)"
+                        />
+                      }
+                      <div class="mt-2 flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          class="cn-btn-primary min-h-[44px]"
+                          [disabled]="classSpellsLoading()"
+                          [attr.aria-disabled]="reprepareSaving() || null"
+                          (click)="saveReprepare()"
+                        >
+                          Save prepared list
+                        </button>
+                        <button type="button" class="cn-btn min-h-[44px]" (click)="closeReprepare()">Cancel</button>
+                      </div>
+                    </div>
+                  }
                 </div>
               } @else {
                 <p class="mt-1 text-sm text-muted">No spells — this character is not a spellcaster.</p>
@@ -342,6 +396,7 @@ export class CharacterSheet {
   private readonly api = inject(SheetService);
   private readonly play = inject(PlayApi);
   private readonly confirm = inject(ConfirmService);
+  private readonly injector = inject(Injector);
 
   protected readonly state = signal<State>('loading');
   protected readonly error = signal('');
@@ -356,6 +411,13 @@ export class CharacterSheet {
   protected readonly pdfOpen = signal(false);
   /** The level-up wizard is open (C4.1); only an editor can open it (D18: a viewer sees no button). */
   protected readonly levelUpOpen = signal(false);
+  /** 1.6.2 (C7.4): the inline re-prepare editor — the draft list, the offering and the busy flags. */
+  protected readonly reprepareOpen = signal(false);
+  protected readonly reprepareDraft = signal<string[]>([]);
+  protected readonly reprepareSaving = signal(false);
+  protected readonly sheetClassSpells = signal<readonly { uid: string; name: string; level: number }[]>([]);
+  protected readonly classSpellsLoading = signal(false);
+  private readonly classSpellsCache = new Map<string, readonly { uid: string; name: string; level: number }[]>();
   /** The builder is open over this legacy page ("Build this character", task C3.2). */
   protected readonly building = signal(false);
   protected readonly gmSaved = signal(false);
@@ -419,25 +481,18 @@ export class CharacterSheet {
   );
   protected readonly warnings = computed(() => (this.read() ? warningViews(this.read()!.sheet.derived).warnings : []));
   protected readonly notChecked = computed(() => (this.read() ? warningViews(this.read()!.sheet.derived).notChecked : []));
-  protected readonly spellcasting = computed(() => {
-    if (!this.read()) return [];
-    const raw = rec(this.read()!.sheet.derived)['spellcasting'];
-    // The derived snapshot's spellcasting became an object with a `classes` list (the align fix
-    // 6e6e14a); a sheet stored before that carries the plain list — both shapes render here.
-    const rows = Array.isArray(raw) ? raw : list(rec(raw)['classes']);
-    return rows
-      .map((c) => {
-        const r = rec(c);
-        return {
-          classUid: str(r['classUid']),
-          ability: str(r['ability']),
-          // The display fields ("13", "+5") are strings now; a numeric field still wins.
-          saveDC: num(r['saveDC']) ?? intOf(str(r['saveDC'])),
-          attackBonus: num(r['attackBonus']) ?? intOf(str(r['attackBonus'])),
-        };
-      })
-      .filter((c) => c.classUid !== '');
-  });
+  protected readonly spellcasting = computed(() => (this.read() ? castingRows(this.read()!.sheet.derived) : []));
+  /** 1.6.2 (C7.4): the shared re-prepare gate over the derived casting rows — the same engine function the server applies. */
+  protected readonly spellGate = computed(() => spellGateOf(this.spellcasting()));
+  protected readonly preparedTotal = computed(() => preparedTotalOf(this.spellcasting()));
+  protected readonly hasPreparedCasters = computed(() => this.spellcasting().some((c) => c.prepared != null));
+  protected readonly mixedTiming = computed(() => this.spellGate() === 'warned');
+  protected readonly maxSlotLevel = computed(() => (this.read() ? maxSlotLevelOf(this.read()!.sheet.derived) : 0));
+  protected readonly preparedMarker = computed(() => preparedMarkerOf(this.spellGate(), this.hasPreparedCasters()));
+  /** The Re-prepare button: only an editor, only when the gate allows the edit and there is a count to fill (D37/D38). */
+  protected readonly canReprepare = computed(
+    () => this.canEdit() && this.preparedTotal() > 0 && (this.spellGate() === 'allowed' || this.spellGate() === 'warned'),
+  );
   protected readonly slotCells = computed(() => (this.read() ? slotCells(rec(this.read()!.sheet.derived)['slots']) : []));
   protected readonly pact = computed(() => {
     if (!this.read()) return null;
@@ -552,6 +607,81 @@ export class CharacterSheet {
     this.levelUpOpen.set(true);
   }
 
+  /** "Re-prepare" (1.6.2, C7.4, D37b): the inline editor over the shared pick-list; the offering is the
+   * casting classes' own spell lists (C7.2's classSpells), fetched lazily and cached per campaign+class. */
+  protected openReprepare() {
+    const r = this.read();
+    if (!r) return;
+    this.reprepareDraft.set(list(rec(rec(r.sheet.build)['spells'])['prepared']).map(str).filter(Boolean));
+    this.reprepareOpen.set(true);
+    this.announce('Re-prepare editor opened.');
+    afterNextRender(() => document.getElementById('cn-reprepare-region')?.focus(), { injector: this.injector });
+    const campaignId = this.store.id();
+    const uids = this.spellcasting().map((c) => c.classUid);
+    if (campaignId && uids.length) void this.loadSheetClassSpells(campaignId, uids);
+  }
+
+  /** The opener is re-created by the @if when the editor closes, so focus lands after the render that
+   * re-creates it — the stored element would be detached (focus must never fall to body). */
+  private focusReprepareOpen() {
+    afterNextRender(() => document.getElementById('cn-reprepare-open')?.focus(), { injector: this.injector });
+  }
+
+  protected closeReprepare() {
+    this.reprepareOpen.set(false);
+    this.announce('Re-prepare cancelled.');
+    this.focusReprepareOpen();
+  }
+
+  /** Save the wholesale prepared list through the one build write path (D37b): the rest of the build — and
+   * of build.spells — rides unchanged; a stale revision answers 409 with the current sheet, never replayed. */
+  protected async saveReprepare() {
+    const campaignId = this.store.id();
+    const r = this.read();
+    if (!campaignId || !r || this.reprepareSaving()) return;
+    this.reprepareSaving.set(true);
+    const build = rec(r.sheet.build);
+    const nextBuild = { ...build, spells: { ...rec(build['spells']), prepared: this.reprepareDraft() } };
+    try {
+      const sheet = await this.api.saveBuild(campaignId, r.sheet.pageId, r.sheet.revision, nextBuild);
+      this.reprepareOpen.set(false);
+      this.onSaved(sheet, 'Prepared spells updated.');
+      this.focusReprepareOpen();
+    } catch (err) {
+      if (err instanceof StaleSheetError) await this.onStale(err.current);
+      else this.alert.set(errorMessage(err));
+    } finally {
+      this.reprepareSaving.set(false);
+    }
+  }
+
+  /** The casting classes' own spell lists with levels (C7.2), merged and deduplicated — the flat prepared
+   * list is shared, so the offering is the union (D38). Cached per campaign+class like the builder's. */
+  private async loadSheetClassSpells(campaignId: string, uids: readonly string[]) {
+    this.classSpellsLoading.set(true);
+    const lists = await Promise.all(
+      uids.map(async (uid) => {
+        const key = `${campaignId}\n${uid}`;
+        const cached = this.classSpellsCache.get(key);
+        if (cached) return cached;
+        try {
+          const res = await this.api.options(campaignId, uid);
+          const list = res.classSpells ?? [];
+          this.classSpellsCache.set(key, list);
+          return list;
+        } catch {
+          return [] as readonly { uid: string; name: string; level: number }[];
+        }
+      }),
+    );
+    if (this.store.id() !== campaignId) return;
+    const seen = new Set<string>();
+    const merged: { uid: string; name: string; level: number }[] = [];
+    for (const list of lists) for (const s of list) if (!seen.has(s.uid)) { seen.add(s.uid); merged.push(s); }
+    this.sheetClassSpells.set(merged);
+    this.classSpellsLoading.set(false);
+  }
+
   /** A level-up landed: adopt the answer, announce it, and let the page's live stream tell other viewers. */
   protected onLevelUpSaved(sheet: SheetDto) {
     this.alert.set('');
@@ -658,6 +788,9 @@ export class CharacterSheet {
     this.options.set(null);
     this.inventory.set(null);
     this.inventoryError.set('');
+    this.sheetClassSpells.set([]);
+    this.classSpellsLoading.set(false);
+    this.reprepareOpen.set(false);
     try {
       const { sheet, drift } = await this.api.read(campaignId, pageId);
       if (this.page().id !== pageId || this.store.id() !== campaignId) return;

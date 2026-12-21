@@ -30,7 +30,11 @@ export class AutosizeTitle {
     });
     afterNextRender(() => {
       if (typeof ResizeObserver !== 'undefined') {
-        this.observer = new ResizeObserver(() => this.resize());
+        // Deferred out of the observer's delivery: resize() sets the observed element's height, and doing
+        // that inside the delivery is the "ResizeObserver loop completed with undelivered notifications"
+        // error (found when the sheet's height changes flipped the page scrollbar, 1.6.2 C7.4). rAF still
+        // runs before paint, so the re-measure is not visible.
+        this.observer = new ResizeObserver(() => requestAnimationFrame(() => this.resize()));
         this.observer.observe(this.el);
       }
       void document.fonts?.ready.then(() => this.resize());

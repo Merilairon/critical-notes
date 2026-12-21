@@ -7,7 +7,7 @@
  * absent, never guessed. No I/O, no edition strings — the ruleset's numbers come through the `@cn/fivetools`
  * abstraction.
  */
-import { abilityModifier, getRuleset, signedNumber, SKILL_TO_ABILITY, type RestView, type RulesetId } from '@cn/fivetools';
+import { abilityModifier, getRuleset, reprepareGate, signedNumber, SKILL_TO_ABILITY, type RestView, type RulesetId } from '@cn/fivetools';
 import { MARKER_CODES } from './warning-grammar';
 
 /** The sheet as the API returns it (the server's `CharacterSheetDto`; `build` and `derived` are read tolerantly). */
@@ -279,6 +279,77 @@ export function pdfPageOptions(sheet: SheetDto): PdfPageOption[] {
   ];
   if (hasSpells(sheet)) options.push({ value: '3', label: 'Spells page (3)' });
   return options;
+}
+
+// The spells section's timing markers and the re-prepare gate (1.6.2, C7.4)
+
+/** A display string of the derived snapshot ("13", "+5") as a number; null when it is not an integer. */
+const intOf = (v: string): number | null => (/^[+-]?\d+$/.test(v.trim()) ? Number(v.trim()) : null);
+
+/** One derived casting row the spells section reads — tolerant of both snapshot shapes (the plain list a
+ * sheet stored before the align fix carries, and the object with `classes`), and of fields the engine does
+ * not produce yet (absent, never guessed). */
+export interface CastingRow {
+  readonly classUid: string;
+  readonly ability: string;
+  readonly saveDC: number | null;
+  readonly attackBonus: number | null;
+  readonly prepared: number | null;
+  readonly preparedChange: 'restLong' | 'level' | null;
+  readonly known: number | null;
+  readonly knownFixed: number | null;
+  readonly cantrips: number | null;
+}
+
+export function castingRows(derived: unknown): CastingRow[] {
+  const raw = rec(derived)['spellcasting'];
+  const rows = Array.isArray(raw) ? raw : list(rec(raw)['classes']);
+  return rows
+    .map((c): CastingRow => {
+      const r = rec(c);
+      const change = r['preparedChange'];
+      return {
+        classUid: str(r['classUid']),
+        ability: str(r['ability']),
+        saveDC: num(r['saveDC']) ?? intOf(str(r['saveDC'])),
+        attackBonus: num(r['attackBonus']) ?? intOf(str(r['attackBonus'])),
+        prepared: num(r['prepared']),
+        preparedChange: change === 'restLong' ? 'restLong' : change === 'level' ? 'level' : null,
+        known: num(r['known']),
+        knownFixed: num(r['knownFixed']),
+        cantrips: num(r['cantrips']),
+      };
+    })
+    .filter((c) => c.classUid !== '');
+}
+
+/** The shared re-prepare gate over the derived rows — C7.1's engine function, so server and web agree. */
+export function spellGateOf(rows: readonly CastingRow[]): 'allowed' | 'warned' | 'refused' {
+  return reprepareGate(rows.map((r) => ({ prepared: r.prepared, preparedChange: r.preparedChange })));
+}
+
+/** The summed prepared count the one flat list is validated against (D38's summed count). */
+export function preparedTotalOf(rows: readonly CastingRow[]): number {
+  return rows.reduce((sum, r) => sum + (r.prepared ?? 0), 0);
+}
+
+/** The highest spell level the character can prepare: the top slot row or the pact slot level. */
+export function maxSlotLevelOf(derived: unknown): number {
+  const d = rec(derived);
+  const slotMax = list(d['slots']).reduce<number>((max, n, i) => ((num(n) ?? 0) > 0 ? Math.max(max, i + 1) : max), 0);
+  const pact = rec(d['pact']);
+  return Math.max(slotMax, num(pact['slotLevel']) ?? num(pact['level']) ?? 0);
+}
+
+/** The Prepared list's timing marker (design lines 205/206): honest about who may change the list and when.
+ * The gate is the same source the spell-prepared-missing warning's advice derives from, so the marker and
+ * the warning can never disagree. */
+export function preparedMarkerOf(gate: 'allowed' | 'warned' | 'refused', hasPreparedCasters: boolean): string | null {
+  if (gate === 'allowed') return 'Prepared spells re-prepare on a long rest.';
+  if (gate === 'warned') {
+    return 'Mixed timing: the shared prepared list re-prepares on a long rest, but some classes change only at level-up — the △ warning rides the sheet.';
+  }
+  return hasPreparedCasters ? 'Prepared spells change only at level-up.' : null;
 }
 
 // endregion
