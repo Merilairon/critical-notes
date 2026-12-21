@@ -14,6 +14,7 @@ import { renderSheetPdf, PdfPagesRangeError, PDF_EPOCH, fixedLabelText } from '.
 import { fontCoverage } from '../src/pdf/fonts';
 import { SKILL_NAMES, SAVE_NAMES, PASSIVE_NAMES, ABILITY_NAMES, buildView } from '../src/pdf/view';
 import { extractPdfText } from './pdf-text';
+import { checkEmbeddedCffStreams, extractCffStreams } from './pdf-cff';
 import {
   cjkAndUncovered2014,
   longClassLine2014,
@@ -313,9 +314,26 @@ describe('C5.2 font coverage: no tofu, no silent drops (§8)', () => {
   });
 });
 
+describe('D1 embedded-CFF structural gate (the Noto subset must be renderer-valid)', () => {
+  it('the cjk fixture embeds exactly one CFF stream (the Noto subset; the Source Sans 3 faces are TrueType)', async () => {
+    const r = await render(cjkAndUncovered2014);
+    expect(await extractCffStreams(r.bytes)).toHaveLength(1);
+  });
+
+  it('the embedded CFF stream is structurally valid: header offSize 1–4, FDSelect covers every charstring, subr calls in range', async () => {
+    const r = await render(cjkAndUncovered2014);
+    // D1 (fixed by the carried @pdf-lib/fontkit patch, patches/@pdf-lib__fontkit@1.1.1.patch): the
+    // unpatched CFFSubset wrote header offSize 24 — poppler rejects the whole font — and attributed
+    // cid00008 (雷) to the wrong font dict, resolving its local-subr calls to 11329/5123, out of
+    // range. This gate fails on those bytes and passes on the patched subset (test/pdf-cff.ts).
+    expect(await checkEmbeddedCffStreams(r.bytes)).toEqual([]);
+  });
+});
+
 describe('C5.2 determinism (§11): same input, byte-identical output', () => {
   it('two renders of the same sheet and options are byte-identical', async () => {
-    for (const sheet of [simple2014, simple2024, stress40(true), longClassLine2014]) {
+    // cjkAndUncovered2014 included since D1: the CFF subset path must stay byte-deterministic too
+    for (const sheet of [simple2014, simple2024, stress40(true), longClassLine2014, cjkAndUncovered2014]) {
       const a = await renderSheetPdf(sheet, { size: 'letter' });
       const b = await renderSheetPdf(sheet, { size: 'letter' });
       expect(Buffer.from(b.bytes).equals(Buffer.from(a.bytes))).toBe(true);
