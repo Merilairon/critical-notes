@@ -9,6 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import { PDFDocument, PDFName } from 'pdf-lib';
 import { getRuleset } from '@cn/fivetools';
+import type { CharacterSheetPayload } from '@cn/shared';
 import { renderSheetPdf, PdfPagesRangeError, PDF_EPOCH, fixedLabelText } from '../src/pdf';
 import { fontCoverage } from '../src/pdf/fonts';
 import { SKILL_NAMES, SAVE_NAMES, PASSIVE_NAMES, ABILITY_NAMES } from '../src/pdf/view';
@@ -187,7 +188,7 @@ describe('release 1.6 layout revision (§4.1–§5.1, owner D16–D20, D33)', ()
     // in SKILL_ROWS order, and a skill the payload does not carry prints its name only (no total)
     expect(page1).toContain('STRENGTH8-1Save-1AthleticsDEXTERITY'); // STR group, then the DEX header
     expect(page1).toContain('INTELLIGENCE16+3Save5Arcana5History5Investigation5NatureReligion');
-    expect(page1).toContain('WISDOM12+1Save1AnimalHandlingInsightMedicinePerception1SurvivalCHARISMA');
+    expect(page1).toContain('WISDOM12+1Save3AnimalHandlingInsightMedicinePerception1SurvivalCHARISMA');
   });
 
   it('the attacks table head reads BONUS / DC on both rulesets (§4.4, direction L5)', async () => {
@@ -349,6 +350,66 @@ describe('C5.2 the `pages` option: server-side clamping (C0.5 §8)', () => {
       const r = await renderSheetPdf(simple2014, { pages });
       expect(r.pageCount).toBe(all.pageCount);
       expect(Buffer.from(r.bytes).equals(Buffer.from(all.bytes))).toBe(true);
+    }
+  });
+});
+
+describe('golden fixtures are rules-consistent (guard, added 2026-12-21)', () => {
+  // The renderer prints the stored snapshot and never re-derives a number (C5.2), so the golden
+  // fixtures must be internally consistent or the sheet prints wrong numbers faithfully. Guard:
+  // save = ability mod + PB when saveProficiency flags it; a carried skill total = governing mod
+  // + PB when build.skills lists the skill; a passive = 10 + the carried total, else 10 + the
+  // governing mod (+ PB when the build lists the skill).
+  const mod = (s: number) => Math.floor((s - 10) / 2);
+  const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
+  const SKILL_ABILITY: Record<string, (typeof ABILITIES)[number]> = {
+    athletics: 'str',
+    acrobatics: 'dex', sleightOfHand: 'dex', stealth: 'dex',
+    arcana: 'int', history: 'int', investigation: 'int', nature: 'int', religion: 'int',
+    animalHandling: 'wis', insight: 'wis', medicine: 'wis', perception: 'wis', survival: 'wis',
+    deception: 'cha', intimidation: 'cha', performance: 'cha', persuasion: 'cha',
+  };
+  const fixtures: Record<string, CharacterSheetPayload> = {
+    simple2014,
+    simple2024,
+    'stress40 (descriptions off)': stress40(false),
+    'stress40 (descriptions on)': stress40(true),
+    longName2024,
+    longClassLine2014,
+    cjkAndUncovered2014,
+    pactMulticlass2024,
+  };
+
+  it('every save, carried skill total and passive matches rules math', () => {
+    for (const [name, f] of Object.entries(fixtures)) {
+      const d = f.derived;
+      type AbilityKey = (typeof ABILITIES)[number];
+      const abilities = d.abilities! as Record<AbilityKey, number>;
+      const saves = d.saves! as Record<AbilityKey, number>;
+      const saveProficiency = (d.saveProficiency ?? {}) as Partial<Record<AbilityKey, boolean>>;
+      const skills = (d.skills ?? {}) as Record<string, number>;
+      const passives = (d.passives ?? {}) as Record<string, number>;
+      const problems: string[] = [];
+      const pbRaw = d.proficiencyBonus;
+      const pb = pbRaw ?? 0;
+      if (pbRaw === undefined) problems.push('proficiencyBonus missing');
+      const buildSkills: string[] = f.build.skills ?? [];
+      for (const k of ABILITIES) {
+        const expected = mod(abilities[k]) + (saveProficiency[k] ? pb : 0);
+        if (saves[k] !== expected) problems.push(`${k} save ${saves[k]} != ${expected}`);
+      }
+      for (const [skill, total] of Object.entries(skills)) {
+        const ab = SKILL_ABILITY[skill]!;
+        const expected = mod(abilities[ab]) + (buildSkills.includes(skill) ? pb : 0);
+        if (total !== expected) problems.push(`skill ${skill} ${total} != ${expected}`);
+      }
+      for (const [p, val] of Object.entries(passives)) {
+        const ab = SKILL_ABILITY[p]!;
+        const carried = skills[p];
+        const expected = 10 + (carried ?? mod(abilities[ab]) + (buildSkills.includes(p) ? pb : 0));
+        if (val !== expected) problems.push(`passive ${p} ${val} != ${expected}`);
+      }
+      expect(problems, name).toEqual([]);
     }
   });
 });

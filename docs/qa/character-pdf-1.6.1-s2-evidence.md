@@ -41,4 +41,12 @@ usages after the G50 slot-separator pin).
 Legal O-1 (pact-box value tab wording clarification); render.ts `size` option comment still says
 "margins and flex gaps" (file intentionally untouched in S2); pre-existing tracked-run kerning
 subtlety (unchanged from 1.6.0); empty attack rows emit no zebra/separator ops (spec sentence
-question); GD fixture-data notes (snapshot values vs mod+PB — fixture data, not renderer).
+question); attack bonus/damage free-text strings in some fixtures deviate from strict rules math
+(left as payload-given per direction L5 — flagged to the owner).
+
+## Resolved after this note (2026-12-21)
+The GD fixture-data notes (snapshot values vs mod+PB) were fixed comprehensively: every golden
+fixture's saves, carried skill totals and passives now match strict rules math given its own
+proficiency flags, verified by a new guard test in `test/pdf-render.test.ts` ("golden fixtures are
+rules-consistent") that fails on any future drift. One dependent assertion chain updated
+(WISDOM save total). Full gate re-run green (1605 + 692 tests).
