@@ -12,6 +12,7 @@ import {
   readLanguages,
   readSkills,
   readSpecies,
+  preparedChangeOf,
   type AbilityKey,
   type AbilityScores,
   type BackgroundOptions,
@@ -28,7 +29,7 @@ import { SKILL_NAMES } from './builder-content';
 
 /** One rendered step of the stepper. `engine` carries the ruleset's creation steps this step renders. */
 export interface BuilderStep {
-  readonly id: 'species' | 'class' | 'origin' | 'abilities' | 'background' | 'equipment' | 'languages' | 'alignment' | 'details';
+  readonly id: 'species' | 'class' | 'origin' | 'abilities' | 'spells' | 'background' | 'equipment' | 'languages' | 'alignment' | 'details';
   readonly label: string;
   readonly engine: readonly CreationStepId[];
 }
@@ -38,6 +39,7 @@ const LABELS: Record<BuilderStep['id'], string> = {
   class: 'Class',
   origin: 'Origin',
   abilities: 'Ability scores',
+  spells: 'Spells',
   background: 'Background',
   equipment: 'Equipment',
   languages: 'Languages',
@@ -66,7 +68,7 @@ export function planSteps(rulesetId: RulesetId): BuilderStep[] {
     }
     const id = steps[i]!;
     i++;
-    if (id === 'background' || id === 'equipment' || id === 'languages' || id === 'species' || id === 'class' || id === 'abilities' || id === 'alignment' || id === 'details') {
+    if (id === 'background' || id === 'equipment' || id === 'languages' || id === 'species' || id === 'class' || id === 'abilities' || id === 'spells' || id === 'alignment' || id === 'details') {
       out.push({ id, label: LABELS[id], engine: [id] });
     }
   }
@@ -85,7 +87,14 @@ export function stepOfField(steps: readonly BuilderStep[], field: string | undef
   const find = (id: BuilderStep['id']): BuilderStep | null => steps.find((s) => s.id === id) ?? null;
   if (head === 'speciesUid') return find('species') ?? find('origin');
   if (head === 'backgroundUid') return find('background') ?? find('origin');
-  if (head === 'classes' || head === 'skills' || head === 'spells' || head === 'feats') return find('class') ?? null;
+  if (head === 'classes' || head === 'skills' || head === 'feats') return find('class') ?? null;
+  // 1.6.2 (C7.3): the creation spell lists belong to the spells step; fighting style, invocations and
+  // the pact stay on the class step (D36's step split).
+  if (head === 'spells') {
+    const sub = field.split('.')[1]?.split('[')[0];
+    if (sub === 'cantrips' || sub === 'known' || sub === 'prepared') return find('spells') ?? find('class');
+    return find('class') ?? null;
+  }
   if (head === 'baseAbilities' || head === 'abilities') return find('abilities');
   if (head === 'abilityPicks') return find('background') ?? find('origin') ?? find('abilities');
   if (head === 'languages') return find('languages') ?? find('background') ?? find('origin') ?? find('species');
@@ -368,3 +377,90 @@ export function fixedSkillsOf(content: CharacterContent, backgroundUid: string |
   if (!entity) return [];
   return readSkills(entity.data.skillProficiencies).fixed;
 }
+
+// region the spells step (1.6.2, C7.3, D16)
+
+export interface SpellsStepModel {
+  readonly options: ClassOptions | null;
+  /** The level-1 counts, read exactly as the validator reads them (validate.ts `classSpellCounts`) and the
+   * level-up plan reads them (levelup.ts `spellChoice`) — a pact caster's cantrips sit in its pact row. */
+  readonly cantrips: number;
+  readonly known: number | null;
+  /** The spellbook size of a knownFixed caster (cumulative to level 1). */
+  readonly knownFixed: number | null;
+  readonly prepared: number | null;
+  /** When the prepared/known list may change (C-12; one home since 1.6.2). */
+  readonly preparedChange: 'restLong' | 'level' | null;
+  /** The highest spell level pickable at level 1 (the top slot row or the pact slot level; 0 = cantrips only). */
+  readonly maxSlot: number;
+  readonly pact: { readonly slots: number; readonly slotLevel: number } | null;
+  /** Fixed additional-spells grants as display lines (names only, §4); {choose} offers stay by-hand markers. */
+  readonly granted: readonly string[];
+  /** The additionalSpells {choose} offers the data leaves to the player (by hand, D7 tier B). */
+  readonly chooseOffers: number;
+}
+
+export function spellsStepModel(content: CharacterContent, ruleset: Ruleset, classUid: string | null | undefined, abilities: AbilityScores): SpellsStepModel {
+  const empty: SpellsStepModel = {
+    options: null,
+    cantrips: 0,
+    known: null,
+    knownFixed: null,
+    prepared: null,
+    preparedChange: null,
+    maxSlot: 0,
+    pact: null,
+    granted: [],
+    chooseOffers: 0,
+  };
+  if (!classUid) return empty;
+  const entity = content.classes.find((c) => c.uid === classUid);
+  if (!entity) return empty;
+  const options = readClass(entity, content, ruleset);
+  const info = options.spellcasting;
+  const rules = ruleset.character;
+  const at = (table: readonly number[] | null): number | null => (table && table.length >= 1 ? table[0]! : null);
+  // The 2014 prepared formula needs the casting modifier of the sheet's current scores — the same ability
+  // the validator reads (validate.ts classSpellCounts), so this counter matches the over-count warning.
+  const abilityKey = info.ability && (ABILITY_KEYS as readonly string[]).includes(info.ability) ? (info.ability as AbilityKey) : null;
+  const score = abilityKey ? abilities[abilityKey] : null;
+  const mod = score != null ? rules.abilityModifier(score) : null;
+  let prepared: number | null = null;
+  if (info.prepared?.progression) prepared = rules.preparedSpells(info.prepared.progression, 1);
+  else if (info.prepared?.formula && mod != null) prepared = rules.preparedSpellsByFormula(info.prepared.formula, 1, mod);
+  const knownFixed = info.knownFixed ? info.knownFixed.slice(0, 1).reduce((sum, v) => sum + (v ?? 0), 0) : null;
+  // A pact caster's cantrips sit in the pact table row, not in cantripProgression (levelup.ts spellChoice).
+  const pactCantrips = info.progression === 'pact' ? (info.pactTable?.[0]?.cantrips ?? null) : null;
+  const cantrips = pactCantrips ?? at(info.cantrips) ?? 0;
+  const known = at(info.known);
+  // The highest pickable spell level at level 1: the top non-empty slot row, or the pact slot level.
+  const row = info.slotTable && info.slotTable.length >= 1 ? info.slotTable[0]! : null;
+  const slotMax = row ? row.reduce<number>((max, count, i) => (count > 0 ? Math.max(max, i + 1) : max), 0) : 0;
+  const pactRow = info.pactTable?.[0] ?? null;
+  const pact = pactRow && pactRow.slots != null && pactRow.slotLevel != null ? { slots: pactRow.slots, slotLevel: pactRow.slotLevel } : null;
+  const maxSlot = Math.max(slotMax, pact?.slotLevel ?? 0);
+  // Fixed additional-spells grants as display lines (names only); the {choose} offers and the
+  // engine-resolved expanded lists stay markers — the rule-check panel and the sheet carry them.
+  const granted = new Set<string>();
+  let chooseOffers = 0;
+  for (const group of options.additionalSpells?.groups ?? []) {
+    for (const list of [group.known, group.prepared, group.innate]) {
+      for (const names of Object.values(list)) for (const name of names) granted.add(name);
+    }
+    chooseOffers += group.choices.length;
+  }
+  return {
+    options,
+    cantrips,
+    known,
+    knownFixed,
+    prepared,
+    preparedChange: preparedChangeOf(info, rules),
+    maxSlot,
+    pact,
+    granted: [...granted],
+    chooseOffers,
+  };
+}
+
+// endregion

@@ -98,7 +98,7 @@ for (const theme of THEMES) {
       try {
         await fresh.goto(`/c/${cid}/character/new`);
         const builder = fresh.locator('cn-character-builder');
-        await expect(builder.getByRole('heading', { name: 'Step 1 of 7 — Species' })).toBeVisible();
+        await expect(builder.getByRole('heading', { name: 'Step 1 of 8 — Species' })).toBeVisible();
         await expect(fresh.locator('html')).toHaveClass(theme === 'dark' ? /dark/ : /^(?!.*dark)/);
         const results = await new AxeBuilder({ page: fresh }).include('cn-character-builder').analyze();
         expect(results.violations, results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`).join('\n')).toEqual([]);
@@ -169,6 +169,29 @@ for (const theme of THEMES) {
     });
   }
 }
+
+/** axe on the 1.6.2 spells step with a caster chosen (C7.3): the count-driven pick grids and their legends. */
+test('axe: the builder spells step with a caster chosen, light theme, 1280 px — 0 violations (C7.3)', async ({ page }) => {
+  const fresh = await themedPage(page, 'light', VIEWPORTS[0]);
+  try {
+    await fresh.goto(`/c/${cid}/character/new`);
+    const builder = fresh.locator('cn-character-builder');
+    await expect(builder.getByRole('heading', { name: 'Step 1 of 8 — Species' })).toBeVisible();
+    await builder.getByRole('button', { name: /Next: Class/ }).click();
+    await builder.getByLabel('Class').selectOption({ label: 'Wizard' });
+    await expect(builder.getByText('Hit die d6')).toBeVisible();
+    await builder.getByRole('button', { name: /Next: Ability scores/ }).click();
+    await builder.getByLabel('Enter rolled results').check();
+    await builder.getByLabel('Intelligence').fill('16');
+    await builder.getByRole('button', { name: /Next: Spells/ }).click();
+    await expect(builder.getByRole('heading', { name: 'Step 4 of 8 — Spells' })).toBeVisible();
+    await expect(builder.locator('cn-bld-spells').getByText(/Cantrips — pick 3/)).toBeVisible();
+    const results = await new AxeBuilder({ page: fresh }).include('cn-character-builder').analyze();
+    expect(results.violations, results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`).join('\n')).toEqual([]);
+  } finally {
+    await fresh.close();
+  }
+});
 
 // G4.2 (wave 10 accessibility pass): the states the C3.1/C3.2 runs did not name — the rule-check panel WITH
 // findings, the sheet with persisted findings, the properties panel (no standing axe coverage before, F1.1's
@@ -269,7 +292,7 @@ test('200% text-resize proxy: the sheet and the builder at 640 px (half of 1280)
     await expectNoSidewaysScroll(fresh, 'sheet at the 200% proxy width');
     await fresh.goto(`/c/${cid}/character/new`);
     const builder = fresh.locator('cn-character-builder');
-    await expect(builder.getByRole('heading', { name: 'Step 1 of 7 — Species' })).toBeVisible();
+    await expect(builder.getByRole('heading', { name: 'Step 1 of 8 — Species' })).toBeVisible();
     await expect(fresh.locator('html')).toHaveClass(/^(?!.*dark)/);
     await expectNoSidewaysScroll(fresh, 'builder at the 200% proxy width');
   } finally {

@@ -31,6 +31,7 @@ import {
   parseGoldFormula,
   planSteps,
   speciesStepModel,
+  spellsStepModel,
   stepNumber,
   stepOfField,
   type MethodRules,
@@ -47,7 +48,7 @@ import {
   type DraftPayload,
 } from './builder-draft';
 import { applyPatch, emptyChoices, type BuilderChoices, type BuilderPatch } from './builder-choices';
-import { BldAbilities, BldAlignment, BldBackground, BldClass, BldDetails, BldEquipment, BldLanguages, BldOrigin, BldSpecies } from './builder-steps';
+import { BldAbilities, BldAlignment, BldBackground, BldClass, BldDetails, BldEquipment, BldLanguages, BldOrigin, BldSpecies, BldSpells } from './builder-steps';
 
 /**
  * The character builder (task C3.2; docs/design/character-builder-ui.md §2–§4, §9, §10): one
@@ -62,7 +63,7 @@ import { BldAbilities, BldAlignment, BldBackground, BldClass, BldDetails, BldEqu
  */
 @Component({
   selector: 'cn-character-builder',
-  imports: [RuleCheckPanel, BldAbilities, BldAlignment, BldBackground, BldClass, BldDetails, BldEquipment, BldLanguages, BldOrigin, BldSpecies],
+  imports: [RuleCheckPanel, BldAbilities, BldAlignment, BldBackground, BldClass, BldDetails, BldEquipment, BldLanguages, BldOrigin, BldSpecies, BldSpells],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="sr-only" role="status" aria-live="polite">{{ announcement() }}</div>
@@ -202,6 +203,15 @@ import { BldAbilities, BldAlignment, BldBackground, BldClass, BldDetails, BldEqu
                     (rollScores)="rollScores()"
                   />
                 }
+                @case ('spells') {
+                  <cn-bld-spells
+                    [choices]="choices()"
+                    [model]="spellsModel()"
+                    [classSpells]="classSpells()"
+                    [check]="check()"
+                    (changed)="patch($event)"
+                  />
+                }
                 @case ('alignment') {
                   <cn-bld-alignment [choices]="choices()" (changed)="patch($event)" />
                 }
@@ -338,6 +348,12 @@ export class CharacterBuilder {
   protected readonly classModel = computed(() => classStepModel(this.content(), this.ruleset(), this.choices().classUid));
   protected readonly speciesModel = computed(() => speciesStepModel(this.content(), this.ruleset(), this.choices().speciesUid));
   protected readonly backgroundModel = computed(() => backgroundStepModel(this.content(), this.ruleset(), this.choices().backgroundUid));
+  /** 1.6.2 (C7.3): the spells step's counts — the same engine readers the validator uses, with the
+   * casting modifier of the check's derived scores (the 2014 prepared formula needs them, D36). */
+  protected readonly spellsModel = computed(() => spellsStepModel(this.content(), this.ruleset(), this.choices().classUid, this.check().sheet.derived.abilities));
+  /** The chosen class's own spell list with levels (the options route's `classSpells`, C7.2). */
+  protected readonly classSpells = signal<readonly { uid: string; name: string; level: number }[]>([]);
+  private readonly classSpellsCache = new Map<string, readonly { uid: string; name: string; level: number }[]>();
   protected readonly backgroundFixedSkills = computed(() => fixedSkillsOf(this.content(), this.choices().backgroundUid));
   protected readonly freePicks = computed(() => freeLanguagePicks(this.ruleset(), this.speciesModel().options, this.backgroundModel().options));
   /** The engine's global language allowance: species + background grants plus the 2024 free choices. */
@@ -369,6 +385,11 @@ export class CharacterBuilder {
       const sentence = checkSentence(this.check());
       untracked(() => this.announce(sentence));
     });
+    // 1.6.2 (C7.3): the class's own spell list follows the class pick (cached per campaign+class)
+    effect(() => {
+      const classUid = this.choices().classUid;
+      untracked(() => void this.loadClassSpells(classUid));
+    });
     // D23's never-body guard: a re-plan that removed the focused control hands focus to the step heading
     effect(() => {
       this.check();
@@ -391,6 +412,7 @@ export class CharacterBuilder {
     this.options.set(null);
     this.fetched.set(EMPTY_FETCHED);
     this.choices.set(emptyChoices());
+    this.classSpells.set([]);
     this.stepIndex.set(0);
     this.maxVisited.set(0);
     this.railOpen.set(this.desktop());
@@ -530,6 +552,11 @@ export class CharacterBuilder {
       classFeatUid: null,
       invocations: Array.isArray((raw['spells'] as { invocations?: string[] } | undefined)?.invocations) ? (raw['spells'] as { invocations: string[] }).invocations : [],
       fightingStyle: str((raw['spells'] as { fightingStyle?: string } | undefined)?.fightingStyle),
+      // 1.6.2 (C7.3): the creation-time spell lists read back from the draft's build (a legacy page's
+      // lists stay by hand — seedFromLegacy leaves them empty)
+      cantrips: Array.isArray((raw['spells'] as { cantrips?: string[] } | undefined)?.cantrips) ? (raw['spells'] as { cantrips: string[] }).cantrips : [],
+      known: Array.isArray((raw['spells'] as { known?: string[] } | undefined)?.known) ? (raw['spells'] as { known: string[] }).known : [],
+      prepared: Array.isArray((raw['spells'] as { prepared?: string[] } | undefined)?.prepared) ? (raw['spells'] as { prepared: string[] }).prepared : [],
       equipmentChoice: (raw['equipmentChoice'] as BuilderChoices['equipmentChoice']) ?? null,
       startingGold: byHandGold ? Number(byHandGold.replace(/[^\d]/g, '')) || null : null,
       alignment: byHandNote(raw['byHand'], 'alignment'),
@@ -605,7 +632,18 @@ export class CharacterBuilder {
         ...(choices.originFeatUid ? [{ uid: choices.originFeatUid, level: 1 }] : []),
         ...(choices.classFeatUid ? [{ uid: choices.classFeatUid, level: 1 }] : []),
       ],
-      spells: choices.invocations.length || choices.fightingStyle ? { invocations: choices.invocations, fightingStyle: choices.fightingStyle ?? undefined } : undefined,
+      // 1.6.2 (C7.3): the creation-time spell lists ride the same build.spells object as the class step's
+      // invocations and fighting style — one write path, the validator re-checks every list on save.
+      spells:
+        choices.invocations.length || choices.fightingStyle || choices.cantrips.length || choices.known.length || choices.prepared.length
+          ? {
+              cantrips: choices.cantrips,
+              known: choices.known,
+              prepared: choices.prepared,
+              invocations: choices.invocations,
+              fightingStyle: choices.fightingStyle ?? undefined,
+            }
+          : undefined,
       equipment: this.equipmentEntries(choices),
       equipmentChoice: choices.equipmentChoice ?? undefined,
       byHand: byHand.length ? byHand : undefined,
@@ -763,6 +801,33 @@ export class CharacterBuilder {
     this.skipNextWrite = false;
     this.draftAlive = true;
     this.choices.update((c) => applyPatch(c, patch));
+  }
+
+  /** 1.6.2 (C7.3): the class's own spell list with levels (C7.2's `classSpells`), cached per
+   * campaign+class like BuilderData's caches; a cache miss clears the stale list while it loads. */
+  private async loadClassSpells(classUid: string | null) {
+    if (!classUid) {
+      this.classSpells.set([]);
+      return;
+    }
+    const campaignId = this.store.id();
+    if (!campaignId) return;
+    const key = `${campaignId}\n${classUid}`;
+    const cached = this.classSpellsCache.get(key);
+    if (cached) {
+      this.classSpells.set(cached);
+      return;
+    }
+    if (this.choices().classUid === classUid) this.classSpells.set([]);
+    try {
+      const res = await this.api.options(campaignId, classUid);
+      if (this.store.id() !== campaignId) return;
+      const list = res.classSpells ?? [];
+      this.classSpellsCache.set(key, list);
+      if (this.choices().classUid === classUid) this.classSpells.set(list);
+    } catch {
+      /* the step shows its empty offering; the rule check still runs over the build */
+    }
   }
 
   /** A pick whose entity the browser has not fetched yet (class/species/background). */

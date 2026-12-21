@@ -32,6 +32,11 @@ export interface BuilderChoices {
   classFeatUid: string | null;
   invocations: string[];
   fightingStyle: string | null;
+  /** 1.6.2 (C7.3): the creation-time spell picks — cantrips, the known list (the spellbook of a
+   * knownFixed caster), the prepared list. Empty for a non-caster; a legacy page's lists stay by hand. */
+  cantrips: string[];
+  known: string[];
+  prepared: string[];
   equipmentChoice: { lines?: Record<string, string>; kit?: string; gold?: number } | null;
   /** A gold-only 2024 kit: the engine has no home for its gold, so the purse is by hand (tier B). */
   startingGold: number | null;
@@ -60,6 +65,9 @@ export const emptyChoices = (): BuilderChoices => ({
   classFeatUid: null,
   invocations: [],
   fightingStyle: null,
+  cantrips: [],
+  known: [],
+  prepared: [],
   equipmentChoice: null,
   startingGold: null,
   alignment: '',

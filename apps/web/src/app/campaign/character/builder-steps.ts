@@ -1,62 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { ABILITY_KEYS as ENGINE_ABILITY_KEYS, signedNumber, type AbilityKey, type ClassicEquipmentLine } from '@cn/fivetools';
 import type { BuilderChoices, BuilderPatch } from './builder-choices';
-import { fieldAnchor, fieldWarnings, technicallyInvalid, type RuleCheck } from './builder-check';
+import { fieldAnchor, technicallyInvalid, type RuleCheck } from './builder-check';
+import { BldCheck, BldFieldNotes } from './builder-controls';
 import { equipmentEntryLabel, type EquipmentEntry } from './builder-content';
-import { featOptions, pointBuyOptions, pointBuySpent, poolOffering, standardLeftovers, type BackgroundStepModel, type ClassStepModel, type MethodRules, type PickOption, type SpeciesStepModel } from './builder-plan';
+import { featOptions, pointBuyOptions, pointBuySpent, poolOffering, standardLeftovers, type BackgroundStepModel, type ClassStepModel, type MethodRules, type PickOption, type SpeciesStepModel, type SpellsStepModel } from './builder-plan';
+import { SpellPickList } from './spell-pick-list';
 import { ABILITY_LABELS, type OptionDto, type OptionsDto } from './sheet-view';
 
 /** The abilities of the scores step, in engine order. */
 const SCORE_KEYS: readonly AbilityKey[] = ENGINE_ABILITY_KEYS;
-
-/**
- * The inline notes of one field (§10.2): a warning is rendered on its field FIRST — the `△` glyph plus
- * the message as a labelled `<p>` referenced by `aria-describedby`. Technical errors add `aria-invalid`
- * on the field itself (the only case it is set, D7); warnings and markers never do.
- */
-@Component({
-  selector: 'cn-bld-fieldnotes',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    @for (note of notes(); track note.message) {
-      <p class="mt-0.5 text-xs [overflow-wrap:anywhere]" [id]="id() + '-' + $index" [attr.data-kind]="note.kind">
-        <span aria-hidden="true">{{ note.kind === 'error' ? '✕' : note.kind === 'warning' ? '△' : '◇' }}</span>
-        {{ note.message }}
-      </p>
-    }
-  `,
-})
-export class BldFieldNotes {
-  readonly check = input.required<RuleCheck>();
-  /** The build field these notes belong to (`baseAbilities`, `baseAbilities.str`, …). */
-  readonly field = input.required<string>();
-  protected readonly id = computed(() => `cn-bld-note-${this.field().toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
-  protected readonly notes = computed(() => fieldWarnings(this.check(), this.field()));
-}
-
-/** One label row of a checkbox list: the 44 px touch target contains the input (phone-layout D4/D5). */
-@Component({
-  selector: 'cn-bld-check',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <label class="flex min-h-[44px] items-center gap-2 rounded px-1 text-sm touch:py-2">
-      <input
-        type="checkbox"
-        class="size-6 shrink-0 accent-[var(--accent)]"
-        [checked]="checked()"
-        [disabled]="disabled()"
-        (change)="toggled.emit($any($event.target).checked)"
-      />
-      <span class="min-w-0 [overflow-wrap:anywhere]">{{ label() }}</span>
-    </label>
-  `,
-})
-export class BldCheck {
-  readonly label = input.required<string>();
-  readonly checked = input(false);
-  readonly disabled = input(false);
-  readonly toggled = output<boolean>();
-}
 
 /** A shared language-pick group: every grant writes the same flat list; the count is the engine's global allowance. */
 @Component({
@@ -280,7 +233,7 @@ export class BldClass {
   protected readonly featOffers = computed(() => this.model().featOffers.filter((o) => featOptions(this.feats(), o.categories).length > 0));
 
   protected pickClass(uid: string) {
-    this.changed.emit({ classUid: uid || null, subclassUid: null, skills: [], invocations: [], fightingStyle: null });
+    this.changed.emit({ classUid: uid || null, subclassUid: null, skills: [], invocations: [], fightingStyle: null, cantrips: [], known: [], prepared: [] });
     if (uid) this.fetch.emit(uid);
   }
 
@@ -314,6 +267,112 @@ export class BldClass {
     return `cn-bld-note-${field.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
   }
   protected upper = (code: string) => code.toUpperCase();
+}
+
+/** The spells step (1.6.2, C7.3, D16): the level-1 cantrips, known (the spellbook of a knownFixed
+ * caster) and prepared picks — count-driven grids over the class's own spell list with the slot-level
+ * filter, the same engine readers the validator uses for the counts (builder-plan spellsStepModel). */
+@Component({
+  selector: 'cn-bld-spells',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [BldFieldNotes, SpellPickList],
+  template: `
+    @if (!model().options) {
+      <p class="mt-2 text-sm text-muted">Choose a class first — its level-1 spell lists appear here.</p>
+    } @else if (!hasLists()) {
+      <p class="mt-2 text-sm text-muted">{{ model().options!.name }} has no spell lists at level 1.</p>
+    } @else {
+      @if (model().cantrips > 0) {
+        <cn-spell-pick-list
+          legend="Cantrips — pick {{ model().cantrips }}"
+          [options]="classSpells()"
+          [chosen]="choices().cantrips"
+          [count]="model().cantrips"
+          [minLevel]="0"
+          [maxLevel]="0"
+          field="spells.cantrips"
+          (changed)="changed.emit({ cantrips: $event })"
+        />
+        <cn-bld-fieldnotes [check]="check()" field="spells.cantrips" />
+      }
+      @if (model().knownFixed != null) {
+        <cn-spell-pick-list
+          legend="Spellbook — pick {{ model().knownFixed }} spells (prepared spells come from this book)"
+          [options]="classSpells()"
+          [chosen]="choices().known"
+          [count]="model().knownFixed!"
+          [maxLevel]="model().maxSlot"
+          field="spells.known"
+          (changed)="changed.emit({ known: $event })"
+        />
+        <cn-bld-fieldnotes [check]="check()" field="spells.known" />
+      } @else if (model().known != null && model().known! > 0) {
+        <cn-spell-pick-list
+          legend="Spells known — pick {{ model().known }} (up to {{ model().maxSlot }}{{ ordinal(model().maxSlot) }} level)"
+          [options]="classSpells()"
+          [chosen]="choices().known"
+          [count]="model().known!"
+          [maxLevel]="model().maxSlot"
+          field="spells.known"
+          (changed)="changed.emit({ known: $event })"
+        />
+        <cn-bld-fieldnotes [check]="check()" field="spells.known" />
+      }
+      @if (model().prepared != null && model().prepared! > 0) {
+        <cn-spell-pick-list
+          [legend]="preparedLegend()"
+          [options]="preparedOptions()"
+          [chosen]="choices().prepared"
+          [count]="model().prepared!"
+          [maxLevel]="model().maxSlot"
+          field="spells.prepared"
+          (changed)="changed.emit({ prepared: $event })"
+        />
+        <cn-bld-fieldnotes [check]="check()" field="spells.prepared" />
+        <p class="mt-1 text-sm text-muted">{{ timingLine() }}</p>
+      }
+      @if (model().granted.length) {
+        <p class="mt-2 text-sm"><span class="text-muted">Granted spells:</span> {{ model().granted.join(', ') }}</p>
+      }
+      @if (model().chooseOffers > 0) {
+        <p class="mt-2 text-sm text-muted">
+          {{ model().chooseOffers }} additional spell{{ model().chooseOffers === 1 ? '' : 's' }} a feature offers
+          {{ model().chooseOffers === 1 ? 'is' : 'are' }} chosen by hand — the rule check carries the marker.
+        </p>
+      }
+    }
+  `,
+})
+export class BldSpells {
+  readonly choices = input.required<BuilderChoices>();
+  readonly model = input.required<SpellsStepModel>();
+  /** The class's own spell list with levels (the options route's `classSpells`, C7.2). */
+  readonly classSpells = input.required<readonly { uid: string; name: string; level: number }[]>();
+  readonly check = input.required<RuleCheck>();
+  readonly changed = output<Partial<BuilderChoices>>();
+
+  protected readonly hasLists = computed(() => {
+    const m = this.model();
+    return m.cantrips > 0 || m.known != null || m.knownFixed != null || m.prepared != null || m.granted.length > 0 || m.chooseOffers > 0;
+  });
+  /** A knownFixed caster prepares from its recorded spellbook (the C7.1 spell-prepared-not-in-book warning). */
+  protected readonly preparedOptions = computed(() => {
+    if (this.model().knownFixed == null) return this.classSpells();
+    const book = new Set(this.choices().known);
+    return this.classSpells().filter((s) => book.has(s.uid));
+  });
+  protected readonly preparedLegend = computed(() => {
+    const m = this.model();
+    const where = m.knownFixed != null ? 'from the spellbook' : `up to ${m.maxSlot}${this.ordinal(m.maxSlot)} level`;
+    return `Prepared spells — pick ${m.prepared} (${where})`;
+  });
+  protected readonly timingLine = computed(() => {
+    const change = this.model().preparedChange;
+    if (change === 'restLong') return 'This list re-prepares on a long rest.';
+    if (change === 'level') return 'This list changes only at level-up.';
+    return 'When this list may change is not in the class data — the rule check says so.';
+  });
+  protected ordinal = (n: number): string => (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
 }
 
 /** The background step (2014): the background, its skills and its language picks. */

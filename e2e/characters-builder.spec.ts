@@ -70,7 +70,7 @@ async function buildFighterOrigin(builder: Locator) {
   await builder.getByRole('checkbox', { name: 'athletics' }).check();
   await builder.getByRole('button', { name: /Next: Origin/ }).click();
   // The origin step: background (with its ability set), the kit, the species (with the Human origin feat), the two languages
-  await expect(builder.getByRole('heading', { name: 'Step 2 of 5 — Origin' })).toBeVisible();
+  await expect(builder.getByRole('heading', { name: 'Step 2 of 6 — Origin' })).toBeVisible();
   await builder.getByLabel('Background').selectOption({ label: 'Acolyte' });
   await builder.getByLabel('+2').selectOption({ label: 'Intelligence' });
   await builder.getByLabel('+1').selectOption({ label: 'Wisdom' });
@@ -165,10 +165,10 @@ test('the 2024 happy path: a level-1 Fighter through the whole stepper, saved to
   // The ruleset's own step list (D1): class first, the origin bundle, then scores, alignment, details
   // Only visited steps are rail buttons; the rest are plain entries until reached (the doc's honest rail)
   const rail = builder.getByRole('navigation', { name: 'Steps' });
-  for (const label of ['1 Class', '2 Origin', '3 Ability scores', '4 Alignment', '5 Details']) {
+  for (const label of ['1 Class', '2 Origin', '3 Ability scores', '4 Spells', '5 Alignment', '6 Details']) {
     await expect(rail).toContainText(label);
   }
-  await expect(builder.getByRole('heading', { name: 'Step 1 of 5 — Class' })).toBeVisible();
+  await expect(builder.getByRole('heading', { name: 'Step 1 of 6 — Class' })).toBeVisible();
 
   await buildFighterOrigin(builder);
 
@@ -189,6 +189,10 @@ test('the 2024 happy path: a level-1 Fighter through the whole stepper, saved to
   await expect(panel).toContainText('1 skill choices not made');
   await expect(panel).toContainText('Warnings stay on the sheet.');
   await expect(page.locator('#cn-bld-save-reason')).toHaveCount(0);
+
+  // The spells step (1.6.2, C7.3): a Fighter has no spell lists — the honest empty state, straight on
+  await builder.getByRole('button', { name: /Next: Spells/ }).click();
+  await expect(builder.getByText('Fighter has no spell lists at level 1.')).toBeVisible();
 
   // The alignment step (typed free text), then the details
   await builder.getByRole('button', { name: /Next: Alignment/ }).click();
@@ -221,10 +225,10 @@ test('the keyboard and focus contract: a step change moves focus to the heading 
   await expect(builder.getByText('Hit die d10')).toBeVisible(); // the fetched entity settled; no further announcements race
   // D23/§10: the step change moves focus to the new step's heading (never body) and the polite region says it
   await builder.getByRole('button', { name: /Next: Origin/ }).click();
-  const heading = builder.getByRole('heading', { name: 'Step 2 of 5 — Origin' });
+  const heading = builder.getByRole('heading', { name: 'Step 2 of 6 — Origin' });
   await expect(heading).toBeFocused();
   expect(await shared.page.evaluate(() => document.activeElement?.tagName)).toBe('H2');
-  await expect(builder.getByRole('status')).toContainText('Step 2 of 5: Origin.');
+  await expect(builder.getByRole('status')).toContainText('Step 2 of 6: Origin.');
   // The panel never steals focus: its entry navigates to the field's step first, then focuses the field
   const panel = builder.locator('cn-rule-check-panel');
   await panel.getByRole('button', { name: /no species chosen/ }).click();
@@ -239,19 +243,19 @@ test('the keyboard and focus contract: a step change moves focus to the heading 
 test('keyboard-only completion: a whole build through arrows, Space, Enter and typing — never a mouse', async () => {
   const { page } = shared;
   const builder = await openBuilder(cid24);
-  await expect(builder.getByRole('heading', { name: 'Step 1 of 5 — Class' })).toBeVisible();
+  await expect(builder.getByRole('heading', { name: 'Step 1 of 6 — Class' })).toBeVisible();
 
   // The class: a focused select with a static list, driven with ArrowDown until Fighter is the chosen option
   await chooseByArrows(page, builder.getByLabel('Class'), 'Fighter');
   await expect(builder.getByText('Hit die d10')).toBeVisible();
   await builder.getByRole('button', { name: /Next: Origin/ }).focus();
   await page.keyboard.press('Enter');
-  await expect(builder.getByRole('heading', { name: 'Step 2 of 5 — Origin' })).toBeFocused();
+  await expect(builder.getByRole('heading', { name: 'Step 2 of 6 — Origin' })).toBeFocused();
 
   // The origin rides as warnings (warn-only, D11): straight on to the scores
   await builder.getByRole('button', { name: /Next: Ability scores/ }).focus();
   await page.keyboard.press('Enter');
-  await expect(builder.getByRole('heading', { name: 'Step 3 of 5 — Ability scores' })).toBeFocused();
+  await expect(builder.getByRole('heading', { name: 'Step 3 of 6 — Ability scores' })).toBeFocused();
   await builder.getByLabel('Standard array').focus();
   await page.keyboard.press('Space');
   for (const [ability, score] of [
@@ -265,6 +269,11 @@ test('keyboard-only completion: a whole build through arrows, Space, Enter and t
     await chooseByTyping(page, builder.getByLabel(ability), score);
   }
   await expect(builder.getByText(/Totals:/)).toContainText('Strength 15');
+
+  // The spells step: a Fighter has no lists — through it by keyboard, then alignment and the name
+  await builder.getByRole('button', { name: /Next: Spells/ }).focus();
+  await page.keyboard.press('Enter');
+  await expect(builder.getByText('Fighter has no spell lists at level 1.')).toBeVisible();
 
   // Alignment and the name: focused inputs, filled by typing
   await builder.getByRole('button', { name: /Next: Alignment/ }).focus();
@@ -303,6 +312,8 @@ test('the warn-only save: a rule-breaking pick saves and the sheet carries the c
   // aria-invalid marks technical errors only (D7): a warned build has none
   await expect(builder.locator('[aria-invalid=true]')).toHaveCount(0);
 
+  // Through the spells step (no lists for a Fighter), then alignment and the details
+  await builder.getByRole('button', { name: /Next: Spells/ }).click();
   await builder.getByRole('button', { name: /Next: Alignment/ }).click();
   await builder.getByRole('button', { name: /Next: Details/ }).click();
   await builder.getByLabel('Name').fill('Nia the Rule-Breaker');
@@ -322,7 +333,7 @@ test('the 2014 path: species first, the merged subrace picker, equipment lines a
   await expect(builder.getByRole('heading', { level: 1 })).toHaveText('New character · 2014 ruleset');
   // The 2014 step list (D1): species first, and the subrace folded into the picker (D10)
   const rail = builder.getByRole('navigation', { name: 'Steps' });
-  for (const label of ['1 Species', '2 Class', '3 Ability scores', '4 Background', '5 Equipment', '6 Alignment', '7 Details']) {
+  for (const label of ['1 Species', '2 Class', '3 Ability scores', '4 Spells', '5 Background', '6 Equipment', '7 Alignment', '8 Details']) {
     await expect(rail).toContainText(label);
   }
   const species = builder.getByLabel('Species');
@@ -344,6 +355,10 @@ test('the 2014 path: species first, the merged subrace picker, equipment lines a
     ['Wisdom', '12'],
     ['Charisma', '10'],
   ]);
+
+  // The spells step: a Fighter has no lists — the honest empty state, straight on
+  await builder.getByRole('button', { name: /Next: Spells/ }).click();
+  await expect(builder.getByText('Fighter has no spell lists at level 1.')).toBeVisible();
 
   // The background step: its granted skills and its language picks (the species adds one more)
   await builder.getByRole('button', { name: /Next: Background/ }).click();
@@ -387,8 +402,8 @@ test('drafts: autosave, resume after reload, the two-tab reconciliation, a confi
   // A reload resumes at the saved step with the banner (D10)
   await page.reload();
   const restored = page.locator('cn-character-builder');
-  await expect(restored.getByText(/Draft from .+ restored — Step 2 of 5/)).toBeVisible();
-  await expect(restored.getByRole('heading', { name: 'Step 2 of 5 — Origin' })).toBeVisible();
+  await expect(restored.getByText(/Draft from .+ restored — Step 2 of 6/)).toBeVisible();
+  await expect(restored.getByRole('heading', { name: 'Step 2 of 6 — Origin' })).toBeVisible();
   await expect(restored.getByLabel('Background')).toHaveValue(/acolyte/);
 
   // The two-tab reconciliation (§4): the other tab's newer draft wins on savedAt
@@ -436,6 +451,7 @@ test("the player path: D9's switch and cap govern the entry, and a player create
     ['Wisdom', '10'],
     ['Charisma', '8'],
   ]);
+  await builder.getByRole('button', { name: /Next: Spells/ }).click();
   await builder.getByRole('button', { name: /Next: Alignment/ }).click();
   await builder.getByRole('button', { name: /Next: Details/ }).click();
   await builder.getByLabel('Name').fill('Perrin the Player-Owned');
@@ -476,6 +492,8 @@ test("the legacy adoption: \"Build this character\" seeds the stepper from the o
   await builder.getByRole('button', { name: /Next: Ability scores/ }).click();
   await expect(builder.getByLabel('Enter rolled results')).toBeChecked();
   await expect(builder.getByLabel('Strength')).toHaveValue('15');
+  // Through the spells step (the seeded Fighter has no lists), then the background
+  await builder.getByRole('button', { name: /Next: Spells/ }).click();
   await builder.getByRole('button', { name: /Next: Background/ }).click();
   await builder.getByRole('button', { name: /Next: Equipment/ }).click();
   await builder.getByRole('button', { name: /Next: Alignment/ }).click();
@@ -522,13 +540,14 @@ test('the C3.3 adoption: a multiclass legacy facet is adopted whole, and a half-
   await expect(page.getByText('This character has no structured sheet.')).toBeVisible();
   await page.getByRole('button', { name: 'Build this character' }).click();
   await expect(page.locator('cn-character-builder').getByText(/Draft from .+ restored/)).toBeVisible();
-  await expect(page.locator('cn-character-builder').getByText('Step 2 of 7 — Class')).toBeVisible();
+  await expect(page.locator('cn-character-builder').getByText('Step 2 of 8 — Class')).toBeVisible();
   await expect(page.locator('cn-character-builder').getByText('1 more class is kept unchanged from the old form.')).toBeVisible();
   // The old fields stay as they were until the user confirms
   await expect(page.getByLabel('Current HP')).toHaveValue('20');
 
   // Walk the seeded build to the save (the draft resumed on the class step); the missing pieces ride as warnings (D11 warn only)
   await builder.getByRole('button', { name: /Next: Ability scores/ }).click();
+  await builder.getByRole('button', { name: /Next: Spells/ }).click();
   await builder.getByRole('button', { name: /Next: Background/ }).click();
   await builder.getByRole('button', { name: /Next: Equipment/ }).click();
   await builder.getByRole('button', { name: /Next: Alignment/ }).click();
@@ -556,7 +575,7 @@ test('the phone stepper: 390 and 320 px (D22: the counter, dots, Back/Next in fl
     const builder = phone.locator('cn-character-builder');
     await expect(builder.getByRole('heading', { level: 1 })).toBeVisible();
     // The collapsed rail: "Step k of n", the dots, and the Steps button
-    await expect(builder.getByText(/^Step 1 of 7 · Species$/)).toBeVisible();
+    await expect(builder.getByText(/^Step 1 of 8 · Species$/)).toBeVisible();
     await expect(builder.getByRole('button', { name: /^Steps/ })).toBeVisible();
     // The rule-check panel is the block under the step title, collapsed to its counts line
     const panel = builder.locator('cn-rule-check-panel');
@@ -566,11 +585,138 @@ test('the phone stepper: 390 and 320 px (D22: the counter, dots, Back/Next in fl
     // Back/Next sit in the flow (D22): no fixed bottom bar — the buttons scroll with the step
     await expect(builder.getByRole('button', { name: /^Back/ })).toBeVisible();
     await builder.getByRole('button', { name: /Next: Class/ }).click();
-    await expect(builder.getByText(/^Step 2 of 7 · Class$/)).toBeVisible();
+    await expect(builder.getByText(/^Step 2 of 8 · Class$/)).toBeVisible();
     // No sideways scroll, every control at least 44 px, every field 16 px and 44 px tall (phone-layout §9)
     await expectNoSidewaysScroll(phone, `builder ${where}`);
     expect(await smallTargets(phone), `targets ${where}`).toEqual([]);
     expect(await smallFields(phone), `fields ${where}`).toEqual([]);
     await context.close();
   }
+});
+
+/** The saved sheet's spell lists and warning codes — the C7.3 assertions read the server's truth, not the DOM. */
+async function savedSpells(page: Page, campaignId: string): Promise<{ lists: { cantrips?: string[]; known?: string[]; prepared?: string[] }; codes: string[] }> {
+  const id = page.url().split('/p/')[1]!;
+  const res = await api<{
+    sheet: { build: { spells?: { cantrips?: string[]; known?: string[]; prepared?: string[] } }; derived: { warnings?: { code: string }[] } };
+  }>(page, 'GET', `/api/campaigns/${campaignId}/pages/${id}/sheet`);
+  return { lists: res.sheet.build.spells ?? {}, codes: (res.sheet.derived.warnings ?? []).map((w) => w.code) };
+}
+
+/** Check `need` boxes of every "pick N" grid, driven by the legends (fillSpellsStep's pattern, C7.3).
+ * nth(0) each time — the unchecked set shrinks with every check, so a fixed index would skip boxes. */
+async function fillPickGrids(scope: Locator): Promise<void> {
+  for (const fieldset of await scope.locator('fieldset').all()) {
+    const legend = (await fieldset.locator('legend').textContent().catch(() => null)) ?? '';
+    const need = /pick (\d+)/.exec(legend)?.[1];
+    if (!need) continue;
+    const boxes = fieldset.locator('input[type=checkbox]:not(:checked)');
+    for (let i = 0; i < Number(need); i++) await boxes.nth(0).check();
+    await expect(fieldset).toContainText(`${need} of ${need} picked`);
+  }
+}
+
+test('the 2014 caster path: a Wizard picks 3 cantrips, a 6-spell book and 4 prepared from it (D16, C7.3)', async () => {
+  const { page } = shared;
+  const builder = await openBuilder(cid14);
+  await builder.getByRole('button', { name: /Next: Class/ }).click();
+  await builder.getByLabel('Class').selectOption({ label: 'Wizard' });
+  await expect(builder.getByText('Hit die d6')).toBeVisible(); // the fetched entity settled
+  await builder.getByRole('button', { name: /Next: Ability scores/ }).click();
+  // Manual scores with Int 16: the 2014 prepared formula is level + Int mod → 4 prepared (golden R14-12)
+  await builder.getByLabel('Enter rolled results').check();
+  for (const [ability, score] of [
+    ['Strength', '8'],
+    ['Dexterity', '14'],
+    ['Constitution', '13'],
+    ['Intelligence', '16'],
+    ['Wisdom', '10'],
+    ['Charisma', '8'],
+  ] as [string, string][]) {
+    await builder.getByLabel(ability).fill(score);
+  }
+  await builder.getByRole('button', { name: /Next: Spells/ }).click();
+  await expect(builder.getByRole('heading', { name: 'Step 4 of 8 — Spells' })).toBeVisible();
+  const spells = builder.locator('cn-bld-spells');
+  // The 2014 default timing (the class data carries none): the list re-prepares on a long rest
+  await expect(spells.getByText('This list re-prepares on a long rest.')).toBeVisible();
+  await fillPickGrids(spells);
+  await expect(spells).toContainText('3 of 3 picked'); // cantrips
+  await expect(spells).toContainText('6 of 6 picked'); // the spellbook
+  await expect(spells).toContainText('4 of 4 picked'); // prepared, offered from the book
+  // The untouched steps ride as warnings (D11); the save is never blocked by them
+  await builder.getByRole('button', { name: /Next: Background/ }).click();
+  await builder.getByRole('button', { name: /Next: Equipment/ }).click();
+  await builder.getByRole('button', { name: /Next: Alignment/ }).click();
+  await builder.getByRole('button', { name: /Next: Details/ }).click();
+  await builder.getByLabel('Name').fill('Ire the Scriptorium');
+  await builder.getByRole('button', { name: 'Save character' }).click();
+  await page.waitForURL(new RegExp(`/c/${cid14}/p/`));
+  await expect(page.locator('cn-character-sheet').getByRole('heading', { name: /Wizard 1/ })).toBeVisible();
+  // The server's truth: the three lists stored, and no spell-list warning rides the sheet
+  const { lists, codes } = await savedSpells(page, cid14);
+  expect(lists.cantrips).toHaveLength(3);
+  expect(lists.known).toHaveLength(6);
+  expect(lists.prepared).toHaveLength(4);
+  expect(codes.filter((c) => c.includes('spell') || c.includes('cantrip'))).toEqual([]);
+});
+
+test('the 2024 caster path: a Bard picks 2 cantrips and a level-locked prepared list of 4 (C7.3)', async () => {
+  const { page } = shared;
+  const builder = await openBuilder(cid24);
+  await builder.getByLabel('Class').selectOption({ label: 'Bard' });
+  await expect(builder.getByText('Hit die d8')).toBeVisible();
+  await builder.getByRole('button', { name: /Next: Origin/ }).click();
+  await builder.getByRole('button', { name: /Next: Ability scores/ }).click();
+  await assignStandardArray(builder, [
+    ['Strength', '8'],
+    ['Dexterity', '14'],
+    ['Constitution', '13'],
+    ['Intelligence', '10'],
+    ['Wisdom', '12'],
+    ['Charisma', '15'],
+  ]);
+  await builder.getByRole('button', { name: /Next: Spells/ }).click();
+  await expect(builder.getByRole('heading', { name: 'Step 4 of 6 — Spells' })).toBeVisible();
+  const spells = builder.locator('cn-bld-spells');
+  // XPHB bard: the prepared list changes only at level-up (the data's preparedSpellsChange)
+  await expect(spells.getByText('This list changes only at level-up.')).toBeVisible();
+  await fillPickGrids(spells);
+  await expect(spells).toContainText('2 of 2 picked'); // cantrips
+  await expect(spells).toContainText('4 of 4 picked'); // prepared (the XPHB progression at level 1)
+  await builder.getByRole('button', { name: /Next: Alignment/ }).click();
+  await builder.getByRole('button', { name: /Next: Details/ }).click();
+  await builder.getByLabel('Name').fill('Bryn the Level-Locked');
+  await builder.getByRole('button', { name: 'Save character' }).click();
+  await page.waitForURL(new RegExp(`/c/${cid24}/p/`));
+  await expect(page.locator('cn-character-sheet').getByRole('heading', { name: /Bard 1/ })).toBeVisible();
+  const { lists, codes } = await savedSpells(page, cid24);
+  expect(lists.cantrips).toHaveLength(2);
+  expect(lists.prepared).toHaveLength(4);
+  expect(codes.filter((c) => c.includes('spell') || c.includes('cantrip'))).toEqual([]);
+});
+
+test('the phone spells step: the pick lists scroll inside their own wrapper (phone-layout D9, C7.3)', async ({ browser }) => {
+  const dm = await shared.page.context().storageState();
+  const context = await browser.newContext({ baseURL: baseUrl(), storageState: dm, ...PHONE_DEVICE });
+  const phone = await context.newPage();
+  await phone.goto(`/c/${cid14}/character/new`);
+  const builder = phone.locator('cn-character-builder');
+  await expect(builder.getByRole('heading', { level: 1 })).toBeVisible();
+  await builder.getByRole('button', { name: /Next: Class/ }).click();
+  await builder.getByLabel('Class').selectOption({ label: 'Wizard' });
+  await expect(builder.getByText('Hit die d6')).toBeVisible();
+  await builder.getByRole('button', { name: /Next: Ability scores/ }).click();
+  await builder.getByLabel('Enter rolled results').check();
+  await builder.getByLabel('Intelligence').fill('16');
+  await builder.getByRole('button', { name: /Next: Spells/ }).click();
+  await expect(builder.getByText(/^Step 4 of 8 · Spells$/)).toBeVisible();
+  const spells = builder.locator('cn-bld-spells');
+  await expect(spells.getByText(/Cantrips — pick 3/)).toBeVisible();
+  await expect(spells.getByText(/Spellbook — pick 6/)).toBeVisible();
+  await expect(spells.getByText(/Prepared spells — pick 4/)).toBeVisible();
+  // No sideways scroll, every target at least 44 px (phone-layout §9); the grids scroll inside themselves
+  await expectNoSidewaysScroll(phone, 'builder spells step');
+  expect(await smallTargets(phone), 'targets spells step').toEqual([]);
+  await context.close();
 });
