@@ -717,7 +717,7 @@ This section is the S1 amendment of [plans/1.6.1.md](../plans/1.6.1.md), impleme
 
 **Owner-visible dispositions of this amendment** (flagged per the round-3 legal review): the §9 footer rule line is dropped (the masthead double rule carries the rule idiom); the right-aligned page label is **retained** in the footer band; A4 carries its extra 49.89 pt as bottom whitespace above the footer band (one vertical rhythm, §16.3); treasure prints on **page 2 only** (the round-3 draft wrongly duplicated it on page 1); death saves follow §3.3 exactly (circle successes / square failures).
 
-**Monochrome, print-safe** (C0.2 §3 allowed row): ink is K (black), G50 (grey) and a light zebra fill (0.94 grey) only. No colour.
+**Monochrome, print-safe** (C0.2 §3 allowed row): ink is K (black), G50 (grey), a light zebra fill (0.94 grey) and knocked-out paper-white on K fills only. No colour. (The op-model token set is fixed by the §16.5 addendum.)
 
 ### 16.2 The idiom (element inventory, all original expression)
 
@@ -795,6 +795,12 @@ The idiom's write-in baselines and row leaders are **dotted**, which the 1.6.0 o
 - Specified uses: write-in baselines **0.7 pt K, dash [1, 2]**; skill/save/equipment leaders **0.5 pt G50, dash [1, 2]**.
 - `draw.ts` maps `dash` to pdf-lib's `dashArray`; absence of `dash` reproduces the 1.6.0 solid line byte-for-byte.
 - No other op-model change is permitted by this amendment; any further primitive need returns to S1.
+
+**Addendum (S1 erratum, 2026-12-20) — the complete op-model extension set.** The round-5 reviews noted knocked-out white on K fills; this addendum fixes the token set explicitly, so S2 implements exactly what is specified and nothing more:
+
+- Two ink tokens join K/G50: **`paper`** (white, rgb 1,1,1) — used **only** for knocked-out text on K fills (the masthead name and right block, the modifier tabs, the attack header labels), never for lines, borders or fills on white paper — and **`zebra`** (0.94 grey, rgb 0.94) — used **only** for zebra row fills (skills rows, attacks data rows), never for text. G25 is dropped (§16.1).
+- The dash primitive above and these two ink tokens are the **complete** op-model extension set of this amendment. The §16.3 page-absolute coordinate conversion (`pdfX = x`, `pdfY = pageHeight − y`, `pdfRectY = pageHeight − y − h`) and the §16.3 geometry (margins 36 pt both sizes, CW = pageWidth − 72, one identical vertical rhythm) are specification changes already stated in §16.1/§16.3 — S2 implements them in `draw.ts`/`layout.ts` as specified, and the S2 diff maps every changed file to its spec section. The §16.3 idiom type scale replaces the §3.2 display sizes in `layout.ts`'s scale constants as tabulated.
+- Any further primitive or token need returns to S1.
 
 ### 16.6 Markers (signed §3.3 idiom retained)
 
