@@ -63,6 +63,15 @@ export const FACET_TABLES: Record<FacetType, FacetTable> = {
 
 export const EMPTY_DOC: BlockDoc = { type: 'doc', schemaVersion: 1, content: [{ type: 'paragraph' }] };
 
+/**
+ * 1.6.3 (D44): thrown inside `update()`'s transaction when the PATCH is content-identical, rolling the
+ * whole write back — no revision bump, no history row. Caught in `update()` itself; never leaves it.
+ */
+class IdenticalPatch extends Error {}
+
+/** Set equality for the tag/viewer lists a PATCH carries (the write dedupes through `new Set`). */
+const sameStringSet = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a.size === b.size && [...a].every((x) => b.has(x));
+
 type PageRow = typeof pages.$inferSelect;
 
 /** What decides who sees a page, as stored (the sanitized body, not the request body). */
@@ -530,40 +539,73 @@ export class PageService {
     const storedBody = input.body !== undefined ? this.sanitizeBody(input.body) : undefined;
     const viewersBefore = this.onCommitted ? this.viewerIds(pageId) : [];
     const sheetBefore = this.sheetOf(current.type, pageId);
+    // 1.6.3 (D44, the :464 race fix): the fields a PATCH can change that the snapshot hash does NOT
+    // cover (icon, cover, visibility, tags, viewers) are read up front for the content-identical
+    // comparison inside the transaction below. The hash covers title, type, body, facet, properties
+    // and the sheet payload.
+    const tagsBefore =
+      input.tags !== undefined
+        ? new Set(this.db.select({ tag: pageTags.tag }).from(pageTags).where(eq(pageTags.pageId, pageId)).all().map((r) => r.tag))
+        : null;
+    const allViewersBefore = input.viewers !== undefined ? new Set(this.viewerIds(pageId)) : null;
 
-    this.db.transaction((tx) => {
-      // The state this write overwrites, before anything changes; the properties join the page and its revision in one commit
-      const pre = this.preState(tx, campaignId, pageId);
-      if (input.props) this.properties.setValues(campaignId, pageId, input.props, (id) => this.assertPageInCampaign(campaignId, id, undefined, playerVisible));
-      const patch: Partial<typeof pages.$inferInsert> = { updatedAt: Date.now(), revision: current.revision + 1 };
-      if (input.title !== undefined) patch.title = input.title;
-      if (input.icon !== undefined) patch.icon = input.icon;
-      if (input.cover !== undefined) patch.cover = input.cover;
-      if (input.visibility !== undefined) patch.visibility = input.visibility;
-      if (storedBody !== undefined) patch.body = storedBody;
-      if (input.type !== undefined) patch.type = input.type;
-      tx.update(pages).set(patch).where(eq(pages.id, pageId)).run();
+    try {
+      this.db.transaction((tx) => {
+        // The state this write overwrites, before anything changes; the properties join the page and its revision in one commit
+        const pre = this.preState(tx, campaignId, pageId);
+        if (input.props) this.properties.setValues(campaignId, pageId, input.props, (id) => this.assertPageInCampaign(campaignId, id, undefined, playerVisible));
+        const patch: Partial<typeof pages.$inferInsert> = { updatedAt: Date.now(), revision: current.revision + 1 };
+        if (input.title !== undefined) patch.title = input.title;
+        if (input.icon !== undefined) patch.icon = input.icon;
+        if (input.cover !== undefined) patch.cover = input.cover;
+        if (input.visibility !== undefined) patch.visibility = input.visibility;
+        if (storedBody !== undefined) patch.body = storedBody;
+        if (input.type !== undefined) patch.type = input.type;
+        tx.update(pages).set(patch).where(eq(pages.id, pageId)).run();
 
-      if (oldFacetType && oldFacetType !== newFacetType) tx.delete(FACET_TABLES[oldFacetType]).where(eq(FACET_TABLES[oldFacetType].pageId, pageId)).run();
-      if (newFacetType && facet) {
-        const table = FACET_TABLES[newFacetType];
-        tx.insert(table)
-          .values({ pageId, ...facet } as never)
-          .onConflictDoUpdate({ target: table.pageId, set: facet as never })
-          .run();
-      }
-      // The sheet (a build edit, a level-up, a tracking tick): same transaction, same revision (C0.4 §3)
-      if (input.sheet) this.writeSheet(tx, pageId, input.sheet, current.revision + 1);
-      if (input.tags !== undefined) {
-        tx.delete(pageTags).where(eq(pageTags.pageId, pageId)).run();
-        for (const tag of new Set(input.tags)) tx.insert(pageTags).values({ pageId, tag }).run();
-      }
-      if (input.viewers !== undefined) {
-        tx.delete(pageViewers).where(eq(pageViewers.pageId, pageId)).run();
-        for (const userId of new Set(input.viewers)) tx.insert(pageViewers).values({ pageId, userId }).run();
-      }
-      this.record(tx, campaignId, pageId, pre, ctx);
-    });
+        if (oldFacetType && oldFacetType !== newFacetType) tx.delete(FACET_TABLES[oldFacetType]).where(eq(FACET_TABLES[oldFacetType].pageId, pageId)).run();
+        if (newFacetType && facet) {
+          const table = FACET_TABLES[newFacetType];
+          tx.insert(table)
+            .values({ pageId, ...facet } as never)
+            .onConflictDoUpdate({ target: table.pageId, set: facet as never })
+            .run();
+        }
+        // The sheet (a build edit, a level-up, a tracking tick): same transaction, same revision (C0.4 §3)
+        if (input.sheet) this.writeSheet(tx, pageId, input.sheet, current.revision + 1);
+        if (input.tags !== undefined) {
+          tx.delete(pageTags).where(eq(pageTags.pageId, pageId)).run();
+          for (const tag of new Set(input.tags)) tx.insert(pageTags).values({ pageId, tag }).run();
+        }
+        if (input.viewers !== undefined) {
+          tx.delete(pageViewers).where(eq(pageViewers.pageId, pageId)).run();
+          for (const userId of new Set(input.viewers)) tx.insert(pageViewers).values({ pageId, userId }).run();
+        }
+        // 1.6.3 (D44): a content-identical PATCH writes nothing and bumps no revision — the :464 race
+        // (the page editor's debounced autosave fires a content-identical PATCH on cold load, bumping
+        // the revision out from under the adoption builder's cached one). The comparison runs on the
+        // REAL post state inside this same transaction, through the same read path the history uses,
+        // so no write semantic is mirrored or guessed; the sentinel rolls the whole write back. The
+        // stale check above still ran first, so the 409 protection is unchanged.
+        const post = this.snapshotOf(tx, campaignId, pageId);
+        const extrasUnchanged =
+          (input.icon === undefined || input.icon === current.icon) &&
+          (input.cover === undefined || input.cover === current.cover) &&
+          (input.visibility === undefined || input.visibility === current.visibility) &&
+          (input.tags === undefined || sameStringSet(new Set(input.tags), tagsBefore!)) &&
+          (input.viewers === undefined || sameStringSet(new Set(input.viewers), allViewersBefore!));
+        if (extrasUnchanged && snapshotHash(post.snapshot) === pre.hash) throw new IdenticalPatch();
+        this.record(tx, campaignId, pageId, pre, ctx);
+      });
+    } catch (e) {
+      // The content-identical rollback: no write, no revision bump, no history row, no event, no
+      // reindex. The response is the current page, revision unchanged, so the caller's cached
+      // revision stays valid (D44). Note: committed() is not reached here, so its "a page write
+      // inside a transaction must run in pages.batch()" guard is intentionally bypassed on this
+      // path — a suppressed write persists nothing and queues no event (Code Reviewer C8.7).
+      if (e instanceof IdenticalPatch) return this.get(campaignId, pageId);
+      throw e;
+    }
     this.committed({
       campaignId,
       pageId,

@@ -127,12 +127,46 @@ describe('recording', () => {
   it('skips a save that changes nothing recorded (same content, or only visibility, tags and viewers)', async () => {
     const p = await newPage({ title: 'Quiet', body: doc(para('same')) });
     const live0 = (await dm.get(`${base()}/pages/${p.id}`)).body;
-    await edit(p.id, { title: 'Quiet', body: live0.body }); // the editor sends back the document it was given
+    // 1.6.3 (D44, the :464 race fix): the editor sending back the document it was given is a
+    // content-identical PATCH — it writes nothing and bumps no revision, so the debounced autosave
+    // can no longer bump the revision out from under a builder's cached one.
+    const identical = await edit(p.id, { title: 'Quiet', body: live0.body });
+    expect(identical.revision).toBe(1);
+    // Visibility, tags and viewers are real writes to fields the content hash does not cover: they
+    // still move the page revision, but record no history row (the recorded content did not change).
     await edit(p.id, { visibility: 'all' });
     await edit(p.id, { tags: ['a', 'b'] });
     await edit(p.id, { viewers: [playerId], visibility: 'selected' });
+    // Icon and cover are real writes too (Code Reviewer C8.7): they move the revision as well.
+    await edit(p.id, { icon: '🏰' });
+    await edit(p.id, { cover: 'cover-id' });
     expect(revs(p.id)).toEqual([1]);
-    expect((await dm.get(`${base()}/pages/${p.id}`)).body.revision).toBe(5); // the page revision still moved
+    expect((await dm.get(`${base()}/pages/${p.id}`)).body.revision).toBe(6); // five real writes moved it; the identical one did not
+  });
+
+  it('the :464 race at the API level: a content-identical autosave PATCH no longer invalidates a cached revision (D44)', async () => {
+    const p = await newPage({ title: 'Race', body: doc(para('v1')) });
+    const live = (await dm.get(`${base()}/pages/${p.id}`)).body;
+    const cached = live.revision as number; // the adoption builder caches this at mount
+    // The page editor's debounced autosave fires a content-identical PATCH on cold load:
+    const auto = await dm.patch(`${base()}/pages/${p.id}`, { revision: cached, body: live.body });
+    expect(auto.status).toBe(200);
+    expect(auto.body.revision).toBe(cached); // no bump
+    expect(revs(p.id)).toEqual([1]); // no history row either
+    // The builder's save with the SAME cached revision now succeeds — before the fix the autosave's
+    // bump made this the 409 that failed e2e/characters-builder.spec.ts:464:
+    const save = await dm.patch(`${base()}/pages/${p.id}`, { revision: cached, body: doc(para('v2')) });
+    expect(save.status).toBe(200);
+    expect(save.body.revision).toBe(cached + 1); // the real change still bumps, from the cached revision
+    expect(revs(p.id)).toEqual([1, cached + 1]);
+  });
+
+  it('a content-identical PATCH with a stale revision is still the 409 — the stale check runs first (D44)', async () => {
+    const p = await newPage({ body: doc(para('v1')) });
+    const live = (await dm.get(`${base()}/pages/${p.id}`)).body;
+    const res = await dm.patch(`${base()}/pages/${p.id}`, { revision: 999, body: live.body });
+    expect(res.status).toBe(409);
+    expect((await dm.get(`${base()}/pages/${p.id}`)).body.revision).toBe(1); // nothing moved
   });
 
   it('records property changes, with the page, in one commit (props now run inside the update transaction)', async () => {

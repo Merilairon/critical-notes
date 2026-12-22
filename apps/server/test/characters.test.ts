@@ -240,6 +240,21 @@ describe('build updates, the 409 stale flow and history', () => {
     expect(adopted.status).toBe(200);
     expect(adopted.body.sheet.ruleset).toBe('2014');
   });
+
+  it('re-saving an unchanged build is a content-identical PATCH: no revision bump (D44, the :464 fix)', async () => {
+    const created = await dm.post(`${base()}/characters`, { title: 'Steady', build: build({}) });
+    expect(created.status).toBe(201);
+    const id = created.body.page.id as string;
+    const firstRevision = (await gmSheet(id))!.revision as number;
+    // The sheet editor's save with no edits — the same build again:
+    const again = await dm.patch(sheetPath(id), { revision: firstRevision, build: build({}) });
+    expect(again.status).toBe(200);
+    expect(again.body.sheet.revision).toBe(firstRevision); // no bump
+    // A real edit still bumps, from the revision the identical save left in place:
+    const edited = await dm.patch(sheetPath(id), { revision: firstRevision, build: build({ skills: ['acrobatics'] }) });
+    expect(edited.status).toBe(200);
+    expect(edited.body.sheet.revision).toBe(firstRevision + 1);
+  });
 });
 
 describe('the permission matrix over the sheet routes', () => {

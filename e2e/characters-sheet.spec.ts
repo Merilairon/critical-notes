@@ -646,11 +646,16 @@ test('a long rest without picks is unchanged (C7.5)', async () => {
     api<{ sheet: { revision: number; build: { spells: { prepared: string[] } } } }>(page, 'GET', `/api/campaigns/${cid}/pages/${clericId}/sheet`).then(
       (r) => r.sheet,
     );
-  // Leg a: the plain Long rest button — exactly today's write
+  // Leg a: the plain Long rest button, with nothing spent and no picks. The rest lands (the status
+  // line answers) but changes nothing, so per D44 (the :464 fix) it writes nothing and bumps no
+  // revision — the sheet stays byte-identical, prepared included. (A rest that recovers real spends
+  // still bumps: "a rest flows" above.)
   const before = await readSheet();
   await band.getByRole('button', { name: 'Long rest', exact: true }).click();
-  await expect.poll(async () => (await readSheet()).revision).toBe(before.revision + 1);
-  expect((await readSheet()).build.spells.prepared).toEqual(before.build.spells.prepared);
+  await expect(page.locator('cn-character-sheet [role=status]').first()).toContainText('took a long rest');
+  const afterA = await readSheet();
+  expect(afterA.revision).toBe(before.revision);
+  expect(afterA.build.spells.prepared).toEqual(before.build.spells.prepared);
   // Leg b: the combined flow opened but no picks made — still exactly today's write
   const beforeB = await readSheet();
   await band.getByRole('button', { name: 'Long rest + re-prepare' }).click();
@@ -658,8 +663,10 @@ test('a long rest without picks is unchanged (C7.5)', async () => {
   await expect(section.locator('cn-spell-pick-list')).toContainText('4 of 4 picked');
   await section.getByRole('button', { name: 'Long rest', exact: true }).click();
   await expect(section).not.toBeVisible();
-  await expect.poll(async () => (await readSheet()).revision).toBe(beforeB.revision + 1);
-  expect((await readSheet()).build.spells.prepared).toEqual(beforeB.build.spells.prepared);
+  await expect(page.locator('cn-character-sheet [role=status]').first()).toContainText('took a long rest');
+  const afterB = await readSheet();
+  expect(afterB.revision).toBe(beforeB.revision);
+  expect(afterB.build.spells.prepared).toEqual(beforeB.build.spells.prepared);
 });
 
 test('the re-prepare offer is absent for a level-locked caster, and a short rest never shows spell UI (C7.5)', async () => {
