@@ -30,3 +30,12 @@ Every item of the definition of done with its evidence. Logs are on the release 
 - **Push and tag.** Per the plan's ground rules, nothing is pushed or tagged without the owner's go-ahead. On go-ahead: push `main`, confirm CI green, push the annotated tag `v1.6.2`, watch the release workflow (verify → gate → publish), verify the image and the GitHub Release, and record the shipment in `docs/STATUS.md` and `docs/PROJECT.md` as a docs commit afterwards.
 - **The plan's §7 backlog flags** (not scheduled here): per-class prepared lists for mixed-timing multiclass; 2014 cantrip replacement at level; the §14.2 editor-distance re-measurement with the longer stepper; `additionalSpells` `{choose}` pick-lists; the MCP re-prepare tool (owner's call for a later release); the level-up pick-list dedup; the classSpells fetch dedup; the `fillSpellsStep` `nth(i)` grid-filler.
 - **The pre-existing `characters-builder.spec.ts:464` race fix** — owner-accepted at 1.6.1, backlog'd as a post-release web change.
+
+## Shipment record (appended after the owner's go-ahead, 2026-12-22)
+
+- `main` pushed (`3931252..8a5ec08`); CI (`51086868714`) and the push workflow (`51086864097`) green on the push; CodeQL 0 open alerts, Dependabot 0 open alerts.
+- Tag `v1.6.2` pushed (annotated, on `8a5ec08`); the release workflow green end to end (run `51087986608`: check tag/version/changelog → typecheck/lint/test/build → publish image and release).
+- GitHub Release `Critical Notes 1.6.2` published (not a draft, not a prerelease) at 2026-12-22T15:02:48Z with the changelog notes.
+- Image `ghcr.io/merilairon/critical-notes:1.6.2`: multi-arch OCI index (`linux/amd64`, `linux/arm64`), index digest `sha256:64d36e1c…`; pulled without credentials, runs as `node`, `/api/health` → `{"ok":true,"version":"1.6.2"}`; `latest` and `1.6` point at the same digest.
+- Shipment recorded in `docs/STATUS.md` and `docs/PROJECT.md` as this docs commit.
+- **Still open (owner):** the plan's §7 backlog flags and the backlog'd pre-existing e2e `:464` race fix (post-release web change).
