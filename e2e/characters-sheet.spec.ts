@@ -38,6 +38,7 @@ let modernCid = '';
 let modernBrakkId = '';
 let clericId = '';
 let modernBardId = '';
+let mixedId = '';
 let inviteToken = '';
 let playerContext: BrowserContext | undefined;
 let playerId = '';
@@ -82,6 +83,31 @@ const clericBuild = () => ({
     cantrips: ['spell:guidance|phb', 'spell:spare the dying|phb', 'spell:thaumaturgy|phb'],
     known: [],
     prepared: ['spell:cure wounds|phb', 'spell:bless|phb', 'spell:shield of faith|phb', 'spell:detect magic|phb'],
+  },
+});
+
+/** 1.6.3 (C8.4, D41): the D38 mixed-timing shape inside one edition — a restLong XPHB paladin (prepared 2
+ * at level 1 with Cha 14, the R24-07 mirror's numbers) beside a level-locked XPHB bard (prepared 4 from its
+ * progression), each with its own per-class prepared list (map-carrying). Both class names resolve in the
+ * 2024 campaign's options vocabulary, unlike a cross-edition pair (PHB content reads as raw uids there). */
+const mixedTimingBuild = () => ({
+  abilityMethod: 'standard' as const,
+  abilities: { str: 17, dex: 10, con: 14, int: 8, wis: 12, cha: 14 },
+  speciesUid: 'race:human|phb',
+  backgroundUid: 'background:acolyte|phb',
+  classes: [
+    { classUid: 'class:paladin|xphb', level: 1 },
+    { classUid: 'class:bard|xphb', level: 1 },
+  ],
+  skills: ['athletics', 'persuasion'],
+  languages: ['common'],
+  spells: {
+    cantrips: ['spell:vicious mockery|xphb', 'spell:light|xphb'],
+    known: [],
+    preparedByClass: {
+      'class:paladin|xphb': ['spell:compelled duel|xphb', 'spell:shield of faith|xphb'],
+      'class:bard|xphb': ['spell:animal friendship|xphb', 'spell:bane|xphb', 'spell:charm person|xphb', 'spell:command|xphb'],
+    },
   },
 });
 
@@ -137,6 +163,13 @@ test('seed: a campaign with a sheet-backed character, an ownerless one and a leg
     await api<{ page: { id: string } }>(page, 'POST', `/api/campaigns/${modernCid}/characters`, {
       title: 'Bardic the Modern',
       build: { ...barbarianBuild(), classes: [{ classUid: 'class:bard|xphb', level: 1 }] },
+    })
+  ).page.id;
+  // C8.4: the mixed-timing multiclass (the D38 shape) — per-class lists, per-class timings
+  mixedId = (
+    await api<{ page: { id: string } }>(page, 'POST', `/api/campaigns/${modernCid}/characters`, {
+      title: 'Mira the Mixed',
+      build: mixedTimingBuild(),
     })
   ).page.id;
 });
@@ -587,6 +620,63 @@ test('the 2024 level-locked caster shows the read-only marker and no Re-prepare 
   await expect(sheet.getByRole('heading', { name: /Bard 1/ })).toBeVisible();
   await expect(sheet.getByText('Prepared spells change only at level-up.')).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Re-prepare', exact: true })).toHaveCount(0);
+});
+
+test('the mixed-timing multiclass keeps per-class lists and edits only the editable class (C8.4, D41 — the D38 shape)', async () => {
+  const { page } = shared;
+  // The derived per-class counts drive the assertions (multiclass rounding is the engine's word, never a guess)
+  const before = (
+    await api<{
+      sheet: {
+        build: { spells: { preparedByClass: Record<string, string[]> } };
+        derived: { spellcasting: { classes: { classUid: string; prepared: number | null; preparedChange: string | null }[] } };
+      };
+    }>(page, 'GET', `/api/campaigns/${modernCid}/pages/${mixedId}/sheet`)
+  ).sheet;
+  const rows = before.derived.spellcasting.classes;
+  const paladin = rows.find((r) => r.classUid === 'class:paladin|xphb')!;
+  const bard = rows.find((r) => r.classUid === 'class:bard|xphb')!;
+  expect(paladin.preparedChange).toBe('restLong');
+  expect(bard.preparedChange).toBe('level');
+  const paladinCount = paladin.prepared ?? 0;
+  const bardCount = bard.prepared ?? 0;
+
+  await page.goto(`/c/${modernCid}/p/${mixedId}`);
+  const sheet = page.locator('cn-character-sheet');
+  // Each class's own timing marker, class-named in the multiclass build; D38's shared-list compromise text is gone
+  await expect(sheet.getByText('Paladin: Prepared spells re-prepare on a long rest.')).toBeVisible();
+  await expect(sheet.getByText('Bard: Prepared spells change only at level-up.')).toBeVisible();
+  await expect(sheet.getByText(/Mixed timing/)).toHaveCount(0);
+  // The display lists attribute prepared by ownership: each class's block shows its own list
+  await expect(sheet.locator('p', { hasText: 'Paladin prepared:' })).toContainText('Compelled Duel');
+  await expect(sheet.locator('p', { hasText: 'Bard prepared:' })).toContainText('Bane');
+  // The editor offers only the editable (restLong) class, class-named; the level-locked bard has no grid
+  await sheet.getByRole('button', { name: 'Re-prepare', exact: true }).click();
+  const editor = sheet.locator('#cn-reprepare-region');
+  await expect(editor).toBeVisible();
+  const pickLists = editor.locator('cn-spell-pick-list');
+  await expect(pickLists).toHaveCount(1);
+  await expect(pickLists.first()).toContainText(`Paladin prepared spells — pick ${paladinCount}`);
+  await expect(pickLists.first()).toContainText(`2 of ${paladinCount} picked`);
+  // Swap one paladin spell: uncheck first (the grid disables unchecked boxes at the count), then check the replacement
+  await pickLists.first().getByRole('checkbox', { name: 'Shield of Faith', exact: true }).uncheck();
+  await expect(pickLists.first()).toContainText(`1 of ${paladinCount} picked`);
+  await pickLists.first().getByRole('checkbox', { name: 'Bless', exact: true }).check();
+  await expect(pickLists.first()).toContainText(`2 of ${paladinCount} picked`);
+  await editor.getByRole('button', { name: 'Save prepared list' }).click();
+  await expect(editor).not.toBeVisible();
+  // The server merged per key: the paladin's list changed, the level-locked bard's list is untouched
+  const after = (
+    await api<{ sheet: { build: { spells: { preparedByClass: Record<string, string[]> } } } }>(
+      page,
+      'GET',
+      `/api/campaigns/${modernCid}/pages/${mixedId}/sheet`,
+    )
+  ).sheet;
+  const map = after.build.spells.preparedByClass;
+  expect(map['class:paladin|xphb']).toEqual(['spell:compelled duel|xphb', 'spell:bless|xphb']);
+  expect(map['class:bard|xphb']).toEqual(before.build.spells.preparedByClass['class:bard|xphb']);
+  expect(bardCount).toBeGreaterThan(0); // the level-locked class really carries its own list
 });
 
 test('the phone re-prepare editor keeps its grid inside its own scroll wrapper (C7.4)', async ({ browser }) => {
