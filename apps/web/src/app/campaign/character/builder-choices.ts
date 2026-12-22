@@ -75,6 +75,23 @@ export const emptyChoices = (): BuilderChoices => ({
   playerUserId: null,
 });
 
+/**
+ * 1.6.3 (C8.4, D41): read a stored build's prepared list back into the stepper's single editable list —
+ * the per-class map when one is stored (the first class's own entry; a class absent from it reads empty),
+ * else the legacy flat list. Mirrors the engine's migration read exactly (a present non-empty map wins;
+ * an empty {} is no map), so the draft round-trip never disagrees with the sheet.
+ */
+export function readPreparedBack(spells: unknown, firstClassUid: string | null): string[] {
+  const s = spells as { prepared?: unknown; preparedByClass?: unknown } | undefined;
+  const map = s?.preparedByClass;
+  const hasMap = map != null && typeof map === 'object' && !Array.isArray(map) && Object.keys(map).length > 0;
+  if (hasMap) {
+    const entry = firstClassUid ? (map as Record<string, unknown>)[firstClassUid] : undefined;
+    return Array.isArray(entry) ? entry.filter((u): u is string => typeof u === 'string') : [];
+  }
+  return Array.isArray(s?.prepared) ? s.prepared.filter((u): u is string => typeof u === 'string') : [];
+}
+
 /** One ability-score change, applied key-wise against the latest state (see applyPatch). */
 export interface AbilityScoreDelta {
   key: AbilityKey;

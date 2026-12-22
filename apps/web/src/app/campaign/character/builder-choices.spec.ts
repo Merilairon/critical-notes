@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyPatch, emptyChoices, type BuilderPatch } from './builder-choices';
+import { applyPatch, emptyChoices, readPreparedBack, type BuilderPatch } from './builder-choices';
 
 /**
  * F1.3 regression: the keyboard-only e2e flake lost ability scores because a step emitted a whole baseAbilities map
@@ -65,5 +65,32 @@ describe('applyPatch (F1.3: rapid successive score changes cannot wipe each othe
     const next = applyPatch(c, { abilityMethod: 'standard' });
     expect(next.classUid).toBe('class:fighter|xphb');
     expect(next.abilityMethod).toBe('standard');
+  });
+});
+
+describe('readPreparedBack (1.6.3, C8.4, D41: the draft round-trip reads the per-class list)', () => {
+  it('reads the first class own entry from a stored map', () => {
+    expect(readPreparedBack({ preparedByClass: { 'class:cleric|phb': ['spell:a|phb', 'spell:b|phb'] } }, 'class:cleric|phb')).toEqual([
+      'spell:a|phb',
+      'spell:b|phb',
+    ]);
+  });
+
+  it('a class absent from a stored map reads empty — the map wins over any flat list beside it', () => {
+    expect(readPreparedBack({ preparedByClass: { 'class:bard|phb': ['spell:c|phb'] }, prepared: ['spell:flat|phb'] }, 'class:cleric|phb')).toEqual([]);
+  });
+
+  it('no map falls back to the legacy flat list', () => {
+    expect(readPreparedBack({ prepared: ['spell:flat|phb'] }, 'class:cleric|phb')).toEqual(['spell:flat|phb']);
+  });
+
+  it('an empty {} is no map (the same hasMap predicate the engine uses), so the flat list still reads', () => {
+    expect(readPreparedBack({ preparedByClass: {}, prepared: ['spell:flat|phb'] }, 'class:cleric|phb')).toEqual(['spell:flat|phb']);
+  });
+
+  it('absent or malformed spells read empty, never a guess', () => {
+    expect(readPreparedBack(undefined, 'class:cleric|phb')).toEqual([]);
+    expect(readPreparedBack({ prepared: 'nope', preparedByClass: { 'class:cleric|phb': 'nope' } }, 'class:cleric|phb')).toEqual([]);
+    expect(readPreparedBack({ preparedByClass: { 'class:cleric|phb': ['spell:a|phb'] } }, null)).toEqual([]);
   });
 });

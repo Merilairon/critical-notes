@@ -328,7 +328,9 @@ export class BldClass {
           field="spells.prepared"
           (changed)="changed.emit({ prepared: $event })"
         />
-        <cn-bld-fieldnotes [check]="check()" field="spells.prepared" />
+        <!-- 1.6.3 (D41): the build stores this list under its class's key, so the count warnings carry
+             spells.preparedByClass-dot-classuid fields; the grid's own anchor stays spells.prepared. -->
+        <cn-bld-fieldnotes [check]="check()" field="spells.preparedByClass" />
         <p class="mt-1 text-sm text-muted">{{ timingLine() }}</p>
       }
       @if (model().granted.length) {

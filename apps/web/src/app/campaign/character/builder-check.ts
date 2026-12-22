@@ -43,7 +43,14 @@ export function runCheck(build: CharacterBuild, ruleset: Ruleset, content: Chara
 }
 
 function entry(message: string, field: string | undefined, kind: CheckEntry['kind']): CheckEntry {
-  return { message, kind, field: field ?? null, anchor: field ? fieldAnchor(field) : null };
+  return { message, kind, field: field ?? null, anchor: field ? fieldAnchor(anchorFieldOf(field)) : null };
+}
+
+/** 1.6.3 (C8.4, D41): a per-class prepared warning field (`spells.preparedByClass.<uid>`) anchors to the
+ * one prepared grid the stepper edits (`spells.prepared`) — the stepper edits the first class only, so
+ * the class key in the field names the grid's owner, not a separate control. */
+export function anchorFieldOf(field: string): string {
+  return field.startsWith('spells.preparedByClass.') ? 'spells.prepared' : field;
 }
 
 /** A build field → the DOM anchor id of its control (`baseAbilities.str` → `cn-bld-f-baseabilities-str`). */

@@ -92,7 +92,8 @@ export function stepOfField(steps: readonly BuilderStep[], field: string | undef
   // the pact stay on the class step (D36's step split).
   if (head === 'spells') {
     const sub = field.split('.')[1]?.split('[')[0];
-    if (sub === 'cantrips' || sub === 'known' || sub === 'prepared') return find('spells') ?? find('class');
+    // 1.6.3 (D41): per-class prepared warning fields (`spells.preparedByClass.<uid>`) belong to the same grid
+    if (sub === 'cantrips' || sub === 'known' || sub === 'prepared' || sub === 'preparedByClass') return find('spells') ?? find('class');
     return find('class') ?? null;
   }
   if (head === 'baseAbilities' || head === 'abilities') return find('abilities');

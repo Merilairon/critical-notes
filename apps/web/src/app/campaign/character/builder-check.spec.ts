@@ -1,5 +1,5 @@
 import { getRuleset, indexCharacterContent, type CharacterBuild, type ResolvedEntity, type RulesetId } from '@cn/fivetools';
-import { checkCounts, checkSentence, fieldAnchor, fieldWarnings, runCheck, saveBlocked, technicallyInvalid, type CheckEntry, type RuleCheck } from './builder-check';
+import { anchorFieldOf, checkCounts, checkSentence, fieldAnchor, fieldWarnings, runCheck, saveBlocked, technicallyInvalid, type CheckEntry, type RuleCheck } from './builder-check';
 
 const ent = (kind: string, uid: string, name: string, data: Record<string, unknown> = {}): ResolvedEntity =>
   ({ kind, prop: kind, identity: uid, uid, name, source: 'xphb', data, raw: {}, file: null }) as unknown as ResolvedEntity;
@@ -81,6 +81,11 @@ describe('field targeting (§10.2: inline first, aria-invalid only for technical
   it('a build field maps onto a stable DOM anchor', () => {
     expect(fieldAnchor('baseAbilities.str')).toBe('cn-bld-f-baseabilities-str');
     expect(fieldAnchor('equipmentChoice')).toBe('cn-bld-f-equipmentchoice');
+    // 1.6.3 (D41): a per-class prepared warning field anchors to the one prepared grid the stepper edits
+    expect(anchorFieldOf('spells.preparedByClass.class:cleric|phb')).toBe('spells.prepared');
+    expect(fieldAnchor(anchorFieldOf('spells.preparedByClass.class:cleric|phb'))).toBe(fieldAnchor('spells.prepared'));
+    expect(anchorFieldOf('spells.prepared')).toBe('spells.prepared');
+    expect(anchorFieldOf('spells.cantrips')).toBe('spells.cantrips');
   });
 
   it('aria-invalid marks only technical errors — a warned field is legal to save', () => {

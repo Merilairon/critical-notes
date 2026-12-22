@@ -4,6 +4,7 @@ import type { PageDto } from '@cn/shared';
 import {
   ABILITY_KEYS,
   getRuleset,
+  readClass,
   readStartingEquipment,
   type AbilityKey,
   type AbilityScores,
@@ -47,7 +48,7 @@ import {
   saveDraft,
   type DraftPayload,
 } from './builder-draft';
-import { applyPatch, emptyChoices, type BuilderChoices, type BuilderPatch } from './builder-choices';
+import { applyPatch, emptyChoices, readPreparedBack, type BuilderChoices, type BuilderPatch } from './builder-choices';
 import { BldAbilities, BldAlignment, BldBackground, BldClass, BldDetails, BldEquipment, BldLanguages, BldOrigin, BldSpecies, BldSpells } from './builder-steps';
 
 /**
@@ -556,7 +557,9 @@ export class CharacterBuilder {
       // lists stay by hand — seedFromLegacy leaves them empty)
       cantrips: Array.isArray((raw['spells'] as { cantrips?: string[] } | undefined)?.cantrips) ? (raw['spells'] as { cantrips: string[] }).cantrips : [],
       known: Array.isArray((raw['spells'] as { known?: string[] } | undefined)?.known) ? (raw['spells'] as { known: string[] }).known : [],
-      prepared: Array.isArray((raw['spells'] as { prepared?: string[] } | undefined)?.prepared) ? (raw['spells'] as { prepared: string[] }).prepared : [],
+      // 1.6.3 (C8.4, D41): the draft's build stores the prepared list under its class's key — read it back
+      // through the engine's migration read so the round-trip loses nothing
+      prepared: readPreparedBack(raw['spells'], typeof first.classUid === 'string' ? first.classUid : null),
       equipmentChoice: (raw['equipmentChoice'] as BuilderChoices['equipmentChoice']) ?? null,
       startingGold: byHandGold ? Number(byHandGold.replace(/[^\d]/g, '')) || null : null,
       alignment: byHandNote(raw['byHand'], 'alignment'),
@@ -595,9 +598,24 @@ export class CharacterBuilder {
 
   // region choices → build → check
 
+  /** 1.6.3 (C8.4, D41): the per-class prepared map the build stores — the first class's list under its own
+   * key when the class data marks prepared casting (a progression or a formula), null otherwise. Read
+   * straight from the class data, never through the spells model: the model reads the check's derived
+   * scores and the check reads this build — a computed cycle. Score-independent, so the storage shape
+   * never depends on the scores being filled in yet. */
+  private preparedByClassOf(choices: BuilderChoices): Record<string, string[]> | null {
+    const classUid = choices.classUid;
+    if (!classUid) return null;
+    const entity = this.content().classes.find((c) => c.uid === classUid);
+    if (!entity) return null;
+    const prepared = readClass(entity, this.content(), this.ruleset()).spellcasting.prepared;
+    return prepared?.progression || prepared?.formula ? { [classUid]: choices.prepared } : null;
+  }
+
   /** The build the validator consumes and the routes store: the choices plus the by-hand notes. */
   private buildOf(choices: BuilderChoices): CharacterBuild {
     const backgroundFeat = this.backgroundModel().originFeat;
+    const preparedByClass = this.preparedByClassOf(choices);
     const byHand = [
       ...(choices.alignment.trim() ? [{ key: 'alignment', note: choices.alignment.trim() }] : []),
       ...(choices.personality.trim() ? [{ key: 'personality', note: choices.personality.trim() }] : []),
@@ -634,12 +652,16 @@ export class CharacterBuilder {
       ],
       // 1.6.2 (C7.3): the creation-time spell lists ride the same build.spells object as the class step's
       // invocations and fighting style — one write path, the validator re-checks every list on save.
+      // 1.6.3 (C8.4, D41): the prepared list is stored under its owning class's key — per-class lists
+      // always for new writes. The stepper edits the first class only (adopted multiclass extras ride by
+      // hand), so the map carries at most that one key, emitted whenever the class data marks prepared
+      // casting — even for an empty pick (wholesale-list semantics; the count warns per D11).
       spells:
-        choices.invocations.length || choices.fightingStyle || choices.cantrips.length || choices.known.length || choices.prepared.length
+        choices.invocations.length || choices.fightingStyle || choices.cantrips.length || choices.known.length || preparedByClass
           ? {
               cantrips: choices.cantrips,
               known: choices.known,
-              prepared: choices.prepared,
+              ...(preparedByClass ? { preparedByClass } : {}),
               invocations: choices.invocations,
               fightingStyle: choices.fightingStyle ?? undefined,
             }

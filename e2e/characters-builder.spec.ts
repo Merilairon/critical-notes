@@ -594,13 +594,21 @@ test('the phone stepper: 390 and 320 px (D22: the counter, dots, Back/Next in fl
   }
 });
 
-/** The saved sheet's spell lists and warning codes — the C7.3 assertions read the server's truth, not the DOM. */
+/** The saved sheet's spell lists and warning codes — the C7.3 assertions read the server's truth, not the DOM.
+ * 1.6.3 (D41): the prepared list reads tolerantly — the per-class map when one is stored (these creations
+ * are single-class, so the first map entry is that class's list), else the legacy flat list. */
 async function savedSpells(page: Page, campaignId: string): Promise<{ lists: { cantrips?: string[]; known?: string[]; prepared?: string[] }; codes: string[] }> {
   const id = page.url().split('/p/')[1]!;
   const res = await api<{
-    sheet: { build: { spells?: { cantrips?: string[]; known?: string[]; prepared?: string[] } }; derived: { warnings?: { code: string }[] } };
+    sheet: {
+      build: { spells?: { cantrips?: string[]; known?: string[]; prepared?: string[]; preparedByClass?: Record<string, string[]> } };
+      derived: { warnings?: { code: string }[] };
+    };
   }>(page, 'GET', `/api/campaigns/${campaignId}/pages/${id}/sheet`);
-  return { lists: res.sheet.build.spells ?? {}, codes: (res.sheet.derived.warnings ?? []).map((w) => w.code) };
+  const spells = res.sheet.build.spells ?? {};
+  const map = spells.preparedByClass;
+  const prepared = map && typeof map === 'object' && Object.keys(map).length ? (Object.values(map)[0] ?? []) : spells.prepared;
+  return { lists: { cantrips: spells.cantrips, known: spells.known, prepared }, codes: (res.sheet.derived.warnings ?? []).map((w) => w.code) };
 }
 
 /** Check `need` boxes of every "pick N" grid, driven by the legends (fillSpellsStep's pattern, C7.3).

@@ -21,7 +21,7 @@ import {
   type WizardChoices,
   type WizardStep,
 } from './level-up-view';
-import type { OptionsDto, SheetDto } from './sheet-view';
+import { castingRows, storedPreparedByClassOf, type OptionsDto, type SheetDto } from './sheet-view';
 
 const DRAFT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
@@ -554,9 +554,23 @@ export class LevelUp {
     return {
       cantrips: list(spells['cantrips']).length,
       known: list(spells['known']).length,
-      prepared: list(spells['prepared']).length,
+      // 1.6.3 (C8.4, D41): the prepared count is the LEVELED class's own list, read through the engine's
+      // migration read — never the raw flat key, which a map-carrying build has cleared (a builder-created
+      // caster stores preparedByClass from birth, and a level-up materialises the flat list into the map).
+      prepared: this.storedPreparedForClass().length,
       invocations: list(spells['invocations']).length,
     };
+  }
+
+  /** 1.6.3 (C8.4, D41): the stored prepared list of the class being leveled, read through the same
+   * migration read the engine's validator applies (storedPreparedByClassOf): a stored map wins (the
+   * class's own entry; absent reads empty), no map → the legacy flat list (a single prepared caster
+   * inherits it; a multiclass flat list maps to the first prepared caster, the server's warning riding
+   * the stored sheet). Returns empty for a class that is not a prepared caster. */
+  private storedPreparedForClass(): string[] {
+    const byClass = storedPreparedByClassOf(this.sheet(), castingRows(rec(this.sheet().derived)));
+    const classUid = this.choices().classUid;
+    return classUid ? (byClass[classUid] ?? []) : [];
   }
 
   private pb(level: number): string {
