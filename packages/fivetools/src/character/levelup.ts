@@ -93,7 +93,7 @@ const emptyPlan = (errors: readonly BuildError[], warnings: readonly SheetWarnin
   subclassChoice: { required: false, options: [] },
   asiChoice: false,
   featChoice: null,
-  spellChoice: { classUid: null, cantrips: null, known: null, prepared: null, knownFixed: null, newSlots: null, pact: null, invocations: null, timing: null, list: [], preparedSet: false, knownReplace: false },
+  spellChoice: { classUid: null, cantrips: null, known: null, prepared: null, knownFixed: null, newSlots: null, pact: null, invocations: null, timing: null, list: [], preparedSet: false, knownReplace: false, cantripReplace: false, cantripReplaceKnownAlternative: false, cantripReplaceFeature: null },
   multiclass: null,
   markers: [],
 });
@@ -103,6 +103,18 @@ const emptyPlan = (errors: readonly BuildError[], warnings: readonly SheetWarnin
  * plan's offer and the apply gate so the two can never disagree. */
 const knownGrows = (table: readonly number[] | null, classLevel: number): boolean =>
   table != null && (table[classLevel - 1] ?? 0) > (table[classLevel - 2] ?? 0);
+
+/** The cantrip-replacement offer of one class level (1.6.3, D42 as amended by D45–D47): the class data
+ * marks a surveyed TCE optional feature, the ruleset models the rule, the new level reaches the
+ * feature's level and fires its trigger (ASI-granting levels, or every level gained). The Wizard's
+ * long-rest trigger (D45) is never a level-up offer — it is a rest write path. Shared by the plan's
+ * offer and the apply gate so the two can never disagree. */
+const cantripSwapOffered = (options: ClassOptions, ruleset: Ruleset, classLevel: number, asi: boolean): boolean => {
+  const swap = options.cantripSwap;
+  if (!ruleset.character.cantripSwapAtLevel || swap == null || swap.trigger === 'longRest') return false;
+  if (classLevel < swap.featureLevel) return false;
+  return swap.trigger === 'every' || asi;
+};
 
 /**
  * The choices the next level of `classUid` needs: the level's grants (features via the readers'
@@ -221,6 +233,18 @@ export function planLevelUp(sheet: CharacterSheet, classUid: string, content: Ch
       : null;
   // A pact caster's cantrips sit in the pact table row, not in `cantripProgression`.
   const pactCantrips = info.progression === 'pact' ? (info.pactTable?.[classLevel - 1]?.cantrips ?? null) : null;
+  // The cantrip replacement (1.6.3, D42 as amended by D45–D47): the surveyed TCE optional feature's
+  // trigger at this class level. D46: no taken-state is modelled, so the offer carries the honest
+  // optional-feature warning (warn-only, D11).
+  const swap = options.cantripSwap;
+  const cantripReplaceOffered = cantripSwapOffered(options, ruleset, classLevel, plan.asi);
+  if (cantripReplaceOffered && swap != null) {
+    warnings.push({
+      code: 'spell-cantrip-swap-optional',
+      message: `${swap.featureName} is a TCE optional feature and the build records no taken-state; the swap is offered honestly and the choice rides by hand`,
+      field: 'spells.cantrips',
+    });
+  }
   const spellChoice = {
     classUid: info.progression !== 'none' || info.slotTable || info.cantrips || info.pactTable ? options.uid : null,
     cantrips: pactCantrips ?? plan.spellcasting?.cantrips ?? null,
@@ -243,6 +267,10 @@ export function planLevelUp(sheet: CharacterSheet, classUid: string, content: Ch
     // The "Replace one" swap (1.6.2, D39/C7.6): a known-progression caster whose known count grows, under a
     // ruleset that allows the swap — the ruleset constant is the edition rule's home, never an edition string.
     knownReplace: ruleset.character.knownSpellSwapAtLevel && info.known != null && knownGrows(info.known, classLevel),
+    // The cantrip replacement (1.6.3, D42 as amended by D45–D47) — computed above with its D46 warning.
+    cantripReplace: cantripReplaceOffered,
+    cantripReplaceKnownAlternative: cantripReplaceOffered && swap != null && swap.alternatives.includes('known'),
+    cantripReplaceFeature: cantripReplaceOffered && swap != null ? swap.featureName : null,
   };
   const featChoice = plan.featOffers.length
     ? { required: true, categories: [...new Set(plan.featOffers.flatMap((o) => o.categories))] }
@@ -354,6 +382,11 @@ export function applyLevelUp(sheet: CharacterSheet, choices: LevelUpChoices, con
   if (raw.spellsKnownRemove != null && !(ruleset.character.knownSpellSwapAtLevel && knownGrows(options.spellcasting.known, classLevel))) {
     errors.push({ code: 'invalid-field', message: `${options.name}'s known list has no replace-one swap at this level; a level-up can only add to it`, field: 'choices.spellsKnownRemove' });
   }
+  // The cantrip replacement (1.6.3, D42 as amended by D45–D47): gated on the same offer the plan makes —
+  // a write that answers a sub-step the plan never offered is refused, exactly like the swaps above.
+  if (raw.spellsCantripsRemove != null && !cantripSwapOffered(options, ruleset, classLevel, options.levels[classLevel - 1]?.asi ?? false)) {
+    errors.push({ code: 'invalid-field', message: `${options.name} has no cantrip replacement at this level; a level-up can only add to its cantrips`, field: 'choices.spellsCantripsRemove' });
+  }
   if (errors.length) return { sheet, errors, warnings };
 
   // Merge the choices into a new build (the build is the stored truth; the derived is recomputed).
@@ -390,6 +423,28 @@ export function applyLevelUp(sheet: CharacterSheet, choices: LevelUpChoices, con
   }
 
   const spells = { ...(base.spells ?? {}) };
+  // The cantrip replacement (1.6.3, D42 as amended by D45–D47): the removal applies together with the
+  // merge adds below. A removed uid that is not in the current cantrips list is a rule finding, never
+  // a block (D11): the removal is a no-op and the warning rides the sheet with the answer. D46: the
+  // optional feature's taken-state is unrecorded, so the honest warning rides the applied swap too.
+  if (raw.spellsCantripsRemove != null) {
+    const remove = raw.spellsCantripsRemove.filter(isStr);
+    const current = Array.isArray(spells.cantrips) ? spells.cantrips : [];
+    for (const uid of remove) {
+      if (!current.includes(uid)) {
+        warnings.push({ code: 'spell-cantrip-remove-not-in-list', message: `${uid} is not in the cantrips list; nothing was removed`, field: 'spells.cantrips' });
+      }
+    }
+    spells.cantrips = current.filter((u) => !remove.includes(u));
+    const applied = options.cantripSwap;
+    if (applied != null) {
+      warnings.push({
+        code: 'spell-cantrip-swap-optional',
+        message: `${applied.featureName} is a TCE optional feature and the build records no taken-state; the swap was applied on the offer's honesty`,
+        field: 'spells.cantrips',
+      });
+    }
+  }
   if (raw.cantrips != null) spells.cantrips = mergeSpellList(spells.cantrips, raw.cantrips);
   // The "Replace one" removal (1.6.2, D39/C7.6) applies together with the merge adds below. A removed uid
   // that is not in the current known list is a rule finding, never a block (D11): the removal is a no-op

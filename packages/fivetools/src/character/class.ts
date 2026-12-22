@@ -16,7 +16,7 @@ import type { CharacterContent } from './content';
 import { readStartingProficiencies, readMulticlassProficiencies, readMulticlassRequirements, readSaves } from './proficiencies';
 import { readAdditionalSpells, readSpellcasting, spellcastingAtLevel } from './spellcasting';
 import { readStartingEquipment } from './equipment';
-import type { ClassFeatureGrant, ClassFeatureRefInfo, ClassOptions, FeatOffer, LevelPlan } from './types';
+import type { ClassFeatureGrant, ClassFeatureRefInfo, ClassOptions, CantripSwapInfo, FeatOffer, LevelPlan } from './types';
 import type { Ruleset } from '../ruleset/index';
 
 const ASI_FEATURE_NAME = 'ability score improvement';
@@ -53,6 +53,43 @@ function readResourceColumns(groups: unknown): Record<string, readonly (number |
   return out;
 }
 const WEAPON_MASTERY_FEATURE = 'weapon mastery';
+
+/**
+ * 1.6.3 (D42 as amended by D45–D47): the surveyed TCE optional features that grant a cantrip
+ * replacement, keyed by normalized feature name. The survey (2026-12-22, recorded in
+ * docs/design/character-rules.md §7.2) is exact and bounded: the Versatility features trigger at
+ * ASI-granting levels, the Wizard's Cantrip Formulas at a long rest (D45). Bardic/Sorcerous/Eldritch
+ * Versatility carry the D47 "one of the following" known-swap alternative; Cantrip Versatility
+ * (Cleric/Druid) is cantrip-only. Martial Versatility (Fighter/Paladin/Ranger) is a different
+ * feature (fighting styles) and deliberately absent. Detection also requires the ref's TCE source,
+ * so a same-named homebrew feature never marks a class.
+ */
+const CANTRIP_SWAP_FEATURES: Readonly<Record<string, { trigger: CantripSwapInfo['trigger']; alternatives: readonly ('cantrip' | 'known')[] }>> = {
+  'bardic versatility': { trigger: 'asi', alternatives: ['cantrip', 'known'] },
+  'sorcerous versatility': { trigger: 'asi', alternatives: ['cantrip', 'known'] },
+  'eldritch versatility': { trigger: 'asi', alternatives: ['cantrip', 'known'] },
+  'cantrip versatility': { trigger: 'asi', alternatives: ['cantrip'] },
+  'cantrip formulas': { trigger: 'longRest', alternatives: ['cantrip'] },
+};
+
+/**
+ * 1.6.3 (D42): the class-data marker for the surveyed cantrip-replacement features. The Artificer's
+ * rule lives in its Spellcasting feature's rules text (no separate feature ref), so it is detected
+ * on the class itself — name and TCE source, exactly the surveyed printing (the EFA printing is not
+ * in the signed scope). First matching feature wins; a class carries at most one marker.
+ */
+function readCantripSwap(entity: ResolvedEntity, grants: readonly ClassFeatureGrant[]): CantripSwapInfo | null {
+  for (const grant of grants) {
+    const surveyed = CANTRIP_SWAP_FEATURES[key(grant.ref.name)];
+    if (surveyed && key(grant.ref.source) === 'tce') {
+      return { ...surveyed, featureName: grant.ref.name, featureLevel: grant.ref.level };
+    }
+  }
+  if (key(entity.name) === 'artificer' && key(entity.source) === 'tce') {
+    return { trigger: 'every', alternatives: ['cantrip'], featureName: 'Spellcasting', featureLevel: 1 };
+  }
+  return null;
+}
 
 /** One classFeatures entry → a grant (with its C-8 offers); malformed entries return null + marker. */
 function readFeatureEntry(
@@ -276,6 +313,7 @@ export function readClass(entity: ResolvedEntity, content: CharacterContent, rul
     multiclassing,
     variantFeatures: readVariantFeatures(entity, content),
     additionalSpells,
+    cantripSwap: readCantripSwap(entity, grants),
     resourceColumns: readResourceColumns(data.classTableGroups),
     markers,
   };

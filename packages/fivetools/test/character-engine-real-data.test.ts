@@ -12,6 +12,7 @@ import {
   applyLevelUp,
   indexCharacterContent,
   planLevelUp,
+  readClass,
   validateBuild,
   type CharacterBuild,
   type CharacterContent,
@@ -374,6 +375,74 @@ describe.skipIf(!hasData)('the build validator against the real clone', () => {
       // 2014 bard at a no-growth level (11→12)
       const flat = applyLevelUp(sheetOf(bardBuild(11)), { classUid: 'class:bard|phb', hp: { method: 'average' }, spellsKnownRemove: ['spell:sleep|phb'] }, content, RULESET_2014);
       expect(refused(flat)).toBe(true);
+    });
+  });
+
+  describe('the surveyed cantrip-replacement markers (1.6.3, C8.5, D42 as amended by D45–D47)', () => {
+    const markerOf = (classUid: string) => {
+      const entity = content.classes.find((c) => c.uid === classUid);
+      return entity ? readClass(entity, content, RULESET_2014).cantripSwap : undefined;
+    };
+
+    it('the surveyed granting classes carry their exact markers', () => {
+      expect(markerOf('class:bard|phb')).toEqual({ trigger: 'asi', alternatives: ['cantrip', 'known'], featureName: 'Bardic Versatility', featureLevel: 4 });
+      expect(markerOf('class:cleric|phb')).toEqual({ trigger: 'asi', alternatives: ['cantrip'], featureName: 'Cantrip Versatility', featureLevel: 4 });
+      expect(markerOf('class:druid|phb')).toEqual({ trigger: 'asi', alternatives: ['cantrip'], featureName: 'Cantrip Versatility', featureLevel: 4 });
+      expect(markerOf('class:sorcerer|phb')).toEqual({ trigger: 'asi', alternatives: ['cantrip', 'known'], featureName: 'Sorcerous Versatility', featureLevel: 4 });
+      expect(markerOf('class:warlock|phb')).toEqual({ trigger: 'asi', alternatives: ['cantrip', 'known'], featureName: 'Eldritch Versatility', featureLevel: 4 });
+      expect(markerOf('class:wizard|phb')).toEqual({ trigger: 'longRest', alternatives: ['cantrip'], featureName: 'Cantrip Formulas', featureLevel: 3 });
+      expect(markerOf('class:artificer|tce')).toEqual({ trigger: 'every', alternatives: ['cantrip'], featureName: 'Spellcasting', featureLevel: 1 });
+    });
+
+    it('Martial Versatility classes are not marked (a different feature — fighting styles)', () => {
+      expect(markerOf('class:fighter|phb')).toBeNull();
+      expect(markerOf('class:paladin|phb')).toBeNull();
+      expect(markerOf('class:ranger|phb')).toBeNull();
+    });
+
+    it('a real 2014 bard 3 → 4 offers the swap with the D46 warning and the D47 alternative', () => {
+      const bard = sheetOf({
+        abilityMethod: 'standard',
+        abilities: { str: 8, dex: 14, con: 14, int: 10, wis: 12, cha: 16 },
+        speciesUid: 'race:human|phb',
+        backgroundUid: 'background:acolyte|phb',
+        classes: [{ classUid: 'class:bard|phb', level: 3 }],
+        skills: ['insight', 'persuasion', 'deception'],
+        languages: ['common'],
+        spells: { cantrips: ['spell:vicious mockery|phb', 'spell:light|phb'], known: ['spell:healing word|phb', 'spell:detect magic|phb'] },
+        hpMethod: [
+          { level: 2, method: 'average' },
+          { level: 3, method: 'average' },
+        ],
+      });
+      const plan = planLevelUp(bard, 'class:bard|phb', content, RULESET_2014);
+      expect(plan.errors).toEqual([]);
+      expect(plan.spellChoice.cantripReplace).toBe(true);
+      expect(plan.spellChoice.cantripReplaceKnownAlternative).toBe(true);
+      expect(plan.spellChoice.cantripReplaceFeature).toBe('Bardic Versatility');
+      expect(plan.warnings.some((w) => w.code === 'spell-cantrip-swap-optional')).toBe(true);
+    });
+
+    it('the real wizard long-rest trigger never offers at level-up (D45)', () => {
+      const wizard = sheetOf({
+        abilityMethod: 'standard',
+        abilities: { str: 9, dex: 14, con: 15, int: 16, wis: 13, cha: 11 },
+        speciesUid: 'race:human|phb',
+        backgroundUid: 'background:acolyte|phb',
+        classes: [{ classUid: 'class:wizard|phb', level: 3 }],
+        skills: ['arcana', 'history'],
+        languages: ['common'],
+        spells: { cantrips: ['spell:fire bolt|phb', 'spell:mage hand|phb', 'spell:light|phb'], known: [], prepared: [] },
+        hpMethod: [
+          { level: 2, method: 'average' },
+          { level: 3, method: 'average' },
+        ],
+      });
+      // 3 → 4 is an ASI level above the feature's level 3 — still no level-up offer.
+      const plan = planLevelUp(wizard, 'class:wizard|phb', content, RULESET_2014);
+      expect(plan.errors).toEqual([]);
+      expect(plan.spellChoice.cantripReplace).toBe(false);
+      expect(plan.warnings.some((w) => w.code === 'spell-cantrip-swap-optional')).toBe(false);
     });
   });
 });

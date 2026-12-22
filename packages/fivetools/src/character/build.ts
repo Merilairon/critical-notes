@@ -400,6 +400,11 @@ export interface LevelUpChoices {
   /** 2014: the ASI score picks, or the level-4 general pick under the optional variant. */
   readonly asi?: readonly { ability: string; amount: number }[];
   readonly cantrips?: readonly string[];
+  /** The cantrip replacement (1.6.3, D42 as amended by D45–D47): one uid, the cantrip being replaced —
+   * applied together with the `cantrips` adds; the engine gates it on the plan's offer (the surveyed
+   * TCE optional feature's trigger at this class level) and warns (D11) when the removed uid is not in
+   * the current cantrips list. */
+  readonly spellsCantripsRemove?: readonly string[];
   readonly spellsKnown?: readonly string[];
   /** The "Replace one" swap (1.6.2, D39/C7.6): one uid, the known spell being replaced — applied together
    * with the `spellsKnown` adds; the engine gates it on the plan's offer and warns (D11) when the removed
@@ -461,6 +466,17 @@ export interface LevelUpPlan {
     /** True when the "Replace one" swap sub-step is offered (1.6.2, D39/C7.6): a known-progression caster
      * whose known count grows, under a ruleset that allows the swap — the wizard sends `spellsKnownRemove`. */
     readonly knownReplace: boolean;
+    /** True when the cantrip replacement is offered (1.6.3, D42 as amended by D45–D47): the class data
+     * marks a surveyed TCE optional feature whose trigger fires at this class level, under a ruleset
+     * that models the rule — the wizard sends `spellsCantripsRemove`. The Wizard's long-rest trigger
+     * (D45) is never offered here — it is a rest write path. */
+    readonly cantripReplace: boolean;
+    /** D47: the offered feature's "one of the following" also lists a known/pact-spell swap
+     * (Bardic/Sorcerous/Eldritch Versatility) — the wizard presents the two swaps as one choice. */
+    readonly cantripReplaceKnownAlternative: boolean;
+    /** The surveyed feature's name (honest provenance for the D46 optional-feature wording), null when
+     * no cantrip replacement is offered. */
+    readonly cantripReplaceFeature: string | null;
   };
   /** Multiclass entry: the prerequisite check result and the proficiencies-gained preview. */
   readonly multiclass: {

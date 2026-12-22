@@ -342,6 +342,24 @@ export interface AdditionalSpells {
 }
 
 /** The full options model of one class: identity, levels 1–20, proficiencies, equipment, multiclassing. */
+/** 1.6.3 (D42 as amended by D45–D47): a surveyed TCE optional class feature that lets a 2014 character
+ * replace one cantrip — the class-data marker of the `knownSpellSwapAtLevel` pattern. Read from the
+ * class data's feature refs by the class reader; the ruleset flag (`cantripSwapAtLevel`) gates the
+ * edition at use time, this marker scopes the class, the trigger and the D47 alternatives. */
+export interface CantripSwapInfo {
+  /** When the swap is offered: at levels granting an ASI ('asi'), at every level gained ('every' —
+   * the Artificer's Spellcasting), or at a long rest ('longRest' — the Wizard's Cantrip Formulas,
+   * D45: a rest write path, never a level-up step). */
+  readonly trigger: 'asi' | 'every' | 'longRest';
+  /** The feature's "one of the following" alternatives (D47): 'cantrip' always; 'known' where the
+   * feature also offers a known/pact-spell swap (Bardic/Sorcerous/Eldritch Versatility). */
+  readonly alternatives: readonly ('cantrip' | 'known')[];
+  /** The surveyed feature's name — honest provenance for the D46 optional-feature warning. */
+  readonly featureName: string;
+  /** The class level the feature is gained at (the offer never precedes it). */
+  readonly featureLevel: number;
+}
+
 export interface ClassOptions {
   readonly name: string;
   readonly source: string;
@@ -359,6 +377,9 @@ export interface ClassOptions {
   /** Optional class features (`isClassFeatureVariant`), offered behind a campaign switch. */
   readonly variantFeatures: readonly ClassFeatureGrant[];
   readonly additionalSpells: AdditionalSpells | null;
+  /** 1.6.3 (D42 as amended by D45–D47): the surveyed TCE cantrip-replacement feature of this class,
+   * when its data carries one (null for every other class). */
+  readonly cantripSwap: CantripSwapInfo | null;
   /**
    * The integer columns of the class tables, normalized label → 20 per-level values (null cells for
    * non-numeric cells like dice objects or 'Unlimited'). Generic data shape, read for the rest resources

@@ -39,6 +39,7 @@ import {
   indexCharacterContent,
   planLevelUp,
   preparedChangeOf,
+  readClass,
   reprepareGate,
   validateBuild,
   type CharacterBuild,
@@ -751,6 +752,117 @@ describe('per-class prepared lists (1.6.3, C8.2, D41)', () => {
       }),
     );
     expect(listNames(result, 'Bladeslinger')).toEqual(['River Lance', 'Sudden Flare']);
+  });
+});
+
+describe('the 2014 cantrip replacement (1.6.3, C8.5, D42 as amended by D45–D47)', () => {
+  /** A Verselist (the surveyed D47 versatility feature at 4: trigger 'asi', alternatives cantrip+known). */
+  const verselistAt = (level: number): CharacterBuild =>
+    baseBuild({
+      abilities: { str: 8, dex: 14, con: 15, int: 10, wis: 12, cha: 16 },
+      classes: [{ classUid: uid.verselist, level }],
+      spells: { cantrips: [uid.spell.gust, uid.spell.spark], known: [uid.spell.riverLance, uid.spell.flare] },
+    });
+
+  const planFor = (build: CharacterBuild, classUid: string, ruleset: Ruleset = RULESET_2014) =>
+    planLevelUp(V(build, ruleset).sheet, classUid, content, ruleset);
+
+  it('the reader marks the surveyed features: trigger, alternatives, feature level', () => {
+    const verselist = content.classes.find((c) => c.uid === uid.verselist)!;
+    const longform = content.classes.find((c) => c.uid === uid.longform)!;
+    const bladeslinger = content.classes.find((c) => c.uid === uid.bladeslinger)!;
+    expect(readClass(verselist, content, RULESET_2014).cantripSwap).toEqual({
+      trigger: 'asi',
+      alternatives: ['cantrip', 'known'],
+      featureName: 'Bardic Versatility',
+      featureLevel: 4,
+    });
+    expect(readClass(longform, content, RULESET_2014).cantripSwap).toEqual({
+      trigger: 'longRest',
+      alternatives: ['cantrip'],
+      featureName: 'Cantrip Formulas',
+      featureLevel: 3,
+    });
+    expect(readClass(bladeslinger, content, RULESET_2014).cantripSwap).toBeNull();
+  });
+
+  it('the plan offers the swap at an ASI-granting level with the D46 warning and the D47 alternative', () => {
+    const plan = planFor(verselistAt(3), uid.verselist); // 3 → 4: an ASI level at the feature's level
+    expect(plan.spellChoice.cantripReplace).toBe(true);
+    expect(plan.spellChoice.cantripReplaceKnownAlternative).toBe(true);
+    expect(plan.spellChoice.cantripReplaceFeature).toBe('Bardic Versatility');
+    expect(plan.warnings.some((w) => w.code === 'spell-cantrip-swap-optional')).toBe(true);
+    // D47: the same level also offers the known swap (the known count grows 6 → 7) — one choice, two options.
+    expect(plan.spellChoice.knownReplace).toBe(true);
+  });
+
+  it('the plan offers nothing at a non-ASI level, below the feature, for a non-granting class, or under 2024', () => {
+    expect(planFor(verselistAt(2), uid.verselist).spellChoice.cantripReplace).toBe(false); // 2 → 3: below the feature
+    expect(planFor(verselistAt(4), uid.verselist).spellChoice.cantripReplace).toBe(false); // 4 → 5: not an ASI level
+    expect(planFor(verselistAt(3), uid.verselist, RULESET_2024).spellChoice.cantripReplace).toBe(false); // the edition flag
+    expect(planFor(leveledBuild(3), uid.bladeslinger).spellChoice.cantripReplace).toBe(false); // an ASI level, no surveyed feature
+  });
+
+  it('the long-rest trigger is never a level-up offer (D45)', () => {
+    const longformAt = (level: number): CharacterBuild =>
+      baseBuild({
+        abilities: { str: 8, dex: 14, con: 15, int: 16, wis: 10, cha: 8 },
+        classes: [{ classUid: uid.longform, level }],
+        spells: { cantrips: [uid.spell.gust, uid.spell.spark], known: [] },
+      });
+    // 3 → 4 is an ASI level above the feature's level 3 — still no level-up offer, no D46 warning.
+    const plan = planFor(longformAt(3), uid.longform);
+    expect(plan.spellChoice.cantripReplace).toBe(false);
+    expect(plan.warnings.some((w) => w.code === 'spell-cantrip-swap-optional')).toBe(false);
+  });
+
+  it('applyLevelUp applies the swap: the count is unchanged and the D46 warning rides', () => {
+    const sheet = V(verselistAt(3)).sheet;
+    const result = applyLevelUp(
+      sheet,
+      {
+        classUid: uid.verselist,
+        hp: { method: 'average' },
+        asi: [{ ability: 'cha', amount: 2 }],
+        spellsCantripsRemove: [uid.spell.gust],
+        cantrips: [uid.spell.mistVeil],
+      },
+      content,
+      RULESET_2014,
+    );
+    expect(result.errors).toEqual([]);
+    expect(result.sheet.build.spells!.cantrips).toEqual([uid.spell.spark, uid.spell.mistVeil]);
+    expect(result.warnings.some((w) => w.code === 'spell-cantrip-swap-optional')).toBe(true);
+    expect(result.sheet.derived.warnings.some((w) => w.code === 'spell-cantrip-swap-optional')).toBe(true);
+  });
+
+  it('applyLevelUp warns when the removed cantrip is not in the list (D11) and refuses an unoffered removal', () => {
+    const sheet = V(verselistAt(3)).sheet;
+    const notInList = applyLevelUp(
+      sheet,
+      { classUid: uid.verselist, hp: { method: 'average' }, spellsCantripsRemove: [uid.spell.riverLance] },
+      content,
+      RULESET_2014,
+    );
+    expect(notInList.errors).toEqual([]);
+    expect(notInList.sheet.build.spells!.cantrips).toEqual([uid.spell.gust, uid.spell.spark]); // nothing removed
+    expect(notInList.warnings.some((w) => w.code === 'spell-cantrip-remove-not-in-list')).toBe(true);
+    // A non-ASI level-up (4 → 5) refuses the removal outright.
+    const refused = applyLevelUp(
+      V(verselistAt(4)).sheet,
+      { classUid: uid.verselist, hp: { method: 'average' }, spellsCantripsRemove: [uid.spell.gust] },
+      content,
+      RULESET_2014,
+    );
+    expect(refused.errors.some((e) => e.code === 'invalid-field' && e.field === 'choices.spellsCantripsRemove')).toBe(true);
+    // Under the 2024 ruleset the same write is refused.
+    const modern = applyLevelUp(
+      V(verselistAt(3), RULESET_2024).sheet,
+      { classUid: uid.verselist, hp: { method: 'average' }, spellsCantripsRemove: [uid.spell.gust] },
+      content,
+      RULESET_2024,
+    );
+    expect(modern.errors.some((e) => e.field === 'choices.spellsCantripsRemove')).toBe(true);
   });
 });
 

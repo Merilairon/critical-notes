@@ -89,6 +89,11 @@ export interface CharacterRules {
   /** Whether a known-progression caster may replace one known spell when the known count grows on a level-up
    * (1.6.2, D39/C7.6): 2014 yes (Bard/Sorcerer/Ranger/Warlock), 2024 no (level-locked lists grow only). */
   readonly knownSpellSwapAtLevel: boolean;
+  /** Whether the surveyed 2014 TCE optional features' cantrip replacement is modelled (1.6.3, D42 as
+   * amended by D45–D47): 2014 yes, 2024 no. The class-data marker (`ClassOptions.cantripSwap`) scopes
+   * the class, the trigger (ASI levels / every level / a long rest) and the D47 alternatives; this
+   * flag is the edition rule's home, never an edition string elsewhere. */
+  readonly cantripSwapAtLevel: boolean;
   /** Highest exhaustion level of the ruleset's exhaustion model. */
   readonly exhaustionCap: number;
 
@@ -312,6 +317,8 @@ export const classicCharacterRules: CharacterRules = {
   defaultPreparedChange: 'restLong',
   // PHB class spellcasting sections: a known caster may replace one known spell on a level-up.
   knownSpellSwapAtLevel: true,
+  // 1.6.3 (D42): the surveyed TCE optional features' cantrip replacement is a 2014 rule.
+  cantripSwapAtLevel: true,
   exhaustionCap: EXHAUSTION_CAPS.levels6,
   abilityModifier,
   proficiencyBonus,
@@ -372,6 +379,8 @@ export const modernCharacterRules: CharacterRules = {
   defaultPreparedChange: null,
   // XPHB: the level-locked lists grow on a level-up; no replace-one swap (D39 scopes the swap to 2014).
   knownSpellSwapAtLevel: false,
+  // XPHB has no TCE optional-feature cantrip replacement (D42 scopes the rule to 2014).
+  cantripSwapAtLevel: false,
   exhaustionCap: EXHAUSTION_CAPS.d20Penalty,
   abilityModifier,
   proficiencyBonus,

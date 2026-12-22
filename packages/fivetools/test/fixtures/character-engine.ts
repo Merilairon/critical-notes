@@ -214,6 +214,67 @@ const subFeatures = (className: string, subShort: string, entries: [string, numb
     name, className, classSource: 'TST', subclassShortName: subShort, subclassSource: 'TST', level, source: 'TST',
   }));
 
+/**
+ * 1.6.3 (C8.5): a known-spells caster carrying the surveyed D47 versatility feature — ASI at 4,
+ * cantrips + a known progression, and the 'Bardic Versatility' ref with its TCE source (the surveyed
+ * detection key of the class reader's CANTRIP_SWAP_FEATURES table; a feature name, not rules text —
+ * the §4 data rule carries names and numbers only). Trigger 'asi', alternatives cantrip + known.
+ */
+const verselist = {
+  name: 'Verselist', source: 'TST', edition: 'classic',
+  hd: { number: 1, faces: 8 },
+  proficiency: ['cha', 'int'],
+  primaryAbility: [{ cha: true }],
+  casterProgression: 'full',
+  spellcastingAbility: 'cha',
+  cantripProgression: CANTRIPS,
+  spellsKnownProgression: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 22],
+  classTableGroups: [{ title: 'Slots', rowsSpellProgression: FULL_SLOTS }],
+  classFeatures: [...refs('Verselist', [['Verselist Casting', 1], ['Ability Score Improvement', 4]]), 'Bardic Versatility|Verselist|TST|4|TCE'],
+  startingProficiencies: {
+    skills: [{ any: 2 }],
+    weapons: ['simple'],
+  },
+  multiclassing: {
+    requirements: { cha: 13 },
+    proficienciesGained: {},
+  },
+  startingEquipment: {
+    defaultData: [{ A: [{ item: 'pouch|tst' }], B: [{ value: 400 }] }],
+    entries: ['Choose A or B'],
+  },
+};
+
+/**
+ * 1.6.3 (C8.5, D45): a spellbook caster carrying the surveyed long-rest trigger — the 'Cantrip
+ * Formulas' ref (TCE) at 3. Trigger 'longRest': never a level-up offer, a rest write path.
+ */
+const longform = {
+  name: 'Longform', source: 'TST', edition: 'classic',
+  hd: { number: 1, faces: 6 },
+  proficiency: ['int', 'wis'],
+  primaryAbility: [{ int: true }],
+  casterProgression: 'full',
+  spellcastingAbility: 'int',
+  cantripProgression: repeat(20, () => 2),
+  preparedSpells: '<$level$> + <$int_mod$>',
+  spellsKnownProgressionFixed: [6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44],
+  classTableGroups: [{ title: 'Slots', rowsSpellProgression: FULL_SLOTS }],
+  classFeatures: [...refs('Longform', [['Longform Casting', 1], ['Ability Score Improvement', 4]]), 'Cantrip Formulas|Longform|TST|3|TCE'],
+  startingProficiencies: {
+    skills: [{ any: 2 }],
+    weapons: ['simple'],
+  },
+  multiclassing: {
+    requirements: { int: 13 },
+    proficienciesGained: {},
+  },
+  startingEquipment: {
+    defaultData: [{ A: [{ item: 'pouch|tst' }], B: [{ value: 400 }] }],
+    entries: ['Choose A or B'],
+  },
+};
+
 const subclassRefs = (className: string, subShort: string, entries: [string, number][]): string[] =>
   entries.map(([name, level]) => `${name}|${className}|TST|${subShort}|TST|${level}`);
 
@@ -221,7 +282,7 @@ export const engineFiles: RawDataFile[] = [
   {
     path: 'class/class-engine.json',
     json: {
-      class: [bladeslinger, riverwarden, tidecaller, emberwright, scriptorium],
+      class: [bladeslinger, riverwarden, tidecaller, emberwright, scriptorium, verselist, longform],
       subclass: [
         {
           name: 'Path of Storms', source: 'TST', className: 'Bladeslinger', classSource: 'TST', shortName: 'Storm',
@@ -243,6 +304,10 @@ export const engineFiles: RawDataFile[] = [
         ...features('Tidecaller', tidecallerFeatures),
         ...features('Emberwright', [['Ember Bolt', 1]]),
         ...features('Scriptorium', [['Scriptorium Casting', 1], ['Ability Score Improvement', 4]]),
+        ...features('Verselist', [['Verselist Casting', 1], ['Ability Score Improvement', 4]]),
+        { name: 'Bardic Versatility', className: 'Verselist', classSource: 'TST', level: 4, source: 'TCE' },
+        ...features('Longform', [['Longform Casting', 1], ['Ability Score Improvement', 4]]),
+        { name: 'Cantrip Formulas', className: 'Longform', classSource: 'TST', level: 3, source: 'TCE' },
       ],
       subclassFeature: [
         ...subFeatures('Bladeslinger', 'Storm', [['Storm Arts', 3], ['Gale Step', 7]]),
@@ -325,14 +390,14 @@ export const engineFiles: RawDataFile[] = [
     path: 'spells/sources.json',
     json: {
       TST: {
-        Gust: { class: [{ name: 'Bladeslinger', source: 'TST' }] },
-        Spark: { class: [{ name: 'Bladeslinger', source: 'TST' }] },
-        'River Lance': { class: [{ name: 'Bladeslinger', source: 'TST' }] },
-        'Sudden Flare': { class: [{ name: 'Bladeslinger', source: 'TST' }] },
+        Gust: { class: [{ name: 'Bladeslinger', source: 'TST' }, { name: 'Verselist', source: 'TST' }, { name: 'Longform', source: 'TST' }] },
+        Spark: { class: [{ name: 'Bladeslinger', source: 'TST' }, { name: 'Verselist', source: 'TST' }, { name: 'Longform', source: 'TST' }] },
+        'River Lance': { class: [{ name: 'Bladeslinger', source: 'TST' }, { name: 'Verselist', source: 'TST' }] },
+        'Sudden Flare': { class: [{ name: 'Bladeslinger', source: 'TST' }, { name: 'Verselist', source: 'TST' }] },
         'Deep Sigil': { class: [{ name: 'Bladeslinger', source: 'TST' }] },
         'Tidal Ward': { class: [{ name: 'Riverwarden', source: 'TST' }] },
         'Ember Mark': { class: [{ name: 'Tidecaller', source: 'TST' }] },
-        'Mist Veil': { class: [{ name: 'Tidecaller', source: 'TST' }] },
+        'Mist Veil': { class: [{ name: 'Tidecaller', source: 'TST' }, { name: 'Verselist', source: 'TST' }] },
         'Codex Bolt': { class: [{ name: 'Scriptorium', source: 'TST' }] },
         'Margin Note': { class: [{ name: 'Scriptorium', source: 'TST' }] },
         'Errata': { class: [{ name: 'Scriptorium', source: 'TST' }] },
@@ -403,6 +468,8 @@ export const uid = {
   tidecaller: 'class:tidecaller|tst',
   emberwright: 'class:emberwright|tst',
   scriptorium: 'class:scriptorium|tst',
+  verselist: 'class:verselist|tst',
+  longform: 'class:longform|tst',
   stormSubclass: 'subclass:bladeslinger|tst|storm|tst',
   kindlekin: 'race:kindlekin|tst',
   fordSubclass: 'subclass:riverwarden|tst|ford|tst',
