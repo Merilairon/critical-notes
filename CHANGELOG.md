@@ -9,7 +9,7 @@ Before you update, read the entries between your version and the new one, and
 
 ## [Unreleased]
 
-## [1.6.2] - 2026-12-21
+## [1.6.2] - 2026-12-22
 
 Character spells: creation selection, sheet management, and the long-rest re-prepare. A caster is created
 with legal cantrips, known and prepared picks; the sheet manages the lists the rules say are manageable
