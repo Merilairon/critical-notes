@@ -273,10 +273,20 @@ test('the wizard level: the subclass and the spells the plan asked for, applied 
   await expect(sheet.getByText('Wizard 2 · Acolyte · Human')).toBeVisible();
   await expect(sheet.getByText('Slots:')).toContainText('1st 3');
   const after = await api<SheetApi>(page, 'GET', `/api/campaigns/${cid}/pages/${emberId}/sheet`);
-  const build = after.sheet.build as { classes: { subclassUid: string; level: number }[]; spells: { prepared: string[]; cantrips: string[] } };
+  const build = after.sheet.build as {
+    classes: { subclassUid: string; level: number }[];
+    spells: { prepared?: string[]; preparedByClass?: Record<string, string[]>; cantrips: string[] };
+  };
   expect(build.classes[0]).toMatchObject({ subclassUid, level: 2 });
   expect(build.spells.cantrips).toHaveLength(3);
-  expect(build.spells.prepared.length).toBeGreaterThan(4); // the prepared list grew with the level
+  // 1.6.3 (D41): a level-up writes the owning class's own list (`preparedByClass`) and clears the legacy
+  // flat key on materialisation — read the wizard's list tolerantly (per class when the map is present,
+  // else the flat legacy read), so the assertion holds for both storage shapes.
+  const prepared =
+    build.spells.preparedByClass && Object.keys(build.spells.preparedByClass).length
+      ? (build.spells.preparedByClass['class:wizard|phb'] ?? [])
+      : (build.spells.prepared ?? []);
+  expect(prepared.length).toBeGreaterThan(4); // the prepared list grew with the level
 });
 
 test('the 409 flow: a stale confirm keeps the choices, the second confirm lands, the mid-edit survives', async () => {
