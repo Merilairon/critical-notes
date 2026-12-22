@@ -8,7 +8,7 @@
  */
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pageRevisions } from '../src/db/schema';
+import { pageRevisions, characterSheets } from '../src/db/schema';
 import { createFixture, createSignedInApp, characterFiles, TestClient, type Fixture, type TestApp } from './helpers';
 import { uid } from '../../../packages/fivetools/test/fixtures/character-engine';
 
@@ -344,5 +344,25 @@ describe('the long-rest re-prepare (1.6.2, D37/D38)', () => {
     const owner = await pat.post(restPath(charId), { type: 'long', revision, prepared: [uid.spell.riverLance, uid.spell.flare] });
     expect(owner.status).toBe(200);
     expect((owner.body.sheet.build as { spells: { prepared: string[] } }).spells.prepared).toEqual([uid.spell.riverLance, uid.spell.flare]);
+  });
+
+  it('answers the gate from the fresh derivation when the stored snapshot carries a legacy spellcasting shape', async () => {
+    // A sheet stored before the spellcasting align fix carries derived.spellcasting as a plain array (the web
+    // tolerates both shapes and offers the re-prepare); the gate must answer from the fresh derivation, not
+    // read the stored shape and refuse (Code Reviewer finding, fixed 2026-12-22).
+    const created = await dm.post(`${base()}/characters`, { title: 'Legacy Shape', build: build() });
+    expect(created.status).toBe(201);
+    const legacyId = created.body.page.id as string;
+    const row = fx.db.select().from(characterSheets).where(eq(characterSheets.pageId, legacyId)).all()[0]!;
+    const stored = row.derived as Record<string, unknown>;
+    const view = stored['spellcasting'] as { classes: unknown[] };
+    stored['spellcasting'] = view.classes; // the pre-align-fix plain-array shape, rows intact
+    fx.db.update(characterSheets).set({ derived: stored }).where(eq(characterSheets.pageId, legacyId)).run();
+    const res = await dm.post(restPath(legacyId), { type: 'long', revision: created.body.sheet.revision as number, prepared: [uid.spell.riverLance] });
+    expect(res.status).toBe(200);
+    expect((res.body.sheet.build as { spells: { prepared: string[] } }).spells.prepared).toEqual([uid.spell.riverLance]);
+    // The write re-derives and stores the current snapshot shape.
+    const after = fx.db.select().from(characterSheets).where(eq(characterSheets.pageId, legacyId)).all()[0]!;
+    expect(Array.isArray((after.derived as Record<string, unknown>)['spellcasting'])).toBe(false);
   });
 });

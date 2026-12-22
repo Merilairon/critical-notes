@@ -698,16 +698,21 @@ export class CharacterService {
           { code: 'invalid-field', field: 'prepared', message: 'prepared is only accepted with a long rest' },
         ]);
       }
-      const classes = (payload.derived as unknown as DerivedSheet).spellcasting?.classes ?? [];
+      const current = payload.build as unknown as CharacterBuild;
+      const validation = validateBuild({ ...current, spells: { ...current.spells, prepared: input.prepared } }, ruleset, this.contentFor(policy));
+      if (validation.errors.length) throw buildErrors(validation.errors);
+      // The gate reads the FRESHLY derived snapshot, never the stored one: legacy sheets carry older
+      // spellcasting snapshot shapes (a plain array before the align fix) whose rows can predate
+      // preparedChange, and the web tolerates both shapes when it offers the re-prepare — the server must
+      // answer the same rules question from the current derivation (the counts and timing do not depend on
+      // the chosen prepared list, so the new build's validation carries the same gate input).
+      const classes = (validation.sheet.derived as unknown as DerivedSheet).spellcasting?.classes ?? [];
       const gate = reprepareGate(classes.map((c) => ({ prepared: c.prepared, preparedChange: c.preparedChange })));
       if (gate === 'refused') {
         throw badRequest('No prepared-casting class of this character re-prepares on a long rest', [
           { code: 'invalid-field', field: 'prepared', message: 'the prepared list changes only at level-up for this character' },
         ]);
       }
-      const current = payload.build as unknown as CharacterBuild;
-      const validation = validateBuild({ ...current, spells: { ...current.spells, prepared: input.prepared } }, ruleset, this.contentFor(policy));
-      if (validation.errors.length) throw buildErrors(validation.errors);
       reprepare = gate;
       build = validation.sheet.build as unknown as CharacterSheetPayload['build'];
       derived = validation.sheet.derived as unknown as CharacterSheetPayload['derived'];
