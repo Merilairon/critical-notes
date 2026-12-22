@@ -451,7 +451,7 @@ describe('CharacterSheet live updates (page-updated)', () => {
   });
 });
 
-describe('CharacterSheet re-prepare (1.6.2, C7.4, D37/D38)', () => {
+describe('CharacterSheet re-prepare (1.6.3, C8.4, D41)', () => {
   /** A restLong prepared caster: the derived classes carry the counts and the change timing (the current snapshot shape). */
   const CASTER: SheetDto = {
     ...SHEET,
@@ -518,25 +518,31 @@ describe('CharacterSheet re-prepare (1.6.2, C7.4, D37/D38)', () => {
     expect(el.textContent).toContain('Prepared spells change only at level-up.');
   });
 
-  it('shows the mixed-timing marker and the editor warning (D38)', async () => {
+  it('attributes the timing markers per class and edits only the editable class (D41)', async () => {
     const { fixture, el, http } = mount(true, true);
     await flushReady(http, false, MIXED);
     await settle();
     fixture.detectChanges();
-    expect(el.textContent).toContain('Mixed timing');
+    // D38's mixed-timing compromise retires: each class's own timing, class-named in a multiclass build
+    expect(el.textContent).not.toContain('Mixed timing');
+    expect(el.textContent).toContain('Wizard: Prepared spells re-prepare on a long rest.');
+    expect(el.textContent).toContain('class:bard|phb: Prepared spells change only at level-up.');
     reprepareButton(el)!.click();
     await settle();
     fixture.detectChanges();
+    // Only the restLong wizard is editable: its own list is fetched, the level-locked bard's never is
     classSpellsReq(http, 'class:wizard|phb').flush(CLASS_SPELLS);
-    classSpellsReq(http, 'class:bard|phb').flush({ ...OPTIONS, classSpells: [] });
+    http.expectNone(`/api/campaigns/c1/options?classUid=${encodeURIComponent('class:bard|phb')}`);
     await settle();
     fixture.detectChanges();
-    expect(el.querySelector('[role=note]')!.textContent).toContain('Mixed timing');
-    // The offering is the union of both classes' lists, deduplicated
-    expect(el.querySelector('cn-spell-pick-list')).not.toBeNull();
+    expect(el.querySelector('[role=note]')).toBeNull();
+    const lists = [...el.querySelectorAll('cn-spell-pick-list')];
+    expect(lists.length).toBe(1);
+    // Multiclass build: the one editable list is class-named for attribution
+    expect(lists[0]!.textContent).toContain('Wizard prepared spells — pick 4');
   });
 
-  it('re-prepares through the shared pick-list and saves the wholesale list (D37b)', async () => {
+  it('re-prepares through the shared pick-list and saves the per-class list (D41)', async () => {
     const { fixture, el, http } = mount(true, true);
     await flushReady(http, false, CASTER);
     await settle();
@@ -550,7 +556,7 @@ describe('CharacterSheet re-prepare (1.6.2, C7.4, D37/D38)', () => {
     fixture.detectChanges();
     const pickList = el.querySelector('cn-spell-pick-list')!;
     expect(pickList.textContent).toContain('Prepared spells — pick 4');
-    expect(pickList.textContent).toContain('1 of 4 picked'); // the stored list: one prepared spell
+    expect(pickList.textContent).toContain('1 of 4 picked'); // the stored flat list: the single caster inherits it
     // Pick one more (the first unchecked box), then save
     const boxes = [...pickList.querySelectorAll('input[type=checkbox]')] as HTMLInputElement[];
     boxes.find((b) => !b.checked)!.click();
@@ -558,12 +564,13 @@ describe('CharacterSheet re-prepare (1.6.2, C7.4, D37/D38)', () => {
     fixture.detectChanges();
     [...el.querySelectorAll('button')].find((b) => b.textContent!.includes('Save prepared list'))!.click();
     await settle();
-    const req = http.expectOne('/api/campaigns/c1/pages/p1/sheet');
-    expect(req.request.method).toBe('PATCH');
-    const body = req.request.body as { revision: number; build: { spells: { cantrips: string[]; prepared: string[] } } };
+    // 1.6.3 (D41/D48): the standalone re-prepare route carries the class's wholesale list; the server
+    // materialises the legacy flat list and merges per key, so the rest of the build rides untouched
+    const req = http.expectOne('/api/campaigns/c1/pages/p1/reprepare');
+    expect(req.request.method).toBe('POST');
+    const body = req.request.body as { revision: number; preparedByClass: Record<string, string[]> };
     expect(body.revision).toBe(3);
-    expect(body.build.spells.prepared).toEqual(['spell:magic missile|phb', 'spell:shield|phb']);
-    expect(body.build.spells.cantrips).toEqual(['spell:fire bolt|phb']); // the rest of build.spells untouched
+    expect(body.preparedByClass).toEqual({ 'class:wizard|phb': ['spell:magic missile|phb', 'spell:shield|phb'] });
     req.flush({ sheet: { ...CASTER, revision: 4 } });
     await settle();
     fixture.detectChanges();
@@ -588,13 +595,13 @@ describe('CharacterSheet re-prepare (1.6.2, C7.4, D37/D38)', () => {
     fixture.detectChanges();
     [...el.querySelectorAll('button')].find((b) => b.textContent!.includes('Save prepared list'))!.click();
     await settle();
-    http.expectOne('/api/campaigns/c1/pages/p1/sheet').flush(
+    http.expectOne('/api/campaigns/c1/pages/p1/reprepare').flush(
       { error: 'This character was changed by someone else', details: { current: { ...CASTER, revision: 9 } } },
       { status: 409, statusText: 'Conflict' },
     );
     await settle();
     fixture.detectChanges();
     expect(el.querySelector('[role=alert]')!.textContent).toContain('Changed underneath');
-    http.expectNone('/api/campaigns/c1/pages/p1/sheet'); // the 409 body carried the fresh sheet; no refetch
+    http.expectNone('/api/campaigns/c1/pages/p1/reprepare'); // the 409 body carried the fresh sheet; no refetch
   });
 });

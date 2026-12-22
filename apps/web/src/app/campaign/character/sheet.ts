@@ -23,17 +23,18 @@ import {
   describeTrackingChanges,
   hasSpells,
   maxSlotLevelOf,
-  preparedMarkerOf,
-  preparedTotalOf,
+  preparedMarkerForRow,
   saveRows,
   sectionChips,
   signed,
   skillRows,
   slotCells,
-  spellGateOf,
   spellName,
+  storedPreparedByClassOf,
+  classSpellGateOf,
   warningsSummary,
   warningViews,
+  type CastingRow,
   type OptionsDto,
   type SheetDto,
 } from './sheet-view';
@@ -103,6 +104,7 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
             [canEdit]="canEdit()"
             [name]="page().title || 'this character'"
             [conditions]="options()?.conditions ?? []"
+            [classes]="options()?.classes ?? []"
             (saved)="onSaved($event.sheet, $event.sentence)"
             (stale)="onStale($event)"
             (failed)="onFailed($event)"
@@ -249,7 +251,7 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
                       <p class="text-xs text-muted">Change at creation and level-up.</p>
                     }
                   } @empty {<p class="text-muted">No spells chosen.</p>}
-                  @if (preparedMarker(); as marker) {
+                  @for (marker of preparedMarkerLines(); track marker) {
                     <p class="mt-1 text-xs text-muted">{{ marker }}</p>
                   }
                   @if (canReprepare() && !reprepareOpen()) {
@@ -263,22 +265,27 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
                       role="group"
                       aria-label="Re-prepare prepared spells"
                     >
-                      @if (mixedTiming()) {
-                        <p class="text-sm" role="note">
-                          △ Mixed timing: one shared prepared list serves classes that change at different times; the warning rides the sheet.
-                        </p>
-                      }
+                      <p class="mt-1 text-sm text-muted">
+                        Each prepared-casting class keeps its own list and its own timing — pick per class; one save stores every list together.
+                      </p>
                       @if (classSpellsLoading()) {
                         <p class="mt-1 text-sm text-muted">Loading the class spell list…</p>
                       } @else {
-                        <cn-spell-pick-list
-                          legend="Prepared spells — pick {{ preparedTotal() }}"
-                          [options]="sheetClassSpells()"
-                          [chosen]="reprepareDraft()"
-                          [count]="preparedTotal()"
-                          [maxLevel]="maxSlotLevel()"
-                          (changed)="reprepareDraft.set($event)"
-                        />
+                        @for (row of editableRows(); track row.classUid) {
+                          <div class="mt-2">
+                            @if (preparedRows().length > 1) {
+                              <p class="text-sm font-medium">{{ classNameOf(row.classUid) }}</p>
+                            }
+                            <cn-spell-pick-list
+                              [legend]="pickLegend(row)"
+                              [options]="classSpellsByClass()[row.classUid] ?? []"
+                              [chosen]="reprepareDrafts()[row.classUid] ?? []"
+                              [count]="row.prepared ?? 0"
+                              [maxLevel]="maxSlotLevel()"
+                              (changed)="setReprepareDraft(row.classUid, $event)"
+                            />
+                          </div>
+                        }
                       }
                       <div class="mt-2 flex flex-wrap gap-2">
                         <button
@@ -411,11 +418,12 @@ export class CharacterSheet {
   protected readonly pdfOpen = signal(false);
   /** The level-up wizard is open (C4.1); only an editor can open it (D18: a viewer sees no button). */
   protected readonly levelUpOpen = signal(false);
-  /** 1.6.2 (C7.4): the inline re-prepare editor — the draft list, the offering and the busy flags. */
+  /** 1.6.3 (C8.4, D41): the inline re-prepare editor is per class — one draft list and one offering per
+   * prepared-casting class, keyed by class uid; the open/saving/loading flags are shared. */
   protected readonly reprepareOpen = signal(false);
-  protected readonly reprepareDraft = signal<string[]>([]);
+  protected readonly reprepareDrafts = signal<Record<string, string[]>>({});
   protected readonly reprepareSaving = signal(false);
-  protected readonly sheetClassSpells = signal<readonly { uid: string; name: string; level: number }[]>([]);
+  protected readonly classSpellsByClass = signal<Record<string, readonly { uid: string; name: string; level: number }[]>>({});
   protected readonly classSpellsLoading = signal(false);
   private readonly classSpellsCache = new Map<string, readonly { uid: string; name: string; level: number }[]>();
   /** The builder is open over this legacy page ("Build this character", task C3.2). */
@@ -482,17 +490,33 @@ export class CharacterSheet {
   protected readonly warnings = computed(() => (this.read() ? warningViews(this.read()!.sheet.derived).warnings : []));
   protected readonly notChecked = computed(() => (this.read() ? warningViews(this.read()!.sheet.derived).notChecked : []));
   protected readonly spellcasting = computed(() => (this.read() ? castingRows(this.read()!.sheet.derived) : []));
-  /** 1.6.2 (C7.4): the shared re-prepare gate over the derived casting rows — the same engine function the server applies. */
-  protected readonly spellGate = computed(() => spellGateOf(this.spellcasting()));
-  protected readonly preparedTotal = computed(() => preparedTotalOf(this.spellcasting()));
-  protected readonly hasPreparedCasters = computed(() => this.spellcasting().some((c) => c.prepared != null));
-  protected readonly mixedTiming = computed(() => this.spellGate() === 'warned');
-  protected readonly maxSlotLevel = computed(() => (this.read() ? maxSlotLevelOf(this.read()!.sheet.derived) : 0));
-  protected readonly preparedMarker = computed(() => preparedMarkerOf(this.spellGate(), this.hasPreparedCasters()));
-  /** The Re-prepare button: only an editor, only when the gate allows the edit and there is a count to fill (D37/D38). */
-  protected readonly canReprepare = computed(
-    () => this.canEdit() && this.preparedTotal() > 0 && (this.spellGate() === 'allowed' || this.spellGate() === 'warned'),
+  /** 1.6.3 (C8.4, D41): the prepared-casting rows — each owns its own prepared list and its own timing. */
+  protected readonly preparedRows = computed(() => this.spellcasting().filter((c) => c.prepared != null));
+  /** The rows whose own gate allows a re-prepare now — the engine's per-class gate, the same one the server applies per sent key. */
+  protected readonly editableRows = computed(
+    () => this.preparedRows().filter((r) => classSpellGateOf(r) === 'allowed' && (r.prepared ?? 0) > 0),
   );
+  protected readonly maxSlotLevel = computed(() => (this.read() ? maxSlotLevelOf(this.read()!.sheet.derived) : 0));
+  /** The stored per-class lists through the engine's migration read — the drafts' seed and the save's diff base. */
+  protected readonly storedByClass = computed(() => {
+    const r = this.read();
+    return r ? storedPreparedByClassOf(r.sheet, this.spellcasting()) : {};
+  });
+  /** One timing-marker line per prepared-casting class (D41): a single caster keeps the bare 1.6.2
+   * wording; a multiclass build names the class so each line stays attributable. */
+  protected readonly preparedMarkerLines = computed(() => {
+    const rows = this.preparedRows();
+    const multi = rows.length > 1;
+    return rows
+      .map((row) => {
+        const marker = preparedMarkerForRow(row);
+        if (!marker) return null;
+        return multi ? `${this.classNameOf(row.classUid)}: ${marker}` : marker;
+      })
+      .filter((m): m is string => m !== null);
+  });
+  /** The Re-prepare button: only an editor, only when at least one class's own gate allows the edit (D37/D41). */
+  protected readonly canReprepare = computed(() => this.canEdit() && this.editableRows().length > 0);
   protected readonly slotCells = computed(() => (this.read() ? slotCells(rec(this.read()!.sheet.derived)['slots']) : []));
   protected readonly pact = computed(() => {
     if (!this.read()) return null;
@@ -532,7 +556,18 @@ export class CharacterSheet {
       const names = list(uids).map((u) => spellName(str(u), options));
       return names.length ? { label, spells: names } : null;
     };
-    return [of('Cantrips', spells['cantrips']), of('Prepared', spells['prepared']), of('Known', spells['known'])].filter(
+    // 1.6.3 (D41): the prepared lines are per class through the engine's migration read — one line per
+    // prepared-casting class (a single caster keeps the bare 'Prepared' label; a multiclass build names
+    // each class). A flat list stored with no prepared caster still prints, honestly labelled.
+    const rows = castingRows(r.sheet.derived);
+    const casters = rows.filter((c) => c.prepared != null);
+    const byClass = storedPreparedByClassOf(r.sheet, rows);
+    const multi = casters.length > 1;
+    const preparedLines = casters
+      .map((row) => of(multi ? `${this.classNameOf(row.classUid)} prepared` : 'Prepared', byClass[row.classUid] ?? []))
+      .filter((l): l is { label: string; spells: string[] } => l !== null);
+    const legacyFlat = casters.length === 0 ? of('Prepared', spells['prepared']) : null;
+    return [of('Cantrips', spells['cantrips']), ...preparedLines, legacyFlat, of('Known', spells['known'])].filter(
       (l): l is { label: string; spells: string[] } => l !== null,
     );
   });
@@ -575,9 +610,26 @@ export class CharacterSheet {
     return this.read() ? abilitiesHeadingChips(this.read()!.sheet.derived) : [];
   }
 
+  /** The display name of a class uid from the options vocabulary; the raw uid otherwise (honest, never guessed). */
+  protected classNameOf(classUid: string): string {
+    return this.options()?.classes.find((o) => o.uid === classUid)?.name ?? classUid;
+  }
+
+  /** The pick-list legend per class: the 1.6.2 wording for a single editable caster, class-named when
+   * several lists share the editor (the e2e and a11y contracts key on the legend text). */
+  protected pickLegend(row: CastingRow): string {
+    const count = row.prepared ?? 0;
+    return this.preparedRows().length > 1
+      ? `${this.classNameOf(row.classUid)} prepared spells — pick ${count}`
+      : `Prepared spells — pick ${count}`;
+  }
+
+  protected setReprepareDraft(classUid: string, uids: string[]) {
+    this.reprepareDrafts.update((d) => ({ ...d, [classUid]: uids }));
+  }
+
   protected castingLabel(c: { classUid: string; ability: string; saveDC: number | null; attackBonus: number | null }): string {
-    const name = this.options()?.classes.find((o) => o.uid === c.classUid)?.name ?? c.classUid;
-    const bits = [name];
+    const bits = [this.classNameOf(c.classUid)];
     if (c.ability) bits.push(c.ability.toUpperCase());
     if (c.saveDC !== null) bits.push(`save DC ${c.saveDC}`);
     if (c.attackBonus !== null) bits.push(`attack ${signed(c.attackBonus)}`);
@@ -607,17 +659,21 @@ export class CharacterSheet {
     this.levelUpOpen.set(true);
   }
 
-  /** "Re-prepare" (1.6.2, C7.4, D37b): the inline editor over the shared pick-list; the offering is the
-   * casting classes' own spell lists (C7.2's classSpells), fetched lazily and cached per campaign+class. */
+  /** "Re-prepare" (1.6.3, C8.4, D41): the inline editor over one shared pick-list per editable class; the
+   * drafts seed from the stored per-class lists (the engine's migration read — a legacy flat list starts
+   * under its inheritance class), the offerings are the classes' own spell lists (C7.2's classSpells),
+   * fetched lazily and cached per campaign+class. */
   protected openReprepare() {
     const r = this.read();
-    if (!r) return;
-    this.reprepareDraft.set(list(rec(rec(r.sheet.build)['spells'])['prepared']).map(str).filter(Boolean));
+    if (!r || !this.canReprepare()) return;
+    const drafts: Record<string, string[]> = {};
+    for (const row of this.editableRows()) drafts[row.classUid] = [...(this.storedByClass()[row.classUid] ?? [])];
+    this.reprepareDrafts.set(drafts);
     this.reprepareOpen.set(true);
     this.announce('Re-prepare editor opened.');
     afterNextRender(() => document.getElementById('cn-reprepare-region')?.focus(), { injector: this.injector });
     const campaignId = this.store.id();
-    const uids = this.spellcasting().map((c) => c.classUid);
+    const uids = this.editableRows().map((c) => c.classUid);
     if (campaignId && uids.length) void this.loadSheetClassSpells(campaignId, uids);
   }
 
@@ -633,17 +689,21 @@ export class CharacterSheet {
     this.focusReprepareOpen();
   }
 
-  /** Save the wholesale prepared list through the one build write path (D37b): the rest of the build — and
-   * of build.spells — rides unchanged; a stale revision answers 409 with the current sheet, never replayed. */
+  /** Save through the standalone re-prepare route (1.6.3, D41/D48): every editable class's wholesale list
+   * travels in the one write; the server materialises any legacy flat list, applies the shared per-class
+   * gate and merges per key — the web never migrates a multiclass flat list silently. The full editable
+   * map is sent even when unchanged, so a stale revision still answers 409 with the current sheet (never
+   * replayed); a content-identical write stores nothing under D44's suppression. */
   protected async saveReprepare() {
     const campaignId = this.store.id();
     const r = this.read();
     if (!campaignId || !r || this.reprepareSaving()) return;
+    const drafts = this.reprepareDrafts();
+    const sent: Record<string, string[]> = {};
+    for (const row of this.editableRows()) sent[row.classUid] = drafts[row.classUid] ?? [];
     this.reprepareSaving.set(true);
-    const build = rec(r.sheet.build);
-    const nextBuild = { ...build, spells: { ...rec(build['spells']), prepared: this.reprepareDraft() } };
     try {
-      const sheet = await this.api.saveBuild(campaignId, r.sheet.pageId, r.sheet.revision, nextBuild);
+      const sheet = await this.api.reprepare(campaignId, r.sheet.pageId, r.sheet.revision, sent);
       this.reprepareOpen.set(false);
       this.onSaved(sheet, 'Prepared spells updated.');
       this.focusReprepareOpen();
@@ -655,8 +715,8 @@ export class CharacterSheet {
     }
   }
 
-  /** The casting classes' own spell lists with levels (C7.2), merged and deduplicated — the flat prepared
-   * list is shared, so the offering is the union (D38). Cached per campaign+class like the builder's. */
+  /** The editable classes' own spell lists with levels (C7.2), stored per class uid — each class's pick-list
+   * offers its own list (D41). Cached per campaign+class like the builder's. */
   private async loadSheetClassSpells(campaignId: string, uids: readonly string[]) {
     this.classSpellsLoading.set(true);
     const lists = await Promise.all(
@@ -675,10 +735,9 @@ export class CharacterSheet {
       }),
     );
     if (this.store.id() !== campaignId) return;
-    const seen = new Set<string>();
-    const merged: { uid: string; name: string; level: number }[] = [];
-    for (const list of lists) for (const s of list) if (!seen.has(s.uid)) { seen.add(s.uid); merged.push(s); }
-    this.sheetClassSpells.set(merged);
+    const byClass: Record<string, readonly { uid: string; name: string; level: number }[]> = {};
+    uids.forEach((uid, i) => (byClass[uid] = lists[i] ?? []));
+    this.classSpellsByClass.set(byClass);
     this.classSpellsLoading.set(false);
   }
 
@@ -788,9 +847,10 @@ export class CharacterSheet {
     this.options.set(null);
     this.inventory.set(null);
     this.inventoryError.set('');
-    this.sheetClassSpells.set([]);
+    this.classSpellsByClass.set({});
     this.classSpellsLoading.set(false);
     this.reprepareOpen.set(false);
+    this.reprepareDrafts.set({});
     try {
       const { sheet, drift } = await this.api.read(campaignId, pageId);
       if (this.page().id !== pageId || this.store.id() !== campaignId) return;

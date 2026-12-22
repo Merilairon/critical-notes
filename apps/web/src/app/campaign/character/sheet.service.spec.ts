@@ -50,6 +50,38 @@ describe('SheetService', () => {
     await expect(done).rejects.toSatisfy((err: unknown) => err instanceof StaleSheetError && err.current === fresh && /changed by someone else/.test(err.message));
   });
 
+  it('reprepare posts the per-class map to the standalone route (1.6.3, D41/D48)', async () => {
+    const { api, http } = setup();
+    const done = api.reprepare('c1', 'p1', 3, { 'class:cleric|phb': ['spell:a|phb', 'spell:b|phb'] });
+    const req = http.expectOne({ method: 'POST', url: '/api/campaigns/c1/pages/p1/reprepare' });
+    expect(req.request.body).toEqual({ revision: 3, preparedByClass: { 'class:cleric|phb': ['spell:a|phb', 'spell:b|phb'] } });
+    req.flush({ sheet: { ...fresh, revision: 4 } });
+    expect((await done).revision).toBe(4);
+  });
+
+  it('reprepare throws the 409 as a StaleSheetError carrying the current sheet', async () => {
+    const { api, http } = setup();
+    const done = api.reprepare('c1', 'p1', 3, { 'class:cleric|phb': [] });
+    http
+      .expectOne({ method: 'POST', url: '/api/campaigns/c1/pages/p1/reprepare' })
+      .flush({ error: 'This character was changed by someone else', details: { current: fresh } }, { status: 409, statusText: 'Conflict' });
+    await expect(done).rejects.toSatisfy((err: unknown) => err instanceof StaleSheetError && err.current === fresh);
+  });
+
+  it('takeRest sends the per-class map only when defined, never beside the flat key', async () => {
+    const { api, http } = setup();
+    const withMap = api.takeRest('c1', 'p1', 3, 'long', undefined, { 'class:cleric|phb': ['spell:a|phb'] });
+    const req = http.expectOne({ method: 'POST', url: '/api/campaigns/c1/pages/p1/rest' });
+    expect(req.request.body).toEqual({ type: 'long', revision: 3, preparedByClass: { 'class:cleric|phb': ['spell:a|phb'] } });
+    req.flush({ sheet: fresh });
+    await withMap;
+    const plain = api.takeRest('c1', 'p1', 3, 'long');
+    const req2 = http.expectOne({ method: 'POST', url: '/api/campaigns/c1/pages/p1/rest' });
+    expect(req2.request.body).toEqual({ type: 'long', revision: 3 });
+    req2.flush({ sheet: fresh });
+    await plain;
+  });
+
   it('refuses to adopt a page-shaped 409 as a sheet: current stays null so the caller refetches', async () => {
     const { api, http } = setup();
     // A page write racing the route answers 409 with the PAGE (pages.update's own conflict), not the sheet

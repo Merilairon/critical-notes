@@ -12,12 +12,13 @@ import {
   exhaustionCapOf,
   maxSlotLevelOf,
   noOpSentence,
-  preparedTotalOf,
+  preparedMarkerForRow,
   restViewOf,
   shortRestHint,
   slotOrdinal,
-  spellGateOf,
-  storedPreparedOf,
+  storedPreparedByClassOf,
+  classSpellGateOf,
+  type CastingRow,
   type OptionDto,
   type SheetDto,
 } from './sheet-view';
@@ -228,25 +229,27 @@ type Busy = 'successes' | 'failures' | 'exhaustion' | 'conditions' | 'concentrat
               [attr.aria-label]="'Re-prepare with the long rest of ' + name()"
               tabindex="-1"
             >
-              @if (mixedTiming()) {
-                <p class="text-sm" role="note">
-                  △ Mixed timing: one shared prepared list serves classes that change at different times; the warning rides the sheet.
-                </p>
-              }
               <p class="mt-1 text-sm text-muted">
-                Optional: pick the prepared list to take with this long rest — one write stores the list and recovers the pools together. No changes means a plain long rest.
+                Optional: pick the prepared lists to take with this long rest — one write stores every changed class's list and recovers the pools together. No changes means a plain long rest.
               </p>
               @if (classSpellsLoading()) {
                 <p class="mt-1 text-sm text-muted">Loading the class spell list…</p>
               } @else {
-                <cn-spell-pick-list
-                  legend="Prepared spells — pick {{ preparedTotal() }}"
-                  [options]="classSpells()"
-                  [chosen]="reprepareDraft()"
-                  [count]="preparedTotal()"
-                  [maxLevel]="maxSlotLevel()"
-                  (changed)="reprepareDraft.set($event)"
-                />
+                @for (row of editableRows(); track row.classUid) {
+                  <div class="mt-2">
+                    @if (preparedRows().length > 1) {
+                      <p class="text-sm font-medium">{{ classNameOf(row.classUid) }} — {{ preparedMarkerForRow(row) }}</p>
+                    }
+                    <cn-spell-pick-list
+                      [legend]="pickLegend(row)"
+                      [options]="classSpellsByClass()[row.classUid] ?? []"
+                      [chosen]="reprepareDrafts()[row.classUid] ?? []"
+                      [count]="row.prepared ?? 0"
+                      [maxLevel]="maxSlotLevel()"
+                      (changed)="setReprepareDraft(row.classUid, $event)"
+                    />
+                  </div>
+                }
               }
               <div class="mt-2 flex flex-wrap gap-2">
                 <button
@@ -330,6 +333,8 @@ export class TrackingBand {
   readonly name = input('this character');
   /** The ruleset's condition vocabulary (the options route), tier A entities only. */
   readonly conditions = input<OptionDto[]>([]);
+  /** 1.6.3 (C8.4, D41): the class vocabulary, for the per-class re-prepare labels (uid -> display name). */
+  readonly classes = input<OptionDto[]>([]);
 
   /** The server's answer re-rendered the band; the sentence is the polite announcement. */
   readonly saved = output<{ sheet: SheetDto; sentence: string }>();
@@ -378,18 +383,22 @@ export class TrackingBand {
    * the derived casting rows — the same source the sheet's own marker and button read, so the two can
    * never disagree. The offer renders only for an editor whose gate is allowed or warned. */
   protected readonly reprepareOpen = signal(false);
-  protected readonly reprepareDraft = signal<string[]>([]);
-  protected readonly classSpells = signal<readonly { uid: string; name: string; level: number }[]>([]);
+  /** 1.6.3 (C8.4, D41): one draft list per editable prepared-casting class, keyed by class uid. */
+  protected readonly reprepareDrafts = signal<Record<string, string[]>>({});
+  protected readonly classSpellsByClass = signal<Record<string, readonly { uid: string; name: string; level: number }[]>>({});
   protected readonly classSpellsLoading = signal(false);
   private readonly classSpellsCache = new Map<string, readonly { uid: string; name: string; level: number }[]>();
   private readonly castingRowsOf = computed(() => castingRows(this.sheet().derived));
-  protected readonly spellGate = computed(() => spellGateOf(this.castingRowsOf()));
-  protected readonly preparedTotal = computed(() => preparedTotalOf(this.castingRowsOf()));
-  protected readonly maxSlotLevel = computed(() => maxSlotLevelOf(this.sheet().derived));
-  protected readonly mixedTiming = computed(() => this.spellGate() === 'warned');
-  protected readonly canOfferReprepare = computed(
-    () => this.canEdit() && this.preparedTotal() > 0 && (this.spellGate() === 'allowed' || this.spellGate() === 'warned'),
+  /** The prepared-casting rows and the ones whose own gate allows a re-prepare with this rest (D41) —
+   * the engine's per-class gate, the same one the server applies per sent key. */
+  protected readonly preparedRows = computed(() => this.castingRowsOf().filter((c) => c.prepared != null));
+  protected readonly editableRows = computed(
+    () => this.preparedRows().filter((r) => classSpellGateOf(r) === 'allowed' && (r.prepared ?? 0) > 0),
   );
+  protected readonly maxSlotLevel = computed(() => maxSlotLevelOf(this.sheet().derived));
+  /** The stored per-class lists through the engine's migration read — the drafts' seed and the diff base. */
+  protected readonly storedByClass = computed(() => storedPreparedByClassOf(this.sheet(), this.castingRowsOf()));
+  protected readonly canOfferReprepare = computed(() => this.canEdit() && this.editableRows().length > 0);
 
   /** 1.5.3: the disclosure summary's digest — the pools present, never spent state (play data the live region announces as diffs). */
   protected readonly restDigest = computed(() => {
@@ -528,12 +537,33 @@ export class TrackingBand {
     void this.sendRest(type);
   }
 
-  /** 1.6.2 (C7.5, D37a): open the optional re-prepare section inside the rest group. The draft starts from
-   * the stored list; the offering is the casting classes' classSpells union (D38's flat list), fetched
-   * lazily and cached per campaign+class like the sheet editor's. */
+  /** The display name of a class uid from the options vocabulary; the raw uid otherwise (honest, never guessed). */
+  protected classNameOf(classUid: string): string {
+    return this.classes().find((o) => o.uid === classUid)?.name ?? classUid;
+  }
+
+  /** The pick-list legend per class: the 1.6.2 wording for a single editable caster, class-named when several. */
+  protected pickLegend(row: CastingRow): string {
+    const count = row.prepared ?? 0;
+    return this.preparedRows().length > 1
+      ? `${this.classNameOf(row.classUid)} prepared spells — pick ${count}`
+      : `Prepared spells — pick ${count}`;
+  }
+
+  protected readonly preparedMarkerForRow = preparedMarkerForRow;
+
+  protected setReprepareDraft(classUid: string, uids: string[]) {
+    this.reprepareDrafts.update((d) => ({ ...d, [classUid]: uids }));
+  }
+
+  /** 1.6.3 (C8.4, D41): open the optional re-prepare section inside the rest group. The drafts start from
+   * the stored per-class lists (the engine's migration read); the offerings are the editable classes' own
+   * classSpells, fetched lazily and cached per campaign+class like the sheet editor's. */
   protected openReprepare() {
     if (!this.canOfferReprepare() || this.reprepareOpen() || this.busy()) return;
-    this.reprepareDraft.set(storedPreparedOf(this.sheet()));
+    const drafts: Record<string, string[]> = {};
+    for (const row of this.editableRows()) drafts[row.classUid] = [...(this.storedByClass()[row.classUid] ?? [])];
+    this.reprepareDrafts.set(drafts);
     this.reprepareOpen.set(true);
     afterNextRender(() => document.getElementById(`${this.uid}-reprepare`)?.focus(), { injector: this.injector });
     void this.loadClassSpells();
@@ -545,27 +575,32 @@ export class TrackingBand {
     afterNextRender(() => document.getElementById(`${this.uid}-reprepare-open`)?.focus(), { injector: this.injector });
   }
 
-  /** 1.6.2 (C7.5): submit the long rest — one POST .../rest carrying the recovery and, when the draft
-   * differs from the stored list, the wholesale prepared list (D37a). No changes submits exactly today's
-   * `{type, revision}`. On success the section closes and focus returns to the offer button; on a stale or
-   * failed write the section stays open with the draft (the write is never replayed). */
+  /** 1.6.3 (C8.4, D41): submit the long rest — one POST .../rest carrying the recovery and, per class whose
+   * draft differs from its stored list, that class's wholesale list (D37a/D41). No changes submits exactly
+   * today's `{type, revision}`. On success the section closes and focus returns to the offer button; on a
+   * stale or failed write the section stays open with the drafts (the write is never replayed). */
   protected async submitLongRest() {
     if (this.busy() || !this.canEdit()) return;
-    const stored = storedPreparedOf(this.sheet());
-    const draft = this.reprepareDraft();
-    const changed = draft.length !== stored.length || draft.some((uid, index) => uid !== stored[index]);
-    const sent = await this.sendRest('long', changed ? draft : undefined);
+    const stored = this.storedByClass();
+    const drafts = this.reprepareDrafts();
+    const changed: Record<string, string[]> = {};
+    for (const row of this.editableRows()) {
+      const draft = drafts[row.classUid] ?? [];
+      const before = stored[row.classUid] ?? [];
+      if (draft.length !== before.length || draft.some((uid, index) => uid !== before[index])) changed[row.classUid] = draft;
+    }
+    const sent = await this.sendRest('long', Object.keys(changed).length ? changed : undefined);
     if (sent) {
       this.reprepareOpen.set(false);
       afterNextRender(() => document.getElementById(`${this.uid}-reprepare-open`)?.focus(), { injector: this.injector });
     }
   }
 
-  /** The casting classes' own spell lists with levels (C7.2), merged and deduplicated — the flat prepared
-   * list is shared, so the offering is the union (D38). */
+  /** The editable classes' own spell lists with levels (C7.2), stored per class uid — each class's
+   * pick-list offers its own list (D41). */
   private async loadClassSpells() {
     const campaignId = this.campaignId();
-    const uids = this.castingRowsOf().map((c) => c.classUid);
+    const uids = this.editableRows().map((c) => c.classUid);
     if (!campaignId || !uids.length) return;
     this.classSpellsLoading.set(true);
     const lists = await Promise.all(
@@ -583,10 +618,9 @@ export class TrackingBand {
         }
       }),
     );
-    const seen = new Set<string>();
-    const merged: { uid: string; name: string; level: number }[] = [];
-    for (const list of lists) for (const s of list) if (!seen.has(s.uid)) { seen.add(s.uid); merged.push(s); }
-    this.classSpells.set(merged);
+    const byClass: Record<string, readonly { uid: string; name: string; level: number }[]> = {};
+    uids.forEach((uid, i) => (byClass[uid] = lists[i] ?? []));
+    this.classSpellsByClass.set(byClass);
     this.classSpellsLoading.set(false);
   }
 
@@ -682,14 +716,14 @@ export class TrackingBand {
   /** A short or long rest (C3.4): POST .../rest; the sentence names the rest and what it recovered.
    * 1.6.2 (C7.5): an optional wholesale `prepared` list rides in the same write (D37a) and the sentence
    * says so; without it the body and the sentence are exactly today's. Resolves true when the save landed. */
-  private async sendRest(type: 'short' | 'long', prepared?: string[]): Promise<boolean> {
+  private async sendRest(type: 'short' | 'long', preparedByClass?: Record<string, string[]>): Promise<boolean> {
     if (this.busy() || !this.canEdit()) return false;
     const prev = this.sheet();
     this.busy.set('rest');
     try {
-      const next = await this.api.takeRest(this.campaignId(), prev.pageId, prev.revision, type, prepared);
+      const next = await this.api.takeRest(this.campaignId(), prev.pageId, prev.revision, type, undefined, preparedByClass);
       const diff = describeRestChanges(this.name(), prev, next);
-      const sentence = prepared
+      const sentence = preparedByClass
         ? `${this.name()} took a ${type} rest and re-prepared.${diff ? ` ${diff}` : ''}`
         : `${this.name()} took a ${type} rest.${diff ? ` ${diff}` : ''}`;
       this.saved.emit({ sheet: next, sentence });

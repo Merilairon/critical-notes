@@ -408,7 +408,7 @@ describe('TrackingBand rest disclosure (1.5.3, D29–D31)', () => {
   });
 });
 
-describe('TrackingBand long-rest re-prepare (1.6.2, C7.5, D37a/D38)', () => {
+describe('TrackingBand long-rest re-prepare (1.6.3, C8.4, D41)', () => {
   const PREPARED = ['spell:a|phb', 'spell:b|phb', 'spell:c|phb', 'spell:d|phb'];
   const CLASS_SPELLS = [
     { uid: 'spell:a|phb', name: 'Alpha', level: 1 },
@@ -487,23 +487,25 @@ describe('TrackingBand long-rest re-prepare (1.6.2, C7.5, D37a/D38)', () => {
     expect(document.activeElement?.id).toContain('-reprepare');
   });
 
-  it('shows the mixed-timing note when the gate is warned (D38)', async () => {
+  it('fetches only the editable class list and labels it per class (D41)', async () => {
     const { fixture, el, http } = mount(true, casterSheet([castingRow('restLong'), castingRow('level', 'class:bard|xphb')]));
     offerButton(el)!.click();
     fixture.detectChanges();
-    // The multiclass fetches both classes' lists
+    // 1.6.3 (D41): only the restLong cleric is editable — the level-locked bard's list is never fetched
     const reqs = http.match((req) => req.url.includes('/options?classUid='));
-    expect(reqs.length).toBe(2);
+    expect(reqs.length).toBe(1);
     expect(decodeURIComponent(reqs[0]!.request.url)).toContain('classUid=class:cleric|phb');
-    expect(decodeURIComponent(reqs[1]!.request.url)).toContain('classUid=class:bard|xphb');
     reqs[0]!.flush({ classSpells: CLASS_SPELLS });
-    reqs[1]!.flush({ classSpells: [] });
     await settle();
     fixture.detectChanges();
-    expect(region(el)!.querySelector('[role="note"]')!.textContent).toContain('Mixed timing');
+    expect(region(el)!.querySelector('[role="note"]')).toBeNull(); // D38's mixed-timing note retires
+    const lists = [...region(el)!.querySelectorAll('cn-spell-pick-list')];
+    expect(lists.length).toBe(1);
+    // Multiclass build: the one editable list is class-named for attribution (no classes input -> raw uid)
+    expect(lists[0]!.textContent).toContain('class:cleric|phb prepared spells — pick 4');
   });
 
-  it('submits one POST with the wholesale prepared list when the draft changed (D37a)', async () => {
+  it('submits one POST with the changed class list when the draft changed (D41)', async () => {
     const { fixture, el, http } = mount(true, casterSheet());
     const saved: { sheet: SheetDto; sentence: string }[] = [];
     fixture.componentInstance.saved.subscribe((e) => saved.push(e));
@@ -516,7 +518,12 @@ describe('TrackingBand long-rest re-prepare (1.6.2, C7.5, D37a/D38)', () => {
     [...region(el)!.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Long rest')!.click();
     fixture.detectChanges();
     const req = http.expectOne({ method: 'POST', url: '/api/campaigns/c1/pages/p1/rest' });
-    expect(req.request.body).toEqual({ type: 'long', revision: 3, prepared: ['spell:a|phb', 'spell:c|phb', 'spell:d|phb'] });
+    // 1.6.3 (D41): the changed class's wholesale list rides the per-class key, never the legacy flat key
+    expect(req.request.body).toEqual({
+      type: 'long',
+      revision: 3,
+      preparedByClass: { 'class:cleric|phb': ['spell:a|phb', 'spell:c|phb', 'spell:d|phb'] },
+    });
     req.flush({ sheet: casterSheet() });
     await settle();
     fixture.detectChanges();

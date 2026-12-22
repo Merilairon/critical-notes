@@ -112,15 +112,43 @@ export class SheetService {
    * ruleset declares applied server-side. A stale revision is the 409 with the current sheet; the rest is
    * never auto-replayed. 1.6.2 (C7.5, D37a): a long rest may carry a wholesale `prepared` list — stored in
    * the same transaction as the recovery; without it the body is exactly today's `{type, revision}`.
+   * 1.6.3 (C8.4, D41): or `preparedByClass` — wholesale per-class lists under the per-class gate; the
+   * server materialises a legacy flat list first (its warning rides), so the web never migrates silently.
    */
-  async takeRest(campaignId: string, pageId: string, revision: number, type: 'short' | 'long', prepared?: string[]): Promise<SheetDto> {
+  async takeRest(
+    campaignId: string,
+    pageId: string,
+    revision: number,
+    type: 'short' | 'long',
+    prepared?: string[],
+    preparedByClass?: Record<string, string[]>,
+  ): Promise<SheetDto> {
     try {
       const res = await firstValueFrom(
         this.http.post<{ sheet: SheetDto }>(`${this.base(campaignId)}/pages/${encodeURIComponent(pageId)}/rest`, {
           type,
           revision,
           ...(prepared !== undefined ? { prepared } : {}),
+          ...(preparedByClass !== undefined ? { preparedByClass } : {}),
         }),
+      );
+      return res.sheet;
+    } catch (err) {
+      throw staleOrRethrow(err);
+    }
+  }
+
+  /**
+   * 1.6.3 (C8.3/C8.4, D41/D48): the standalone re-prepare — wholesale per-class lists through
+   * `POST .../reprepare`, no rest taken. The server gates each sent key per class from the fresh
+   * derivation and materialises a legacy flat list first (its honest warning rides), so the editor
+   * never migrates a multiclass flat list silently. A stale revision is the 409 with the current
+   * sheet; the write is never auto-replayed.
+   */
+  async reprepare(campaignId: string, pageId: string, revision: number, preparedByClass: Record<string, string[]>): Promise<SheetDto> {
+    try {
+      const res = await firstValueFrom(
+        this.http.post<{ sheet: SheetDto }>(`${this.base(campaignId)}/pages/${encodeURIComponent(pageId)}/reprepare`, { revision, preparedByClass }),
       );
       return res.sheet;
     } catch (err) {

@@ -5,6 +5,7 @@ import {
   abilitiesHeadingChips,
   castingRows,
   classLine,
+  classSpellGateOf,
   describeRestChanges,
   describeTrackingChanges,
   digestLine,
@@ -12,6 +13,7 @@ import {
   hasSpells,
   maxSlotLevelOf,
   pdfPageOptions,
+  preparedMarkerForRow,
   preparedMarkerOf,
   preparedTotalOf,
   restViewOf,
@@ -22,6 +24,7 @@ import {
   slotCells,
   spellGateOf,
   spellName,
+  storedPreparedByClassOf,
   warningsSummary,
   warningViews,
   type OptionsDto,
@@ -320,5 +323,74 @@ describe('the spells section timing markers and the re-prepare gate (1.6.2, C7.4
     expect(preparedMarkerOf('warned', true)).toContain('Mixed timing');
     expect(preparedMarkerOf('refused', true)).toBe('Prepared spells change only at level-up.');
     expect(preparedMarkerOf('refused', false)).toBeNull(); // a non-caster: no marker at all
+  });
+});
+
+describe('the per-class prepared reads (1.6.3, C8.4, D41)', () => {
+  const rows = (spellcasting: unknown) => castingRows({ spellcasting });
+  const sheetWith = (spells: unknown) => ({ build: { spells } }) as SheetDto;
+
+  it('classSpellGateOf answers per row: allowed only for a restLong prepared caster', () => {
+    const [restLong, level, nonCaster] = rows({
+      classes: [
+        { classUid: 'a', prepared: 4, preparedChange: 'restLong' },
+        { classUid: 'b', prepared: 2, preparedChange: 'level' },
+        { classUid: 'c', prepared: null, preparedChange: null },
+      ],
+    });
+    expect(classSpellGateOf(restLong!)).toBe('allowed');
+    expect(classSpellGateOf(level!)).toBe('refused');
+    expect(classSpellGateOf(nonCaster!)).toBe('refused');
+  });
+
+  it('preparedMarkerForRow carries each class its own timing and none for a non-caster', () => {
+    const [restLong, level, nonCaster] = rows({
+      classes: [
+        { classUid: 'a', prepared: 4, preparedChange: 'restLong' },
+        { classUid: 'b', prepared: 2, preparedChange: 'level' },
+        { classUid: 'c', prepared: null, preparedChange: null },
+      ],
+    });
+    expect(preparedMarkerForRow(restLong!)).toBe('Prepared spells re-prepare on a long rest.');
+    expect(preparedMarkerForRow(level!)).toBe('Prepared spells change only at level-up.');
+    expect(preparedMarkerForRow(nonCaster!)).toBeNull();
+  });
+
+  it('castingRows carries preparedUids tolerantly (absent on old snapshots reads empty)', () => {
+    const withUids = rows({ classes: [{ classUid: 'a', prepared: 2, preparedChange: 'restLong', preparedUids: ['spell:x|phb'] }] });
+    expect(withUids[0]!.preparedUids).toEqual(['spell:x|phb']);
+    const without = rows({ classes: [{ classUid: 'a', prepared: 2, preparedChange: 'restLong' }] });
+    expect(without[0]!.preparedUids).toEqual([]);
+  });
+
+  it('storedPreparedByClassOf mirrors the engine migration read exactly', () => {
+    const casters = rows({
+      classes: [
+        { classUid: 'class:a|phb', prepared: 4, preparedChange: 'restLong' },
+        { classUid: 'class:b|phb', prepared: 2, preparedChange: 'restLong' },
+      ],
+    });
+    // A stored map wins; a prepared caster absent from it reads empty
+    expect(
+      storedPreparedByClassOf(sheetWith({ preparedByClass: { 'class:a|phb': ['spell:x|phb'] }, prepared: ['spell:flat|phb'] }), casters),
+    ).toEqual({ 'class:a|phb': ['spell:x|phb'], 'class:b|phb': [] });
+    // No map + a flat list: a single prepared caster inherits it silently
+    const single = rows({ classes: [{ classUid: 'class:a|phb', prepared: 4, preparedChange: 'restLong' }] });
+    expect(storedPreparedByClassOf(sheetWith({ prepared: ['spell:flat|phb'] }), single)).toEqual({ 'class:a|phb': ['spell:flat|phb'] });
+    // No map + a flat list on a multiclass build: the FIRST prepared caster inherits (the server's
+    // spell-prepared-legacy-map warning rides the stored sheet; this read never migrates silently)
+    expect(storedPreparedByClassOf(sheetWith({ prepared: ['spell:flat|phb'] }), casters)).toEqual({
+      'class:a|phb': ['spell:flat|phb'],
+      'class:b|phb': [],
+    });
+    // An empty {} is no map (the same hasMap predicate the validator and the write paths use)
+    expect(storedPreparedByClassOf(sheetWith({ preparedByClass: {}, prepared: ['spell:flat|phb'] }), casters)).toEqual({
+      'class:a|phb': ['spell:flat|phb'],
+      'class:b|phb': [],
+    });
+    // No prepared casters: no entries, whatever is stored
+    expect(storedPreparedByClassOf(sheetWith({ prepared: ['spell:flat|phb'] }), rows({ classes: [] }))).toEqual({});
+    // A legacy build without the spells key reads empty lists, never a guess
+    expect(storedPreparedByClassOf(sheetWith(undefined), casters)).toEqual({ 'class:a|phb': [], 'class:b|phb': [] });
   });
 });

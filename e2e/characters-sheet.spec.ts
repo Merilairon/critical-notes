@@ -18,6 +18,17 @@ const shared = sharedPage();
 /** How long a live-stream change may take to reach a second viewer. */
 const LIVE = 5_000;
 
+/** 1.6.3 (D41): the prepared list read tolerantly — the per-class map when one is stored, else the legacy
+ * flat list. These specs are single-class, so the first map entry is that class's list (multiclass specs
+ * key by class uid, like characters-levelup.spec.ts does). */
+type SpellsShape = { prepared?: string[]; preparedByClass?: Record<string, string[]>; cantrips?: string[] };
+const preparedOf = (sheet: { build: { spells: SpellsShape } }): string[] => {
+  const spells = sheet.build.spells;
+  const map = spells.preparedByClass;
+  if (map && typeof map === 'object' && Object.keys(map).length) return Object.values(map)[0] ?? [];
+  return spells.prepared ?? [];
+};
+
 let cid = '';
 let wrenId = '';
 let niaId = '';
@@ -455,9 +466,9 @@ test('the 2014 caster re-prepares on the sheet: add, remove, save, the list upda
   // The timing marker (character-rules line 205) and the editor's entry (D37b)
   await expect(sheet.getByText('Prepared spells re-prepare on a long rest.')).toBeVisible();
   const before = (
-    await api<{ sheet: { build: { spells: { prepared: string[] } } } }>(page, 'GET', `/api/campaigns/${cid}/pages/${clericId}/sheet`)
+    await api<{ sheet: { build: { spells: SpellsShape } } }>(page, 'GET', `/api/campaigns/${cid}/pages/${clericId}/sheet`)
   ).sheet;
-  expect(before.build.spells.prepared).toHaveLength(4);
+  expect(preparedOf(before)).toHaveLength(4);
   await sheet.getByRole('button', { name: 'Re-prepare', exact: true }).click();
   const editor = sheet.locator('#cn-reprepare-region');
   await expect(editor).toBeVisible();
@@ -481,13 +492,13 @@ test('the 2014 caster re-prepares on the sheet: add, remove, save, the list upda
   await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('cn-reprepare-open');
   // The server stored the wholesale list; the rest of build.spells rode unchanged
   const after = (
-    await api<{ sheet: { build: { spells: { prepared: string[]; cantrips: string[] } } } }>(
+    await api<{ sheet: { build: { spells: SpellsShape } } }>(
       page,
       'GET',
       `/api/campaigns/${cid}/pages/${clericId}/sheet`,
     )
   ).sheet;
-  expect(after.build.spells.prepared).toEqual([
+  expect(preparedOf(after)).toEqual([
     'spell:cure wounds|phb',
     'spell:shield of faith|phb',
     'spell:detect magic|phb',
@@ -515,13 +526,13 @@ test('an under-count re-prepare saves with the warning riding (D11)', async () =
   const warningItem = sheet.locator('li', { hasText: 'prepared-spell choices missing' });
   await expect(warningItem).toBeVisible();
   const short = (
-    await api<{ sheet: { build: { spells: { prepared: string[] } }; derived: { warnings?: { code?: string; message: string }[] } } }>(
+    await api<{ sheet: { build: { spells: SpellsShape }; derived: { warnings?: { code?: string; message: string }[] } } }>(
       page,
       'GET',
       `/api/campaigns/${cid}/pages/${clericId}/sheet`,
     )
   ).sheet;
-  expect(short.build.spells.prepared).toHaveLength(3);
+  expect(preparedOf(short)).toHaveLength(3);
   expect(short.derived.warnings?.some((w) => w.code === 'spell-prepared-missing')).toBe(true);
   // Completing the list again clears the warning
   await sheet.getByRole('button', { name: 'Re-prepare', exact: true }).click();
@@ -532,13 +543,13 @@ test('an under-count re-prepare saves with the warning riding (D11)', async () =
   await expect(editor).not.toBeVisible();
   await expect(warningItem).toHaveCount(0);
   const whole = (
-    await api<{ sheet: { build: { spells: { prepared: string[] } }; derived: { warnings?: { code?: string }[] } } }>(
+    await api<{ sheet: { build: { spells: SpellsShape }; derived: { warnings?: { code?: string }[] } } }>(
       page,
       'GET',
       `/api/campaigns/${cid}/pages/${clericId}/sheet`,
     )
   ).sheet;
-  expect(whole.build.spells.prepared).toHaveLength(4);
+  expect(preparedOf(whole)).toHaveLength(4);
   expect(whole.derived.warnings?.some((w) => w.code === 'spell-prepared-missing')).toBe(false);
 });
 
@@ -606,10 +617,10 @@ test('a long rest with re-prepare stores the list and recovers the pools in one 
   const band = sheet.getByLabel('Play tracking');
   await expect(band).toBeVisible();
   const readSheet = () =>
-    api<{ sheet: { revision: number; build: { spells: { prepared: string[] } } } }>(page, 'GET', `/api/campaigns/${cid}/pages/${clericId}/sheet`).then(
+    api<{ sheet: { revision: number; build: { spells: SpellsShape } } }>(page, 'GET', `/api/campaigns/${cid}/pages/${clericId}/sheet`).then(
       (r) => r.sheet,
     );
-  const stored = (await readSheet()).build.spells.prepared;
+  const stored = preparedOf(await readSheet());
   expect(stored).toHaveLength(4);
   // Spend a slot first, so the recovery is visible in the same write
   await band.getByRole('button', { name: /Spend one more 1st-level slot of/ }).click();
@@ -632,7 +643,7 @@ test('a long rest with re-prepare stores the list and recovers the pools in one 
   await expect(section).not.toBeVisible();
   const after = await readSheet();
   expect(after.revision).toBe(beforeRest.revision + 1);
-  expect(after.build.spells.prepared).toEqual([...stored.filter((uid) => uid !== 'spell:sanctuary|phb'), 'spell:bless|phb']);
+  expect(preparedOf(after)).toEqual([...stored.filter((uid) => uid !== 'spell:sanctuary|phb'), 'spell:bless|phb']);
   // Focus returned to the re-created offer button, never to body
   await expect.poll(() => page.evaluate(() => document.activeElement?.id ?? '')).toMatch(/-reprepare-open/);
 });
@@ -643,7 +654,7 @@ test('a long rest without picks is unchanged (C7.5)', async () => {
   const band = page.locator('cn-character-sheet').getByLabel('Play tracking');
   await expect(band).toBeVisible();
   const readSheet = () =>
-    api<{ sheet: { revision: number; build: { spells: { prepared: string[] } } } }>(page, 'GET', `/api/campaigns/${cid}/pages/${clericId}/sheet`).then(
+    api<{ sheet: { revision: number; build: { spells: SpellsShape } } }>(page, 'GET', `/api/campaigns/${cid}/pages/${clericId}/sheet`).then(
       (r) => r.sheet,
     );
   // Leg a: the plain Long rest button, with nothing spent and no picks. The rest lands (the status
@@ -655,7 +666,7 @@ test('a long rest without picks is unchanged (C7.5)', async () => {
   await expect(page.locator('cn-character-sheet [role=status]').first()).toContainText('took a long rest');
   const afterA = await readSheet();
   expect(afterA.revision).toBe(before.revision);
-  expect(afterA.build.spells.prepared).toEqual(before.build.spells.prepared);
+  expect(preparedOf(afterA)).toEqual(preparedOf(before));
   // Leg b: the combined flow opened but no picks made — still exactly today's write
   const beforeB = await readSheet();
   await band.getByRole('button', { name: 'Long rest + re-prepare' }).click();
@@ -666,7 +677,7 @@ test('a long rest without picks is unchanged (C7.5)', async () => {
   await expect(page.locator('cn-character-sheet [role=status]').first()).toContainText('took a long rest');
   const afterB = await readSheet();
   expect(afterB.revision).toBe(beforeB.revision);
-  expect(afterB.build.spells.prepared).toEqual(beforeB.build.spells.prepared);
+  expect(preparedOf(afterB)).toEqual(preparedOf(beforeB));
 });
 
 test('the re-prepare offer is absent for a level-locked caster, and a short rest never shows spell UI (C7.5)', async () => {

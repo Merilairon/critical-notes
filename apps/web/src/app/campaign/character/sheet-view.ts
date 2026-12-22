@@ -7,7 +7,7 @@
  * absent, never guessed. No I/O, no edition strings — the ruleset's numbers come through the `@cn/fivetools`
  * abstraction.
  */
-import { abilityModifier, getRuleset, reprepareGate, signedNumber, SKILL_TO_ABILITY, type RestView, type RulesetId } from '@cn/fivetools';
+import { abilityModifier, classReprepareGate, getRuleset, reprepareGate, signedNumber, SKILL_TO_ABILITY, type RestView, type RulesetId } from '@cn/fivetools';
 import { MARKER_CODES } from './warning-grammar';
 
 /** The sheet as the API returns it (the server's `CharacterSheetDto`; `build` and `derived` are read tolerantly). */
@@ -296,6 +296,9 @@ export interface CastingRow {
   readonly attackBonus: number | null;
   readonly prepared: number | null;
   readonly preparedChange: 'restLong' | 'level' | null;
+  /** 1.6.3 (D41): the class's own prepared uids after the engine's migration read — absent on snapshots
+   * the server predates (reads as empty, never guessed). */
+  readonly preparedUids: string[];
   readonly known: number | null;
   readonly knownFixed: number | null;
   readonly cantrips: number | null;
@@ -315,6 +318,7 @@ export function castingRows(derived: unknown): CastingRow[] {
         attackBonus: num(r['attackBonus']) ?? intOf(str(r['attackBonus'])),
         prepared: num(r['prepared']),
         preparedChange: change === 'restLong' ? 'restLong' : change === 'level' ? 'level' : null,
+        preparedUids: list(r['preparedUids']).map(str).filter(Boolean),
         known: num(r['known']),
         knownFixed: num(r['knownFixed']),
         cantrips: num(r['cantrips']),
@@ -323,9 +327,17 @@ export function castingRows(derived: unknown): CastingRow[] {
     .filter((c) => c.classUid !== '');
 }
 
-/** The shared re-prepare gate over the derived rows — C7.1's engine function, so server and web agree. */
+/** The shared re-prepare gate over the derived rows — C7.1's engine function, so server and web agree.
+ * 1.6.3 (D41): this tri-state governs LEGACY flat-list reads only; per-class editors ask
+ * `classSpellGateOf` per row. */
 export function spellGateOf(rows: readonly CastingRow[]): 'allowed' | 'warned' | 'refused' {
   return reprepareGate(rows.map((r) => ({ prepared: r.prepared, preparedChange: r.preparedChange })));
+}
+
+/** 1.6.3 (D41): the per-class re-prepare gate — the same engine function the server applies per sent key.
+ * 'allowed' only for a restLong-editable prepared caster; level-locked and untimed rows read 'refused'. */
+export function classSpellGateOf(row: CastingRow): 'allowed' | 'refused' {
+  return classReprepareGate(row.prepared, row.preparedChange);
 }
 
 /** The summed prepared count the one flat list is validated against (D38's summed count). */
@@ -352,12 +364,49 @@ export function preparedMarkerOf(gate: 'allowed' | 'warned' | 'refused', hasPrep
   return hasPreparedCasters ? 'Prepared spells change only at level-up.' : null;
 }
 
+/** 1.6.3 (D41): the per-class timing marker — each class's own list follows its own timing, so the
+ * mixed-timing compromise text retires for the per-class editors (the flat `preparedMarkerOf` above
+ * stays for legacy flat reads). */
+export function preparedMarkerForRow(row: CastingRow): string | null {
+  if (row.prepared == null) return null;
+  return row.preparedChange === 'restLong' ? 'Prepared spells re-prepare on a long rest.' : 'Prepared spells change only at level-up.';
+}
+
 /** The stored prepared list of a sheet, read tolerantly (a legacy build without the key reads as empty) —
- * the draft a re-prepare editor starts from (C7.4's sheet editor, C7.5's long-rest section). */
+ * the draft a re-prepare editor starts from (C7.4's sheet editor, C7.5's long-rest section).
+ * 1.6.3 (D41): legacy flat read — kept for callers not yet migrated; per-class editors use
+ * `storedPreparedByClassOf`. */
 export function storedPreparedOf(sheet: SheetDto): string[] {
   return list(rec(rec(sheet.build)['spells'])['prepared'])
     .map(str)
     .filter(Boolean);
+}
+
+/**
+ * 1.6.3 (D41): the stored prepared lists per class, read tolerantly through the SAME migration read the
+ * engine's validator applies (validate.ts): a stored map wins (a prepared caster absent from it reads
+ * empty); no map + a flat list → a single prepared-casting class inherits it, a multiclass flat list maps
+ * to the FIRST prepared caster (the server's `spell-prepared-legacy-map` warning rides the stored sheet —
+ * this read never migrates silently on its own). `rows` is the derived casting rows (class order).
+ * Returns an entry per prepared-casting class; non-casters are absent.
+ */
+export function storedPreparedByClassOf(sheet: SheetDto, rows: readonly CastingRow[]): Record<string, string[]> {
+  const spells = rec(rec(sheet.build)['spells']);
+  const mapRaw = spells['preparedByClass'];
+  const mapEntries: [string, string[]][] =
+    mapRaw && typeof mapRaw === 'object' && !Array.isArray(mapRaw)
+      ? Object.entries(mapRaw as Record<string, unknown>).map(([k, v]) => [k, list(v).map(str).filter(Boolean)])
+      : [];
+  const casters = rows.filter((r) => r.prepared != null);
+  const out: Record<string, string[]> = {};
+  if (mapEntries.length) {
+    for (const caster of casters) out[caster.classUid] = mapEntries.find(([k]) => k === caster.classUid)?.[1] ?? [];
+    return out;
+  }
+  const flat = list(spells['prepared']).map(str).filter(Boolean);
+  if (flat.length && casters.length) out[casters[0]!.classUid] = flat;
+  for (const caster of casters) if (!(caster.classUid in out)) out[caster.classUid] = [];
+  return out;
 }
 
 // endregion
