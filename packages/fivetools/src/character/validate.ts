@@ -1562,17 +1562,34 @@ export function validateBuild(build: CharacterBuild, ruleset: Ruleset, content: 
   });
   const labelOf = (level: number): string =>
     level === 0 ? 'Cantrips' : level === 1 ? '1st' : level === 2 ? '2nd' : level === 3 ? '3rd' : `${level}th`;
-  const chosenSpellUids = [...chosenCantrips, ...chosenKnown, ...chosenPrepared];
   const listedSpellNames = new Set<string>();
   const lists: DerivedSpellList[] = [];
   for (const p of spellcasting) {
     const heading = classes.find((c) => c.entry.classUid === p.classUid)?.options.name ?? p.classUid;
     const entries: { name: string; level: number }[] = [];
-    for (const uid of chosenSpellUids) {
+    // Cantrips and known are still build-wide flat lists: attributed by class-list membership with the
+    // first-class-wins name dedup, exactly as before.
+    for (const uid of [...chosenCantrips, ...chosenKnown]) {
       const entity = content.spells.find((s) => s.uid === uid);
       if (!entity || listedSpellNames.has(key(entity.name))) continue;
       const options = readSpell(entity);
       if (!options.classes.some((cc) => cc.uid === p.classUid)) continue;
+      listedSpellNames.add(key(entity.name));
+      entries.push({ name: entity.name, level: options.level ?? 0 });
+    }
+    // 1.6.3 (C8.4, D41): the prepared list is per class — this block renders the class's OWN preparedUids
+    // (the migration read) beside its cantrips/known, with no membership filter: ownership, not the old
+    // build-wide pooling. A flat list stored beside a map no longer prints here (the both-present warning
+    // rides); an unknown uid is a technical error already reported, never guessed at. Names still mark the
+    // shared dedup set (the granted block and the shared cantrips/known lists keep their old first-wins
+    // behavior); within the block each name prints once (a knownFixed caster's book and prepared list
+    // overlap by design).
+    const blockNames = new Set(entries.map((e) => key(e.name)));
+    for (const uid of preparedLists.get(p.classUid) ?? []) {
+      const entity = content.spells.find((s) => s.uid === uid);
+      if (!entity || blockNames.has(key(entity.name))) continue;
+      const options = readSpell(entity);
+      blockNames.add(key(entity.name));
       listedSpellNames.add(key(entity.name));
       entries.push({ name: entity.name, level: options.level ?? 0 });
     }

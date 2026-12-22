@@ -652,6 +652,88 @@ describe('per-class prepared lists (1.6.3, C8.2, D41)', () => {
     expect(result.sheet.build.spells!.preparedByClass).toEqual({ [uid.bladeslinger]: [uid.spell.riverLance, uid.spell.flare] });
     expect(result.sheet.build.spells!.prepared).toBeUndefined();
   });
+
+  // 1.6.3 (C8.4, D41): the derived display lists attribute prepared spells by OWNERSHIP — each class's
+  // block renders its own preparedUids beside its cantrips/known, not the old build-wide membership
+  // pooling with first-class-wins name dedup.
+  const listNames = (result: ReturnType<typeof V>, heading: string): string[] =>
+    (result.sheet.derived.spellcasting.lists.find((l) => l.heading === heading)?.levels ?? []).flatMap((lv) => lv.spells.map((sp) => sp.name));
+
+  it('display lists: each class block renders its own prepared list (ownership, not pooling)', () => {
+    const result = V(
+      multiclass({
+        cantrips: [],
+        known: [],
+        preparedByClass: {
+          [uid.bladeslinger]: [uid.spell.riverLance],
+          [uid.tidecaller]: [uid.spell.emberMark],
+        },
+      }),
+    );
+    expect(listNames(result, 'Bladeslinger')).toEqual(['River Lance']);
+    expect(listNames(result, 'Tidecaller')).toEqual(['Ember Mark']);
+  });
+
+  it('display lists: an off-list prepared uid prints under its OWNER (the faerie-fire case)', () => {
+    // River Lance is a Bladeslinger-only spell; the old membership grouping printed it under the
+    // Bladeslinger block (or suppressed it), never under the class whose stored list carries it.
+    const result = V(
+      multiclass({
+        cantrips: [],
+        known: [],
+        preparedByClass: {
+          [uid.bladeslinger]: [uid.spell.flare],
+          [uid.tidecaller]: [uid.spell.riverLance],
+        },
+      }),
+    );
+    expect(listNames(result, 'Bladeslinger')).toEqual(['Sudden Flare']);
+    expect(listNames(result, 'Tidecaller')).toEqual(['River Lance']);
+  });
+
+  it('display lists: a spell two classes both prepared prints under BOTH (no first-class-wins)', () => {
+    const result = V(
+      multiclass({
+        cantrips: [],
+        known: [],
+        preparedByClass: {
+          [uid.bladeslinger]: [uid.spell.riverLance],
+          [uid.tidecaller]: [uid.spell.riverLance],
+        },
+      }),
+    );
+    expect(listNames(result, 'Bladeslinger')).toContain('River Lance');
+    expect(listNames(result, 'Tidecaller')).toContain('River Lance');
+  });
+
+  it('display lists: a flat list stored beside a map no longer prints (the warning rides)', () => {
+    const result = V(
+      baseBuild({
+        spells: {
+          cantrips: [],
+          known: [],
+          prepared: [uid.spell.gust],
+          preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance] },
+        },
+      }),
+    );
+    expect(has(result, 'spell-prepared-legacy-map')).toBe(true);
+    // Gust exists only as the coexisting flat list: the ownership rendering from preparedUids excludes it.
+    expect(listNames(result, 'Bladeslinger')).toEqual(['River Lance']);
+  });
+
+  it('display lists: a name in both the known list and the prepared list prints once per block', () => {
+    const result = V(
+      baseBuild({
+        spells: {
+          cantrips: [],
+          known: [uid.spell.riverLance],
+          preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance, uid.spell.flare] },
+        },
+      }),
+    );
+    expect(listNames(result, 'Bladeslinger')).toEqual(['River Lance', 'Sudden Flare']);
+  });
 });
 
 describe('spellbook prepared membership and creation counts (1.6.2, C7.1, D36)', () => {
