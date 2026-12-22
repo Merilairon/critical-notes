@@ -114,6 +114,8 @@ export class SheetService {
    * the same transaction as the recovery; without it the body is exactly today's `{type, revision}`.
    * 1.6.3 (C8.4, D41): or `preparedByClass` — wholesale per-class lists under the per-class gate; the
    * server materialises a legacy flat list first (its warning rides), so the web never migrates silently.
+   * 1.6.3 (C8.5, D45): or a wholesale `cantrips` list — the surveyed long-rest cantrip replacement,
+   * gated server-side on the class-data marker.
    */
   async takeRest(
     campaignId: string,
@@ -122,6 +124,7 @@ export class SheetService {
     type: 'short' | 'long',
     prepared?: string[],
     preparedByClass?: Record<string, string[]>,
+    cantrips?: string[],
   ): Promise<SheetDto> {
     try {
       const res = await firstValueFrom(
@@ -130,6 +133,7 @@ export class SheetService {
           revision,
           ...(prepared !== undefined ? { prepared } : {}),
           ...(preparedByClass !== undefined ? { preparedByClass } : {}),
+          ...(cantrips !== undefined ? { cantrips } : {}),
         }),
       );
       return res.sheet;

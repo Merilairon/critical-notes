@@ -289,6 +289,16 @@ describe('the spells section timing markers and the re-prepare gate (1.6.2, C7.4
     expect(maxSlotLevelOf({ slots: [0, 0, 0, 0, 0, 0, 0, 0, 0], pact: { slots: 1, level: 3 } })).toBe(3);
     expect(maxSlotLevelOf({})).toBe(0);
   });
+
+  it('castingRows reads the cantrip-swap marker tolerantly (1.6.3, C8.5, D45)', () => {
+    const withSwap = rows({
+      classes: [{ classUid: 'class:wizard|phb', cantripSwap: { trigger: 'longRest', alternatives: ['cantrip'], featureName: 'Cantrip Formulas', featureLevel: 3 } }],
+    });
+    expect(withSwap[0]!.cantripSwap).toEqual({ trigger: 'longRest', featureName: 'Cantrip Formulas', featureLevel: 3 });
+    // Absent on snapshots the server predates, and malformed markers read as null — never guessed.
+    expect(rows({ classes: [{ classUid: 'class:wizard|phb' }] })[0]!.cantripSwap).toBeNull();
+    expect(rows({ classes: [{ classUid: 'class:wizard|phb', cantripSwap: { trigger: 'longRest' } }] })[0]!.cantripSwap).toBeNull();
+  });
 });
 
 describe('the per-class prepared reads (1.6.3, C8.4, D41)', () => {

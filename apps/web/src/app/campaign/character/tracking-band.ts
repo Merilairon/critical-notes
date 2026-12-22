@@ -24,6 +24,12 @@ import {
 } from './sheet-view';
 import { SpellPickList } from './spell-pick-list';
 
+/** The tolerant readers of stored shapes (absent, never guessed) — the module-local copies, as in level-up.ts. */
+const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
 /** One busy control group at a time: the fired control shows `aria-disabled` and further writes wait (tracker D6: no optimistic updates). */
 type Busy = 'successes' | 'failures' | 'exhaustion' | 'conditions' | 'concentration' | 'rest' | 'slots' | 'pact' | 'hitDice' | 'resources' | null;
 
@@ -202,7 +208,7 @@ type Busy = 'successes' | 'failures' | 'exhaustion' | 'conditions' | 'concentrat
             <span class="w-20 shrink-0 text-muted">Rest</span>
             <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
               <button type="button" class="cn-btn" [disabled]="!canEdit()" [attr.aria-disabled]="busy() === 'rest' || null" (click)="takeRest('short')">Short rest</button>
-              @if (!reprepareOpen()) {
+              @if (!reprepareOpen() && !cantripSwapOpen()) {
                 <button type="button" class="cn-btn" [disabled]="!canEdit()" [attr.aria-disabled]="busy() === 'rest' || null" (click)="takeRest('long')">Long rest</button>
                 @if (canOfferReprepare()) {
                   <!-- 1.6.2 (C7.5, D37a): the long-rest row offers the combined flow — one POST .../rest carries
@@ -216,6 +222,20 @@ type Busy = 'successes' | 'failures' | 'exhaustion' | 'conditions' | 'concentrat
                     (click)="openReprepare()"
                   >
                     Long rest + re-prepare
+                  </button>
+                }
+                @if (canOfferCantripSwap()) {
+                  <!-- 1.6.3 (C8.5, D45): the surveyed long-rest cantrip replacement (the Wizard's Cantrip
+                       Formulas) — its own combined flow, one POST .../rest carries the wholesale cantrips. -->
+                  <button
+                    type="button"
+                    class="cn-btn"
+                    [id]="uid + '-cantrip-swap-open'"
+                    [disabled]="!canEdit()"
+                    [attr.aria-disabled]="busy() === 'rest' || null"
+                    (click)="openCantripSwap()"
+                  >
+                    Long rest + replace a cantrip
                   </button>
                 }
               }
@@ -262,6 +282,43 @@ type Busy = 'successes' | 'failures' | 'exhaustion' | 'conditions' | 'concentrat
                   Long rest
                 </button>
                 <button type="button" class="cn-btn min-h-[44px]" (click)="cancelReprepare()">Cancel</button>
+              </div>
+            </div>
+          }
+          @if (cantripSwapOpen()) {
+            <div
+              class="mt-2 rounded-lg border border-line bg-panel-2 p-2"
+              role="group"
+              [id]="uid + '-cantrip-swap'"
+              [attr.aria-label]="'Replace a cantrip with the long rest of ' + name()"
+              tabindex="-1"
+            >
+              <p class="mt-1 text-sm text-muted">
+                Optional: {{ cantripSwapRows()[0]?.cantripSwap?.featureName ?? 'The feature' }} lets this character replace cantrips with this long rest — an optional feature whose taken-state is not recorded (the warning rides the sheet). No changes means a plain long rest.
+              </p>
+              @if (classSpellsLoading()) {
+                <p class="mt-1 text-sm text-muted">Loading the class spell list…</p>
+              } @else {
+                <cn-spell-pick-list
+                  [legend]="'Cantrips — pick ' + (cantripSwapRows()[0]?.cantrips ?? cantripDraft().length)"
+                  [options]="cantripSwapOptions()"
+                  [chosen]="cantripDraft()"
+                  [count]="cantripSwapRows()[0]?.cantrips ?? cantripDraft().length"
+                  [maxLevel]="0"
+                  (changed)="setCantripDraft($event)"
+                />
+              }
+              <div class="mt-2 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  class="cn-btn-primary min-h-[44px]"
+                  [disabled]="classSpellsLoading()"
+                  [attr.aria-disabled]="busy() === 'rest' || null"
+                  (click)="submitCantripSwap()"
+                >
+                  Long rest
+                </button>
+                <button type="button" class="cn-btn min-h-[44px]" (click)="cancelCantripSwap()">Cancel</button>
               </div>
             </div>
           }
@@ -399,6 +456,26 @@ export class TrackingBand {
   /** The stored per-class lists through the engine's migration read — the drafts' seed and the diff base. */
   protected readonly storedByClass = computed(() => storedPreparedByClassOf(this.sheet(), this.castingRowsOf()));
   protected readonly canOfferReprepare = computed(() => this.canEdit() && this.editableRows().length > 0);
+
+  /** 1.6.3 (C8.5, D45): the rows carrying the surveyed long-rest cantrip replacement (the Wizard's
+   * Cantrip Formulas) at a sufficient class level — the marker rides the derived row (absent on older
+   * snapshots, never guessed) and the class level comes from the stored build. */
+  protected readonly cantripSwapRows = computed(() =>
+    this.castingRowsOf().filter((r) => {
+      const swap = r.cantripSwap;
+      if (!swap || swap.trigger !== 'longRest') return false;
+      const entry = list(rec(this.sheet().build)['classes'])
+        .map((c) => rec(c))
+        .find((c) => str(c['classUid']) === r.classUid);
+      return entry != null && (num(entry['level']) ?? 0) >= swap.featureLevel;
+    }),
+  );
+  protected readonly cantripSwapOpen = signal(false);
+  /** The wholesale cantrips draft of the long-rest swap, seeded from the stored list. */
+  protected readonly cantripDraft = signal<string[]>([]);
+  protected readonly canOfferCantripSwap = computed(() => this.canEdit() && this.cantripSwapRows().length > 0);
+  /** The stored cantrips (a tolerant read of the build) — the draft's seed and the diff base. */
+  protected readonly storedCantrips = computed(() => list(rec(rec(this.sheet().build)['spells'])['cantrips']).map(str).filter(Boolean));
 
   /** 1.5.3: the disclosure summary's digest — the pools present, never spent state (play data the live region announces as diffs). */
   protected readonly restDigest = computed(() => {
@@ -566,7 +643,7 @@ export class TrackingBand {
     this.reprepareDrafts.set(drafts);
     this.reprepareOpen.set(true);
     afterNextRender(() => document.getElementById(`${this.uid}-reprepare`)?.focus(), { injector: this.injector });
-    void this.loadClassSpells();
+    void this.loadClassSpells(this.editableRows().map((c) => c.classUid));
   }
 
   protected cancelReprepare() {
@@ -596,11 +673,51 @@ export class TrackingBand {
     }
   }
 
-  /** The editable classes' own spell lists with levels (C7.2), stored per class uid — each class's
-   * pick-list offers its own list (D41). */
-  private async loadClassSpells() {
+  /** 1.6.3 (C8.5, D45): open the optional long-rest cantrip-swap section — the surveyed long-rest
+   * replacement (the Wizard's Cantrip Formulas). The draft starts from the stored cantrips; the
+   * offerings are the granting class's own cantrips (level 0), fetched like the re-prepare lists. */
+  protected openCantripSwap() {
+    if (!this.canOfferCantripSwap() || this.cantripSwapOpen() || this.busy()) return;
+    this.cantripDraft.set([...this.storedCantrips()]);
+    this.cantripSwapOpen.set(true);
+    afterNextRender(() => document.getElementById(`${this.uid}-cantrip-swap`)?.focus(), { injector: this.injector });
+    void this.loadClassSpells(this.cantripSwapRows().map((r) => r.classUid));
+  }
+
+  protected cancelCantripSwap() {
+    this.cantripSwapOpen.set(false);
+    afterNextRender(() => document.getElementById(`${this.uid}-cantrip-swap-open`)?.focus(), { injector: this.injector });
+  }
+
+  protected setCantripDraft(uids: string[]) {
+    this.cantripDraft.set(uids);
+  }
+
+  /** The cantrip options of the first granting class: its own list's level-0 spells. */
+  protected readonly cantripSwapOptions = computed(() => {
+    const row = this.cantripSwapRows()[0];
+    if (!row) return [];
+    return (this.classSpellsByClass()[row.classUid] ?? []).filter((s) => s.level === 0);
+  });
+
+  /** 1.6.3 (C8.5, D45): submit the long rest with the wholesale cantrips list when the draft differs
+   * from the stored list; no changes submits exactly today's `{type, revision}` (a plain long rest). */
+  protected async submitCantripSwap() {
+    if (this.busy() || !this.canEdit()) return;
+    const draft = this.cantripDraft();
+    const before = this.storedCantrips();
+    const changed = draft.length !== before.length || draft.some((uid, index) => uid !== before[index]);
+    const sent = await this.sendRest('long', undefined, changed ? draft : undefined);
+    if (sent) {
+      this.cantripSwapOpen.set(false);
+      afterNextRender(() => document.getElementById(`${this.uid}-cantrip-swap-open`)?.focus(), { injector: this.injector });
+    }
+  }
+
+  /** The classes' own spell lists with levels (C7.2), stored per class uid — each class's pick-list
+   * offers its own list (D41); the cantrip-swap offer fetches its granting class's list the same way. */
+  private async loadClassSpells(uids: string[]) {
     const campaignId = this.campaignId();
-    const uids = this.editableRows().map((c) => c.classUid);
     if (!campaignId || !uids.length) return;
     this.classSpellsLoading.set(true);
     const lists = await Promise.all(
@@ -620,7 +737,9 @@ export class TrackingBand {
     );
     const byClass: Record<string, readonly { uid: string; name: string; level: number }[]> = {};
     uids.forEach((uid, i) => (byClass[uid] = lists[i] ?? []));
-    this.classSpellsByClass.set(byClass);
+    // Merge, not replace: the re-prepare section and the cantrip-swap section fetch different class
+    // sets and must not drop each other's loaded lists.
+    this.classSpellsByClass.update((m) => ({ ...m, ...byClass }));
     this.classSpellsLoading.set(false);
   }
 
@@ -716,16 +835,18 @@ export class TrackingBand {
   /** A short or long rest (C3.4): POST .../rest; the sentence names the rest and what it recovered.
    * 1.6.2 (C7.5): an optional wholesale `prepared` list rides in the same write (D37a) and the sentence
    * says so; without it the body and the sentence are exactly today's. Resolves true when the save landed. */
-  private async sendRest(type: 'short' | 'long', preparedByClass?: Record<string, string[]>): Promise<boolean> {
+  private async sendRest(type: 'short' | 'long', preparedByClass?: Record<string, string[]>, cantrips?: string[]): Promise<boolean> {
     if (this.busy() || !this.canEdit()) return false;
     const prev = this.sheet();
     this.busy.set('rest');
     try {
-      const next = await this.api.takeRest(this.campaignId(), prev.pageId, prev.revision, type, undefined, preparedByClass);
+      const next = await this.api.takeRest(this.campaignId(), prev.pageId, prev.revision, type, undefined, preparedByClass, cantrips);
       const diff = describeRestChanges(this.name(), prev, next);
-      const sentence = preparedByClass
-        ? `${this.name()} took a ${type} rest and re-prepared.${diff ? ` ${diff}` : ''}`
-        : `${this.name()} took a ${type} rest.${diff ? ` ${diff}` : ''}`;
+      const sentence = cantrips
+        ? `${this.name()} took a ${type} rest and replaced a cantrip.${diff ? ` ${diff}` : ''}`
+        : preparedByClass
+          ? `${this.name()} took a ${type} rest and re-prepared.${diff ? ` ${diff}` : ''}`
+          : `${this.name()} took a ${type} rest.${diff ? ` ${diff}` : ''}`;
       this.saved.emit({ sheet: next, sentence });
       return true;
     } catch (err) {

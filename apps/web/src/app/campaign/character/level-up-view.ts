@@ -41,6 +41,12 @@ export interface LevelUpPlanDto {
     readonly preparedSet: boolean;
     /** The "Replace one" swap sub-step is offered (1.6.2, D39/C7.6) — the engine's offer, read tolerantly. */
     readonly knownReplace: boolean;
+    /** The cantrip replacement is offered (1.6.3, D42 as amended by D45–D47) — the engine's offer, read tolerantly. */
+    readonly cantripReplace: boolean;
+    /** D47: the offered feature's "one of the following" also lists a known/pact-spell swap. */
+    readonly cantripReplaceKnownAlternative: boolean;
+    /** The surveyed feature's name (honest provenance for the D46 wording), null when not offered. */
+    readonly cantripReplaceFeature: string | null;
   };
   readonly multiclass:
     | {
@@ -124,6 +130,9 @@ export function planOf(raw: unknown): LevelUpPlanDto {  const r = rec(raw);
       }),
       preparedSet: bool(sc['preparedSet']),
       knownReplace: bool(sc['knownReplace']),
+      cantripReplace: bool(sc['cantripReplace']),
+      cantripReplaceKnownAlternative: bool(sc['cantripReplaceKnownAlternative']),
+      cantripReplaceFeature: str(sc['cantripReplaceFeature']) || null,
     },
     multiclass: Object.keys(mc).length
       ? {
@@ -225,6 +234,9 @@ export interface WizardChoices {
   knownReplaceWith: string | null;
   preparedWhole: string[] | null;
   preparedAdds: string[];
+  /** The cantrip replacement (1.6.3, D42 as amended by D45–D47): the cantrip being replaced, and its replacement. */
+  cantripRemove: string | null;
+  cantripReplaceWith: string | null;
   invocations: string[];
   pact: string | null;
   fightingStyle: string | null;
@@ -249,6 +261,8 @@ export function emptyWizardChoices(classUid: string): WizardChoices {
     knownReplaceWith: null,
     preparedWhole: null,
     preparedAdds: [],
+    cantripRemove: null,
+    cantripReplaceWith: null,
     invocations: [],
     pact: null,
     fightingStyle: null,
@@ -280,6 +294,12 @@ export function payloadChoices(choices: WizardChoices): Record<string, unknown> 
   if (choices.asiMode === 'split' && choices.asiTwoA && choices.asiTwoB) out['asi'] = [{ ability: choices.asiTwoA, amount: 1 }, { ability: choices.asiTwoB, amount: 1 }];
   if (choices.featUid) out['feat'] = { uid: choices.featUid, ...(choices.featScores.length ? { scores: choices.featScores } : {}) };
   if (choices.cantrips.length) out['cantrips'] = choices.cantrips;
+  // The cantrip replacement (1.6.3, D42 as amended by D45–D47): the removal rides beside the adds;
+  // the replacement joins them — the same shape as the known swap above.
+  if (choices.cantripRemove) {
+    out['spellsCantripsRemove'] = [choices.cantripRemove];
+    if (choices.cantripReplaceWith) out['cantrips'] = [...((out['cantrips'] as string[] | undefined) ?? []), choices.cantripReplaceWith];
+  }
   if (choices.knownAdds.length) out['spellsKnown'] = choices.knownAdds;
   // The "Replace one" swap (1.6.2, D39/C7.6): the removal rides beside the adds; the replacement joins them.
   if (choices.knownRemove) {

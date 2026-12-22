@@ -287,6 +287,45 @@ const draftKeyOf = (pageId: string): string => `cn-lvl-${pageId}`;
                   }
                 </fieldset>
               }
+              @if (cantripReplaceOffered()) {
+                <!-- 1.6.3 (C8.5, D42 as amended by D45–D47): the cantrip replacement sub-step — the
+                     C7.6 two-select pattern. D46: the feature is a TCE optional whose taken-state is
+                     unrecorded, so the offer says so honestly. D47: where the feature's "one of the
+                     following" also lists the known swap, the two sub-steps are presented as one choice. -->
+                <fieldset class="mt-2">
+                  <legend class="text-sm text-muted">Replace one cantrip (optional{{ cantripReplaceFeature() ? ' — ' + cantripReplaceFeature() : '' }})</legend>
+                  @if (cantripReplaceKnownAlternative()) {
+                    <p class="mt-1 text-sm text-muted">
+                      {{ cantripReplaceFeature() ?? 'The feature' }} offers one of the two swaps at this level: a cantrip replacement or a known/pact-spell swap — an optional feature whose taken-state is not recorded (the warning rides the sheet).
+                    </p>
+                  }
+                  <div class="mt-1 flex flex-wrap items-end gap-x-3 gap-y-2">
+                    <label class="flex min-h-[44px] flex-col justify-center gap-1 text-sm">
+                      <span class="text-muted">Cantrip to replace</span>
+                      <select class="cn-input min-h-[44px]" [value]="choices().cantripRemove ?? ''" (change)="setCantripRemove($any($event.target).value)" aria-label="Cantrip to replace">
+                        <option value="">— none —</option>
+                        @for (uid of currentCantrips(); track uid) {
+                          <option [value]="uid">{{ spellNameOf(uid) }}</option>
+                        }
+                      </select>
+                    </label>
+                    @if (choices().cantripRemove) {
+                      <label class="flex min-h-[44px] flex-col justify-center gap-1 text-sm">
+                        <span class="text-muted">Replacement cantrip</span>
+                        <select class="cn-input min-h-[44px]" [value]="choices().cantripReplaceWith ?? ''" (change)="setCantripReplaceWith($any($event.target).value)" aria-label="Replacement cantrip">
+                          <option value="">— pick —</option>
+                          @for (s of replaceCantripOptions(); track s.uid) {
+                            <option [value]="s.uid">{{ s.name }}</option>
+                          }
+                        </select>
+                      </label>
+                    }
+                  </div>
+                  @if (choices().cantripRemove && !choices().cantripReplaceWith) {
+                    <p class="mt-1 text-sm text-muted">No replacement picked — the cantrips list loses one (the count warning rides the sheet).</p>
+                  }
+                </fieldset>
+              }
               @if (preparedWhole() != null) {
                 <fieldset class="mt-2">
                   <legend class="text-sm text-muted">Prepared spells — the whole list, {{ preparedTotal() }} (this list changes only at level-up)</legend>
@@ -534,6 +573,14 @@ export class LevelUp {
   protected readonly knownReplaceOffered = computed(() => this.plan()?.spells.knownReplace ?? false);
   /** The replacement offering: the same filtered class list, minus the spells already known. */
   protected readonly replaceOptions = computed(() => this.spellOptions(99).filter((s) => !this.currentKnown().includes(s.uid)));
+  /** 1.6.3 (C8.5, D42 as amended by D45–D47): the cantrip replacement offer — the engine plan's word. */
+  protected readonly cantripReplaceOffered = computed(() => this.plan()?.spells.cantripReplace ?? false);
+  protected readonly cantripReplaceKnownAlternative = computed(() => this.plan()?.spells.cantripReplaceKnownAlternative ?? false);
+  protected readonly cantripReplaceFeature = computed(() => this.plan()?.spells.cantripReplaceFeature ?? null);
+  /** The stored cantrips — the swap's "cantrip to replace" options (a tolerant read of the build). */
+  protected readonly currentCantrips = computed(() => list(rec(this.build()['spells'])['cantrips']).map(str).filter(Boolean));
+  /** The replacement offering: the class list's cantrips (level 0), minus the cantrips already chosen. */
+  protected readonly replaceCantripOptions = computed(() => this.spellOptions(0).filter((s) => !this.currentCantrips().includes(s.uid)));
   protected readonly preparedNeed = computed(() => (this.plan()?.spells.prepared ?? 0) - this.currentCounts().prepared);
   protected readonly preparedWhole = computed<string[] | null>(() => this.choices().preparedWhole);
   protected readonly preparedTotal = computed(() => this.plan()?.spells.prepared ?? 0);
@@ -693,6 +740,16 @@ export class LevelUp {
 
   protected setKnownReplaceWith(uid: string) {
     this.patch({ knownReplaceWith: uid || null });
+  }
+
+  /** The cantrip replacement picks (1.6.3, D42 as amended by D45–D47): changing the removed cantrip
+   * resets the replacement — the same reset-on-change as the known swap. */
+  protected setCantripRemove(uid: string) {
+    this.patch({ cantripRemove: uid || null, cantripReplaceWith: null });
+  }
+
+  protected setCantripReplaceWith(uid: string) {
+    this.patch({ cantripReplaceWith: uid || null });
   }
 
   protected addPrepared(uid: string, on: boolean) {

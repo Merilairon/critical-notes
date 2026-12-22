@@ -12,7 +12,7 @@
  */
 import type { Ruleset } from '../ruleset/index';
 import type { CharacterContent } from './content';
-import type { ProficiencyGrants, UidRef } from './types';
+import type { CantripSwapInfo, ProficiencyGrants, UidRef } from './types';
 import type { Marker, MarkerCode } from './markers';
 
 /** The six ability codes, the facet convention (`str`…`cha`). */
@@ -245,6 +245,10 @@ export interface DerivedCastingClass {
   readonly knownFixed: number | null;
   /** When the prepared/known list may change: `restLong` or at `level`-up (C-12). */
   readonly preparedChange: 'restLong' | 'level' | null;
+  /** 1.6.3 (C8.5, D45): the surveyed cantrip-replacement marker of this class — null when the ruleset
+   * does not model the rule or the class carries no surveyed feature. The tracking band's long-rest
+   * offer reads it tolerantly (stored snapshots may predate the key). */
+  readonly cantripSwap: CantripSwapInfo | null;
   readonly slots: readonly number[] | null;
   readonly pact: { readonly slots: number; readonly slotLevel: number } | null;
 }

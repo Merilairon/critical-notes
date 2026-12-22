@@ -1565,6 +1565,9 @@ export function validateBuild(build: CharacterBuild, ruleset: Ruleset, content: 
       known: p.known,
       knownFixed: p.knownFixed,
       preparedChange: p.preparedChange,
+      // 1.6.3 (C8.5, D45): the surveyed cantrip-replacement marker rides the derived row so the web's
+      // tracking band can offer the long-rest swap — gated by the ruleset flag (2024 rows never carry it).
+      cantripSwap: ruleset.character.cantripSwapAtLevel ? (classes.find((c) => c.entry.classUid === p.classUid)?.options.cantripSwap ?? null) : null,
       slots: p.slots,
       pact: p.pact,
     };

@@ -302,6 +302,9 @@ export interface CastingRow {
   readonly known: number | null;
   readonly knownFixed: number | null;
   readonly cantrips: number | null;
+  /** 1.6.3 (C8.5, D45): the surveyed cantrip-replacement marker — absent on snapshots the server
+   * predates (reads as null, never guessed). */
+  readonly cantripSwap: { trigger: string; featureName: string; featureLevel: number } | null;
 }
 
 export function castingRows(derived: unknown): CastingRow[] {
@@ -311,6 +314,7 @@ export function castingRows(derived: unknown): CastingRow[] {
     .map((c): CastingRow => {
       const r = rec(c);
       const change = r['preparedChange'];
+      const swap = rec(r['cantripSwap']);
       return {
         classUid: str(r['classUid']),
         ability: str(r['ability']),
@@ -322,6 +326,10 @@ export function castingRows(derived: unknown): CastingRow[] {
         known: num(r['known']),
         knownFixed: num(r['knownFixed']),
         cantrips: num(r['cantrips']),
+        cantripSwap:
+          swap && str(swap['trigger']) && str(swap['featureName']) && num(swap['featureLevel']) != null
+            ? { trigger: str(swap['trigger']), featureName: str(swap['featureName']), featureLevel: num(swap['featureLevel'])! }
+            : null,
       };
     })
     .filter((c) => c.classUid !== '');

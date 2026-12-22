@@ -65,6 +65,36 @@ describe('planOf', () => {
     expect(empty.spells.list).toEqual([]);
     expect(empty.subclass.required).toBe(false);
   });
+
+  it('reads the cantrip-replacement offer tolerantly (1.6.3, D42 as amended by D45–D47)', () => {
+    const offered = planOf(
+      plan({
+        spellChoice: {
+          classUid: 'class:wizard|phb',
+          cantrips: 3,
+          known: null,
+          prepared: 5,
+          newSlots: [4, 3],
+          pact: null,
+          invocations: null,
+          timing: 'restLong',
+          list: [],
+          preparedSet: false,
+          cantripReplace: true,
+          cantripReplaceKnownAlternative: true,
+          cantripReplaceFeature: 'Bardic Versatility',
+        },
+      }),
+    );
+    expect(offered.spells.cantripReplace).toBe(true);
+    expect(offered.spells.cantripReplaceKnownAlternative).toBe(true);
+    expect(offered.spells.cantripReplaceFeature).toBe('Bardic Versatility');
+    // Absent on older plan answers: reads as not offered, never guessed.
+    const absent = planOf(plan());
+    expect(absent.spells.cantripReplace).toBe(false);
+    expect(absent.spells.cantripReplaceKnownAlternative).toBe(false);
+    expect(absent.spells.cantripReplaceFeature).toBeNull();
+  });
 });
 
 describe('wizardSteps (D13: only the steps this level needs)', () => {
@@ -130,6 +160,15 @@ describe('payloadChoices (exactly the fields the plan asked for)', () => {
     const set = payloadChoices({ ...emptyWizardChoices('c'), preparedWhole: ['spell:a|phb'], preparedAdds: ['spell:b|phb'] });
     expect(set['spellsPreparedSet']).toEqual(['spell:a|phb']);
     expect(set['spellsPrepared']).toBeUndefined();
+  });
+  it('the cantrip replacement rides beside the cantrips adds (1.6.3, D42 as amended by D45–D47)', () => {
+    const swap = payloadChoices({ ...emptyWizardChoices('c'), cantrips: ['spell:c|phb'], cantripRemove: 'spell:a|phb', cantripReplaceWith: 'spell:b|phb' });
+    expect(swap['spellsCantripsRemove']).toEqual(['spell:a|phb']);
+    expect(swap['cantrips']).toEqual(['spell:c|phb', 'spell:b|phb']);
+    // A removal without a replacement sends only the removal (the count warning rides the sheet).
+    const bare = payloadChoices({ ...emptyWizardChoices('c'), cantripRemove: 'spell:a|phb' });
+    expect(bare['spellsCantripsRemove']).toEqual(['spell:a|phb']);
+    expect(bare['cantrips']).toBeUndefined();
   });
 });
 
