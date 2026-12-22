@@ -397,7 +397,7 @@ export const engineFiles: RawDataFile[] = [
         'Deep Sigil': { class: [{ name: 'Bladeslinger', source: 'TST' }] },
         'Tidal Ward': { class: [{ name: 'Riverwarden', source: 'TST' }] },
         'Ember Mark': { class: [{ name: 'Tidecaller', source: 'TST' }] },
-        'Mist Veil': { class: [{ name: 'Tidecaller', source: 'TST' }, { name: 'Verselist', source: 'TST' }] },
+        'Mist Veil': { class: [{ name: 'Tidecaller', source: 'TST' }, { name: 'Verselist', source: 'TST' }, { name: 'Longform', source: 'TST' }] },
         'Codex Bolt': { class: [{ name: 'Scriptorium', source: 'TST' }] },
         'Margin Note': { class: [{ name: 'Scriptorium', source: 'TST' }] },
         'Errata': { class: [{ name: 'Scriptorium', source: 'TST' }] },

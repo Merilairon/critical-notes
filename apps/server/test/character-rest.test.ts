@@ -605,3 +605,93 @@ describe('the per-class re-prepare on a multiclass character (1.6.3, D41 merge s
     expect(warnings.some((w) => w.code === 'spell-prepared-legacy-map' && w.message.includes('the per-class lists win'))).toBe(true);
   });
 });
+
+describe('the 2014 cantrip replacement routes (1.6.3, C8.5, D42 as amended by D45–D47)', () => {
+  /** A level-1 Longform (the surveyed long-rest trigger at 3) / Verselist (the D47 versatility at 4). */
+  const longformBuild = () =>
+    build({
+      baseAbilities: { str: 8, dex: 14, con: 15, int: 16, wis: 10, cha: 8 },
+      classes: [{ classUid: uid.longform, level: 1 }],
+      spells: { cantrips: [uid.spell.gust, uid.spell.spark], known: [], prepared: [] },
+    });
+  const verselistBuild = () =>
+    build({
+      baseAbilities: { str: 8, dex: 14, con: 15, int: 10, wis: 12, cha: 16 },
+      classes: [{ classUid: uid.verselist, level: 1 }],
+      spells: { cantrips: [uid.spell.gust, uid.spell.spark], known: [uid.spell.riverLance, uid.spell.flare], prepared: [] },
+    });
+
+  /** Creates the character and levels it to `targetLevel` through the level-up route. */
+  const createLeveled = async (title: string, classUid: string, makeBuild: () => Record<string, unknown>, targetLevel: number): Promise<string> => {
+    const created = await dm.post(`${base()}/characters`, { title, build: makeBuild() });
+    expect(created.status).toBe(201);
+    const id = created.body.page.id as string;
+    let revision = (await gmSheet(id))!.revision as number;
+    for (let level = 2; level <= targetLevel; level++) {
+      const applied = await dm.post(`${base()}/pages/${id}/level-up`, { revision, choices: { classUid, hp: { method: 'average' } } });
+      expect(applied.status).toBe(200);
+      revision = applied.body.sheet.revision as number;
+    }
+    return id;
+  };
+
+  it('the long rest stores a wholesale cantrips list with the D46 warning riding (D45)', async () => {
+    const id = await createLeveled('Longform Adept', uid.longform, longformBuild, 3);
+    const revision = (await gmSheet(id))!.revision as number;
+    const res = await dm.post(restPath(id), { type: 'long', revision, cantrips: [uid.spell.spark, uid.spell.mistVeil] });
+    expect(res.status).toBe(200);
+    expect((res.body.sheet.build as { spells: { cantrips: string[] } }).spells.cantrips).toEqual([uid.spell.spark, uid.spell.mistVeil]);
+    const warnings = (res.body.sheet.derived as { warnings: { code: string }[] }).warnings;
+    expect(warnings.some((w) => w.code === 'spell-cantrip-swap-optional')).toBe(true);
+    // Persisted.
+    const stored = (await gmSheet(id))!;
+    expect((stored.build as { spells: { cantrips: string[] } }).spells.cantrips).toEqual([uid.spell.spark, uid.spell.mistVeil]);
+  });
+
+  it('the long-rest cantrip write refuses a short rest, a class below the feature, a non-granting class, 2024, and a stale revision', async () => {
+    const id = await createLeveled('Longform Initiate', uid.longform, longformBuild, 2); // below the feature's level 3
+    const revision = (await gmSheet(id))!.revision as number;
+    // A short rest never changes spell lists.
+    expect((await dm.post(restPath(id), { type: 'short', revision, cantrips: [uid.spell.gust] })).status).toBe(400);
+    // Level 2 is below the feature's level 3.
+    expect((await dm.post(restPath(id), { type: 'long', revision, cantrips: [uid.spell.gust] })).status).toBe(400);
+    // The party's Bladeslinger carries no surveyed feature.
+    const charRevision = (await gmSheet(charId))!.revision as number;
+    expect((await dm.post(restPath(charId), { type: 'long', revision: charRevision, cantrips: [uid.spell.gust] })).status).toBe(400);
+    // The 2024 ruleset does not model the rule.
+    const modernRevision = (await gmSheet(modernCharId, modernId))!.revision as number;
+    expect(
+      (await dm.post(`/api/campaigns/${modernId}/pages/${modernCharId}/rest`, { type: 'long', revision: modernRevision, cantrips: [uid.spell.gust] })).status,
+    ).toBe(400);
+    // A stale revision stays the 409 with the current sheet.
+    const stale = await dm.post(restPath(id), { type: 'long', revision: 1, cantrips: [uid.spell.gust] });
+    expect(stale.status).toBe(409);
+    expect(stale.body.details.current).toBeDefined();
+  });
+
+  it('the level-up route applies the cantrip swap at an ASI level and refuses it elsewhere', async () => {
+    const id = await createLeveled('Verselist Adept', uid.verselist, verselistBuild, 3);
+    // The preview offers the swap at 3 → 4 (an ASI level at the feature's level).
+    const plan = await dm.post(`${base()}/pages/${id}/level-up/preview`, { classUid: uid.verselist });
+    expect(plan.status).toBe(200);
+    expect(plan.body.plan.spellChoice.cantripReplace).toBe(true);
+    expect(plan.body.plan.spellChoice.cantripReplaceKnownAlternative).toBe(true);
+    // The apply stores the swapped list with the D46 warning riding.
+    const revision = (await gmSheet(id))!.revision as number;
+    const applied = await dm.post(`${base()}/pages/${id}/level-up`, {
+      revision,
+      choices: { classUid: uid.verselist, hp: { method: 'average' }, spellsCantripsRemove: [uid.spell.gust], cantrips: [uid.spell.mistVeil] },
+    });
+    expect(applied.status).toBe(200);
+    expect((applied.body.sheet.build as { spells: { cantrips: string[] } }).spells.cantrips).toEqual([uid.spell.spark, uid.spell.mistVeil]);
+    const warnings = (applied.body.sheet.derived as { warnings: { code: string }[] }).warnings;
+    expect(warnings.some((w) => w.code === 'spell-cantrip-swap-optional')).toBe(true);
+    // The next level (4 → 5) is not an ASI level: the same write is refused.
+    const nextRevision = applied.body.sheet.revision as number;
+    const refused = await dm.post(`${base()}/pages/${id}/level-up`, {
+      revision: nextRevision,
+      choices: { classUid: uid.verselist, hp: { method: 'average' }, spellsCantripsRemove: [uid.spell.spark] },
+    });
+    expect(refused.status).toBe(400);
+  });
+});

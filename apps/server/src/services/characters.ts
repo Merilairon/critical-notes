@@ -802,12 +802,15 @@ export class CharacterService {
    * per-class gate (perClassReprepare); classes not sent keep their stored lists. The legacy flat
    * list is refused for a build that already stores per-class lists (the flat write would be ignored
    * — an honest 400, not a silent no-op).
+   * 1.6.3 (D45): a long rest may also carry a wholesale `cantrips` list — the surveyed long-rest
+   * cantrip replacement (the Wizard's Cantrip Formulas), gated on the class-data marker through the
+   * campaign's policy; the D46 optional-feature warning rides the re-derived snapshot.
    */
   rest(
     campaignId: string,
     viewer: Viewer,
     pageId: string,
-    input: { revision: number; type: 'short' | 'long'; prepared?: string[]; preparedByClass?: Record<string, string[]> },
+    input: { revision: number; type: 'short' | 'long'; prepared?: string[]; preparedByClass?: Record<string, string[]>; cantrips?: string[] },
     ctx: WriteContext,
     policy: CampaignPolicy,
   ): { sheet: CharacterSheetDto; reprepare: 'none' | 'allowed' | 'warned' } {
@@ -869,6 +872,56 @@ export class CharacterService {
         build = validation.sheet.build as unknown as CharacterSheetPayload['build'];
         derived = validation.sheet.derived as unknown as CharacterSheetPayload['derived'];
       }
+    }
+
+    // 1.6.3 (D45): a long rest may carry a wholesale cantrips list — the surveyed long-rest cantrip
+    // replacement (the Wizard's Cantrip Formulas). The gate reads the class data through the campaign's
+    // policy like every character read: the ruleset models the rule, and a build class carries the
+    // surveyed feature at a sufficient level. A short rest or a character without the feature is an
+    // honest 400, never a silent no-op.
+    if (input.cantrips != null) {
+      if (input.type !== 'long') {
+        throw badRequest('A short rest never changes spell lists; replace a cantrip on a long rest', [
+          { code: 'invalid-field', field: 'cantrips', message: 'cantrips are only accepted with a long rest' },
+        ]);
+      }
+      const content = this.contentFor(policy);
+      const current = build as unknown as CharacterBuild;
+      const entries = Array.isArray(current.classes) ? current.classes : [];
+      let featureName: string | null = null;
+      for (const entry of entries) {
+        const entity = content.classes.find((e) => e.uid === entry.classUid);
+        if (!entity) continue;
+        const swap = readClass(entity, content, ruleset).cantripSwap;
+        const level = typeof entry.level === 'number' ? entry.level : 0;
+        if (swap != null && swap.trigger === 'longRest' && level >= swap.featureLevel) {
+          featureName = swap.featureName;
+          break;
+        }
+      }
+      if (!ruleset.character.cantripSwapAtLevel || featureName == null) {
+        throw badRequest('No class of this character replaces a cantrip at a long rest', [
+          { code: 'invalid-field', field: 'cantrips', message: 'no long-rest cantrip replacement for this character' },
+        ]);
+      }
+      const validation = validateBuild(
+        { ...current, spells: { ...current.spells, cantrips: [...new Set(input.cantrips.filter((u): u is string => typeof u === 'string'))] } },
+        ruleset,
+        content,
+      );
+      if (validation.errors.length) throw buildErrors(validation.errors);
+      // D46: the optional feature's taken-state is unrecorded — the honest warning rides the re-derived
+      // snapshot like every apply-time finding (D11).
+      const rideWarnings = [
+        ...validation.warnings,
+        {
+          code: 'spell-cantrip-swap-optional',
+          message: `${featureName} is a TCE optional feature and the build records no taken-state; the swap was applied on the offer's honesty`,
+          field: 'spells.cantrips',
+        },
+      ];
+      build = validation.sheet.build as unknown as CharacterSheetPayload['build'];
+      derived = { ...validation.sheet.derived, warnings: rideWarnings } as unknown as CharacterSheetPayload['derived'];
     }
 
     const next = applyRest(this.restView({ ...payload, build, derived }, policy), input.type, ruleset.character);

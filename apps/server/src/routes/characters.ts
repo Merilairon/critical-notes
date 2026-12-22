@@ -155,6 +155,8 @@ const levelUpChoicesInput = z.object({
     .optional(),
   asi: z.array(z.object({ ability: z.string().max(10), amount: z.number().int().min(-10).max(10) })).max(6).optional(),
   cantrips: z.array(z.string().max(300)).max(20).optional(),
+  /** The cantrip replacement (1.6.3, D42 as amended by D45–D47): one uid, the cantrip being replaced (the engine gates it). */
+  spellsCantripsRemove: z.array(z.string().max(300)).max(1).optional(),
   spellsKnown: z.array(z.string().max(300)).max(100).optional(),
   /** The "Replace one" swap (1.6.2, D39/C7.6): one uid, the known spell being replaced (the engine gates it). */
   spellsKnownRemove: z.array(z.string().max(300)).max(1).optional(),
@@ -181,6 +183,10 @@ const restInput = z.object({
     .record(z.string().max(300), z.array(z.string().max(300)).max(100))
     .refine((r) => Object.keys(r).length >= 1 && Object.keys(r).length <= 20, 'one to twenty class lists')
     .optional(),
+  /** 1.6.3 (D45): a long rest may carry an optional wholesale `cantrips` list — the surveyed long-rest
+   * cantrip replacement (the Wizard's Cantrip Formulas) rides the same transaction, gated by the engine's
+   * class-data marker; a short rest refuses it (400). */
+  cantrips: z.array(z.string().max(300)).max(20).optional(),
 });
 
 /** 1.6.3 (D41/OD3): the standalone re-prepare — wholesale per-class prepared lists under the shared
