@@ -643,12 +643,18 @@ export const GOLDEN_2024: readonly GoldenCharacter[] = [
           'spell:sacred flame|xphb', 'spell:guidance|xphb', 'spell:light|xphb', 'spell:thaumaturgy|xphb',
           'spell:fire bolt|xphb', 'spell:mage hand|xphb', 'spell:ray of frost|xphb', 'spell:prestidigitation|xphb',
         ],
-        prepared: [
-          'spell:guiding bolt|xphb', 'spell:healing word|xphb', 'spell:sanctuary|xphb', 'spell:shield of faith|xphb',
-          'spell:cure wounds|xphb', 'spell:command|xphb', 'spell:spiritual weapon|xphb', 'spell:dispel magic|xphb', 'spell:spirit guardians|xphb',
-          'spell:magic missile|xphb', 'spell:shield|xphb', 'spell:sleep|xphb', 'spell:detect magic|xphb',
-          'spell:mage armor|xphb', 'spell:misty step|xphb', 'spell:invisibility|xphb', 'spell:web|xphb', 'spell:counterspell|xphb',
-        ],
+        // Per-class prepared lists since 1.6.3 (D41): the cleric owns its 9, the wizard its 9 —
+        // the D38-era flat list (sized to the summed 18) is the legacy shape this fixture migrated from.
+        preparedByClass: {
+          'class:cleric|xphb': [
+            'spell:guiding bolt|xphb', 'spell:healing word|xphb', 'spell:sanctuary|xphb', 'spell:shield of faith|xphb',
+            'spell:cure wounds|xphb', 'spell:command|xphb', 'spell:spiritual weapon|xphb', 'spell:dispel magic|xphb', 'spell:spirit guardians|xphb',
+          ],
+          'class:wizard|xphb': [
+            'spell:magic missile|xphb', 'spell:shield|xphb', 'spell:sleep|xphb', 'spell:detect magic|xphb',
+            'spell:mage armor|xphb', 'spell:misty step|xphb', 'spell:invisibility|xphb', 'spell:web|xphb', 'spell:counterspell|xphb',
+          ],
+        },
       },
     },
     walk: {
@@ -713,12 +719,20 @@ export const GOLDEN_2024: readonly GoldenCharacter[] = [
       hpMethod: [...avg(2, 5, 'class:ranger|xphb'), ...avg(6, 9, 'class:sorcerer|xphb')],
       spells: {
         cantrips: ['spell:acid splash|xphb', 'spell:dancing lights|xphb', 'spell:fire bolt|xphb', 'spell:light|xphb', 'spell:ray of frost|xphb'],
-        prepared: [
-          'spell:cure wounds|xphb', "spell:hunter's mark|xphb", 'spell:entangle|xphb', 'spell:faerie fire|xphb',
-          'spell:goodberry|xphb', 'spell:speak with animals|xphb',
-          'spell:burning hands|xphb', 'spell:magic missile|xphb', 'spell:shield|xphb', 'spell:sleep|xphb',
-          'spell:charm person|xphb', 'spell:mage armor|xphb', 'spell:misty step|xphb',
-        ],
+        // Per-class prepared lists since 1.6.3 (D41): the ranger owns its 6 (restLong), the sorcerer
+        // its 7 (level-locked) — the D38-era flat list (sized to the summed 13) is the legacy shape
+        // this fixture migrated from. Mixed timing now needs no compromise: each list follows its
+        // own class's timing, so spell-timing-mixed no longer rides this build.
+        preparedByClass: {
+          'class:ranger|xphb': [
+            'spell:cure wounds|xphb', "spell:hunter's mark|xphb", 'spell:entangle|xphb', 'spell:faerie fire|xphb',
+            'spell:goodberry|xphb', 'spell:speak with animals|xphb',
+          ],
+          'class:sorcerer|xphb': [
+            'spell:burning hands|xphb', 'spell:magic missile|xphb', 'spell:shield|xphb', 'spell:sleep|xphb',
+            'spell:charm person|xphb', 'spell:mage armor|xphb', 'spell:misty step|xphb',
+          ],
+        },
       },
     },
     walk: {
@@ -758,7 +772,7 @@ export const GOLDEN_2024: readonly GoldenCharacter[] = [
         { name: 'Hunter', level: 3 },
         { name: 'Wild Magic Sorcery', level: 3 },
       ],
-      expectedWarnings: ['asi-unrecorded', 'by-hand', 'weapon-mastery', 'spell-timing-mixed'],
+      expectedWarnings: ['asi-unrecorded', 'by-hand', 'weapon-mastery'],
     },
   },
   {

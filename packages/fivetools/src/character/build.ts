@@ -83,7 +83,9 @@ export type RuleWarningCode =
   | 'spell-prepared-missing' // §7.2: prepared below count, with the timing that governs the fix
   | 'spellbook-missing' // §7.2: a fixed known count (the wizard's spellbook) with spells not recorded
   | 'spell-prepared-not-in-book' // §7.2/1.6.2: a prepared spell outside the recorded spellbook (knownFixed caster)
-  | 'spell-timing-mixed' // §7.2/1.6.2 (D38): prepared casters mix change timings; one shared list serves them all
+  | 'spell-timing-mixed' // §7.2/1.6.2 (D38): prepared casters mix change timings; one shared list serves them all — legacy flat-list builds only since 1.6.3 (D41)
+  | 'spell-prepared-legacy-map' // §7.2/1.6.3 (D41): a legacy flat prepared list is read through the migration rule (multiclass maps to the first prepared-casting class), or a flat list is stored beside the per-class map
+  | 'spell-prepared-class-unknown' // §7.2/1.6.3 (D41): a per-class prepared list is keyed by a class uid that is not a prepared-casting class of the build
   | 'spell-not-on-list' // §7.2: a chosen spell no class of the build may take
   | 'spell-level-unavailable' // §7.2: a chosen spell above the build's highest slot
   | 'fighting-style-unoffered' // §8/C-8: a fighting style no gained feature offers
@@ -123,6 +125,11 @@ export interface BuildSpells {
   readonly cantrips?: readonly string[];
   readonly known?: readonly string[];
   readonly prepared?: readonly string[];
+  /** Per-class prepared lists (1.6.3, D41): each prepared-casting class owns its list, keyed by class
+   *  uid. The flat `prepared` above is the legacy read — a stored flat list is migrated on read
+   *  (validate.ts): a single prepared-casting class inherits it, a multiclass flat list maps to the
+   *  first prepared-casting class with an honest warning. New writes travel in this map. */
+  readonly preparedByClass?: Readonly<Record<string, readonly string[]>>;
   readonly pact?: string | null;
   readonly invocations?: readonly string[];
   readonly fightingStyle?: string;
@@ -230,6 +237,9 @@ export interface DerivedCastingClass {
   readonly attackBonus: string;
   readonly cantrips: number | null;
   readonly prepared: number | null;
+  /** The class's own prepared list after the migration read (1.6.3, D41): the uids `build.spells`
+   *  stores for this class — from `preparedByClass`, or inherited from the legacy flat list. */
+  readonly preparedUids: readonly string[];
   readonly known: number | null;
   /** Wizard-style fixed known count (the spellbook), cumulative to the class level. */
   readonly knownFixed: number | null;

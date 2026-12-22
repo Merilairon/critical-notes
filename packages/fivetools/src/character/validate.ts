@@ -891,8 +891,6 @@ export function validateBuild(build: CharacterBuild, ruleset: Ruleset, content: 
   let cantripCount = 0;
   let knownTotal = 0;
   let hasKnown = false;
-  let preparedTotal = 0;
-  let hasPrepared = false;
   const grantedNames = new Set<string>();
   const grantedSpells: DerivedGrantedSpell[] = [];
   const collectGranted = (additional: AdditionalSpells | null, atLevel: number, from: DerivedGrantedSpell['from']): void => {
@@ -927,10 +925,6 @@ export function validateBuild(build: CharacterBuild, ruleset: Ruleset, content: 
     if (counts.known != null) {
       hasKnown = true;
       knownTotal += counts.known;
-    }
-    if (counts.prepared != null) {
-      hasPrepared = true;
-      preparedTotal += counts.prepared;
     }
     collectGranted(c.options.additionalSpells, c.entry.level, 'class');
     if (c.subclass) collectGranted(c.subclass.additionalSpells, c.entry.level, 'subclass');
@@ -968,22 +962,75 @@ export function validateBuild(build: CharacterBuild, ruleset: Ruleset, content: 
     }
   }
 
-  // 1.6.2 (D38): a build whose prepared casters mix change timings carries a standing honest marker —
-  // one shared prepared list serves them all, and a re-prepare edits it for every class (the shared
-  // gate's 'warned' state; every write path stays warn-only, D11).
-  if (reprepareGate(spellcasting.map((s) => ({ prepared: s.prepared, preparedChange: s.preparedChange }))) === 'warned') {
+  // The chosen spell lists (§7.2): uids must resolve (error), membership and counts warn.
+  const spellsBlock = safeBuild.spells ?? {};
+  const chosenCantrips = (Array.isArray(spellsBlock.cantrips) ? spellsBlock.cantrips : []).filter(isStr);
+  const chosenKnown = (Array.isArray(spellsBlock.known) ? spellsBlock.known : []).filter(isStr);
+  const flatPrepared = (Array.isArray(spellsBlock.prepared) ? spellsBlock.prepared : []).filter(isStr);
+
+  // 1.6.3 (D41): per-class prepared lists. `preparedByClass` is the new truth — each prepared-casting
+  // class owns its list, keyed by class uid. A legacy flat `prepared` list reads through the migration
+  // rule: a single prepared-casting class inherits it silently; a multiclass flat list maps to the
+  // FIRST prepared-casting class with an honest warning. The read answers per class, so every list is
+  // validated against its own class's count and change timing.
+  const preparedCasters = spellcasting.filter((s) => s.prepared != null);
+  const classNameOf = (classUid: string): string => classes.find((c) => c.entry.classUid === classUid)?.options.name ?? classUid;
+  const mapRaw = spellsBlock.preparedByClass;
+  const mapEntries: [string, string[]][] =
+    mapRaw != null && typeof mapRaw === 'object' && !Array.isArray(mapRaw)
+      ? Object.entries(mapRaw as Record<string, unknown>).map(([k, v]) => [k, (Array.isArray(v) ? v : []).filter(isStr)])
+      : [];
+  const hasMap = mapEntries.length > 0;
+  /** classUid → the class's own prepared uids after the migration read. */
+  const preparedLists = new Map<string, string[]>();
+  if (hasMap) {
+    for (const caster of preparedCasters) {
+      preparedLists.set(caster.classUid, mapEntries.find(([k]) => k === caster.classUid)?.[1] ?? []);
+    }
+    for (const [k] of mapEntries) {
+      if (!preparedCasters.some((c) => c.classUid === k)) {
+        pushWarning(warnings, {
+          code: 'spell-prepared-class-unknown',
+          message: `${classNameOf(k)} is not a prepared-casting class of this build; its prepared list is not counted`,
+          field: `spells.preparedByClass.${k}`,
+        });
+      }
+    }
+    if (flatPrepared.length) {
+      pushWarning(warnings, {
+        code: 'spell-prepared-legacy-map',
+        message: 'a shared prepared list is stored beside the per-class lists; the per-class lists win',
+        field: 'spells.prepared',
+      });
+    }
+  } else if (flatPrepared.length && preparedCasters.length === 1) {
+    // The migration rule's silent leg: one prepared-casting class inherits the stored flat list.
+    preparedLists.set(preparedCasters[0]!.classUid, flatPrepared);
+  } else if (flatPrepared.length && preparedCasters.length > 1) {
+    preparedLists.set(preparedCasters[0]!.classUid, flatPrepared);
+    pushWarning(warnings, {
+      code: 'spell-prepared-legacy-map',
+      message: `the shared prepared list is read as ${classNameOf(preparedCasters[0]!.classUid)}'s own list (per-class lists since 1.6.3); the other classes' lists read empty`,
+      field: 'spells.prepared',
+    });
+  }
+  /** Every stored prepared uid — membership and unknown-uid checks cover all of them, including a
+   *  flat list stored beside a map (its uids are not counted, but they are still checked). */
+  const chosenPrepared = hasMap ? [...new Set([...mapEntries.flatMap(([, v]) => v), ...flatPrepared])] : flatPrepared;
+  /** The field a per-class finding points at: the storage the list actually lives in. */
+  const preparedFieldOf = (classUid: string): string => (hasMap ? `spells.preparedByClass.${classUid}` : 'spells.prepared');
+
+  // 1.6.2 (D38) / 1.6.3 (D41): the mixed-timing marker belongs to legacy flat-list builds only — one
+  // shared list serves them all, and a re-prepare edits it for every class (the shared gate's 'warned'
+  // state; every write path stays warn-only, D11). A build that stores per-class lists gates each list
+  // by its own class's timing and never carries the compromise.
+  if (!hasMap && reprepareGate(spellcasting.map((s) => ({ prepared: s.prepared, preparedChange: s.preparedChange }))) === 'warned') {
     pushWarning(warnings, {
       code: 'spell-timing-mixed',
       message: 'prepared lists mix change timings (some re-prepare on a long rest, others change only on level-up); one shared list serves them all',
       field: 'spells.prepared',
     });
   }
-
-  // The chosen spell lists (§7.2): uids must resolve (error), membership and counts warn.
-  const spellsBlock = safeBuild.spells ?? {};
-  const chosenCantrips = (Array.isArray(spellsBlock.cantrips) ? spellsBlock.cantrips : []).filter(isStr);
-  const chosenKnown = (Array.isArray(spellsBlock.known) ? spellsBlock.known : []).filter(isStr);
-  const chosenPrepared = (Array.isArray(spellsBlock.prepared) ? spellsBlock.prepared : []).filter(isStr);
   const classUids = new Set(classes.map((c) => c.entry.classUid));
   const maxSlotLevel = slots.reduce((max, count, i) => (count > 0 ? i + 1 : max), 0);
   const pactSlotLevel = pact?.slotLevel ?? 0;
@@ -1005,7 +1052,12 @@ export function validateBuild(build: CharacterBuild, ruleset: Ruleset, content: 
   };
   for (const uid of chosenCantrips) checkSpell(uid, 'spells.cantrips');
   for (const uid of chosenKnown) checkSpell(uid, 'spells.known');
-  for (const uid of chosenPrepared) checkSpell(uid, 'spells.prepared');
+  for (const uid of chosenPrepared) {
+    // A per-class list's membership finding points at the class that owns the uid (the first map
+    // entry carrying it); a legacy flat list's findings keep the flat field.
+    const owner = hasMap ? mapEntries.find(([, v]) => v.includes(uid))?.[0] : undefined;
+    checkSpell(uid, owner != null ? `spells.preparedByClass.${owner}` : 'spells.prepared');
+  }
   if (chosenCantrips.length > cantripCount) {
     pushWarning(warnings, { code: 'cantrip-over', message: `${chosenCantrips.length} cantrips chosen, ${cantripCount} granted`, field: 'spells.cantrips' });
   }
@@ -1021,38 +1073,42 @@ export function validateBuild(build: CharacterBuild, ruleset: Ruleset, content: 
   if (knownFixedTotal > chosenKnown.length) {
     pushWarning(warnings, { code: 'spellbook-missing', message: `the spellbook holds ${knownFixedTotal} spells; ${chosenKnown.length} are recorded`, field: 'spells.known' });
   }
-  // 1.6.2 (C7.1): a spellbook caster prepares only from the recorded book. When the book IS
-  // recorded, a prepared uid outside it warns; an unrecorded book is already spellbook-missing's
-  // honest gap — no per-spell double report on top of it.
-  if (knownFixedTotal > 0 && chosenKnown.length > 0) {
+  // 1.6.2 (C7.1) / 1.6.3 (D41): a spellbook caster prepares only from the recorded book, checked
+  // against ITS OWN prepared list. When the book IS recorded, a prepared uid outside it warns; an
+  // unrecorded book is already spellbook-missing's honest gap — no per-spell double report on top
+  // of it (the golden wizards record no book and must not carry N extra warnings).
+  if (chosenKnown.length > 0) {
     const inBook = new Set(chosenKnown);
-    for (const uid of chosenPrepared) {
-      if (inBook.has(uid)) continue;
-      const entity = content.spells.find((s) => s.uid === uid);
-      if (!entity) continue; // unknown uids are checkSpell's error, not this warning
-      pushWarning(warnings, {
-        code: 'spell-prepared-not-in-book',
-        message: `${readSpell(entity).name} is prepared but not in the recorded spellbook`,
-        field: 'spells.prepared',
-      });
+    for (const caster of spellcasting.filter((s) => (s.knownFixed ?? 0) > 0)) {
+      for (const uid of preparedLists.get(caster.classUid) ?? []) {
+        if (inBook.has(uid)) continue;
+        const entity = content.spells.find((s) => s.uid === uid);
+        if (!entity) continue; // unknown uids are checkSpell's error, not this warning
+        pushWarning(warnings, {
+          code: 'spell-prepared-not-in-book',
+          message: `${readSpell(entity).name} is prepared but not in the recorded spellbook`,
+          field: preparedFieldOf(caster.classUid),
+        });
+      }
     }
   }
-  if (hasPrepared && chosenPrepared.length > preparedTotal) {
-    pushWarning(warnings, { code: 'spell-prepared-over', message: `${chosenPrepared.length} spells prepared, ${preparedTotal} granted`, field: 'spells.prepared' });
-  }
-  if (hasPrepared && chosenPrepared.length < preparedTotal) {
-    // The advice follows the affected casters' own change timing (C-12), not the ruleset default.
-    const changes = new Set(spellcasting.filter((s) => s.prepared != null).map((s) => s.preparedChange));
-    const advice = changes.has('level')
-      ? changes.has('restLong')
-        ? 'some lists change only on level-up, others on a long rest'
-        : 'the list changes only on level-up'
-      : 're-prepare on a long rest';
-    pushWarning(warnings, {
-      code: 'spell-prepared-missing',
-      message: `${preparedTotal - chosenPrepared.length} prepared-spell choices missing (${advice})`,
-      field: 'spells.prepared',
-    });
+  // 1.6.3 (D41): prepared counts are per class — each list is validated against the count of the
+  // class that owns it, and the missing-warning's advice follows that class's own change timing
+  // (C-12), not a summed total.
+  for (const caster of preparedCasters) {
+    const list = preparedLists.get(caster.classUid) ?? [];
+    const field = preparedFieldOf(caster.classUid);
+    const name = classNameOf(caster.classUid);
+    if (list.length > caster.prepared!) {
+      pushWarning(warnings, { code: 'spell-prepared-over', message: `${name}: ${list.length} spells prepared, ${caster.prepared} granted`, field });
+    } else if (list.length < caster.prepared!) {
+      const advice = caster.preparedChange === 'level' ? 'the list changes only on level-up' : 're-prepare on a long rest';
+      pushWarning(warnings, {
+        code: 'spell-prepared-missing',
+        message: `${name}: ${caster.prepared! - list.length} prepared-spell choices missing (${advice})`,
+        field,
+      });
+    }
   }
 
   // Fighting style, invocations and the pact (§8/C-8, §7.1): offers come from the gained features'
@@ -1496,6 +1552,7 @@ export function validateBuild(build: CharacterBuild, ruleset: Ruleset, content: 
       attackBonus: p.attackBonus != null ? signedNumber(p.attackBonus) : '',
       cantrips: p.cantrips,
       prepared: p.prepared,
+      preparedUids: preparedLists.get(p.classUid) ?? [],
       known: p.known,
       knownFixed: p.knownFixed,
       preparedChange: p.preparedChange,

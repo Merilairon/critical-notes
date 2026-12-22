@@ -116,6 +116,10 @@ export const sheetBuildSchema = tree({
     cantrips: uidList(20),
     known: uidList(100),
     prepared: uidList(100),
+    /** Per-class prepared lists (1.6.3, D41): class uid → that class's own prepared uids. Additive and
+     *  optional — stored flat `prepared` lists keep parsing and read through the engine's migration
+     *  rule; no migration, no SHEET_VERSION bump. */
+    preparedByClass: z.record(uid, z.array(uid).max(100)).optional(),
     pact: uid.nullable().optional(),
     invocations: uidList(20),
     fightingStyle: z.string().max(100).optional(),

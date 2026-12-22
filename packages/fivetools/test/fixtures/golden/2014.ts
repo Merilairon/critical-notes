@@ -557,12 +557,18 @@ export const GOLDEN_2014: readonly GoldenCharacter[] = [
           'spell:sacred flame|phb', 'spell:guidance|phb', 'spell:light|phb', 'spell:thaumaturgy|phb',
           'spell:fire bolt|phb', 'spell:mage hand|phb', 'spell:ray of frost|phb', 'spell:shocking grasp|phb',
         ],
-        prepared: [
-          'spell:guiding bolt|phb', 'spell:healing word|phb', 'spell:sanctuary|phb', 'spell:shield of faith|phb',
-          'spell:cure wounds|phb', 'spell:spiritual weapon|phb', 'spell:hold person|phb', 'spell:dispel magic|phb',
-          'spell:magic missile|phb', 'spell:shield|phb', 'spell:sleep|phb', 'spell:detect magic|phb',
-          'spell:mage armor|phb', 'spell:misty step|phb', 'spell:invisibility|phb',
-        ],
+        // Per-class prepared lists since 1.6.3 (D41): the cleric owns its 8, the wizard its 7 —
+        // the D38-era flat list (sized to the summed 15) is the legacy shape this fixture migrated from.
+        preparedByClass: {
+          'class:cleric|phb': [
+            'spell:guiding bolt|phb', 'spell:healing word|phb', 'spell:sanctuary|phb', 'spell:shield of faith|phb',
+            'spell:cure wounds|phb', 'spell:spiritual weapon|phb', 'spell:hold person|phb', 'spell:dispel magic|phb',
+          ],
+          'class:wizard|phb': [
+            'spell:magic missile|phb', 'spell:shield|phb', 'spell:sleep|phb', 'spell:detect magic|phb',
+            'spell:mage armor|phb', 'spell:misty step|phb', 'spell:invisibility|phb',
+          ],
+        },
       },
     },
     walk: {

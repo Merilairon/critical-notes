@@ -49,7 +49,8 @@ const FORBIDDEN_WARNING_CODES: readonly string[] = [
   'origin-feat-level', 'subclass-missing', 'subclass-early', 'multiclass-prerequisite', 'multiclass-prerequisite-unknown',
   'extra-attack-stack', 'ac-formula-stack', 'hp-method-missing', 'skill-over', 'skill-offer',
   'expertise-without-proficiency', 'language-over', 'language-unknown', 'tool-over', 'cantrip-over', 'spell-known-over',
-  'spell-known-missing', 'spell-prepared-over', 'spell-prepared-missing', 'spell-prepared-not-in-book', 'spell-not-on-list', 'spell-level-unavailable',
+  'spell-known-missing', 'spell-prepared-over', 'spell-prepared-missing', 'spell-prepared-not-in-book',
+  'spell-prepared-legacy-map', 'spell-prepared-class-unknown', 'spell-not-on-list', 'spell-level-unavailable',
   'equipment-line-missing', 'equipment-line-unknown', 'equipment-kit-missing', 'equipment-kit-unknown',
   'equipment-gold-unavailable', 'creation-step-missing', 'ability-score-missing', 'method-unchecked',
   'abilities-inconsistent', 'abilities-missing', 'background-ability-missing', 'background-ability-shape',
@@ -257,12 +258,22 @@ describe.skipIf(!hasData)('golden characters (C1.4)', () => {
     const sorted = (values: readonly string[] | undefined): string[] => [...(values ?? [])].sort();
     const walkedSpells = sheet.build.spells ?? {};
     const storedSpells = g.build.spells ?? {};
-    for (const key of ['cantrips', 'known', 'prepared', 'invocations'] as const) {
+    for (const key of ['cantrips', 'known', 'invocations'] as const) {
       const walkedList = sorted(walkedSpells[key]);
       const storedList = sorted(storedSpells[key]);
       if (JSON.stringify(walkedList) !== JSON.stringify(storedList)) {
         failures.push(`walked spells.${key} [${walkedList.join(', ')}] ≠ stored [${storedList.join(', ')}]`);
       }
+    }
+    // Prepared lists are per class since 1.6.3 (D41): the walked build stores `preparedByClass`
+    // while a legacy fixture may still store the flat list — compare both through the migration
+    // read (the derived per-class preparedUids), never the raw storage shape.
+    const preparedOf = (s: CharacterSheet): string[] =>
+      s.derived.spellcasting.classes.map((c) => `${c.classUid}: ${[...c.preparedUids].sort().join(', ')}`).sort();
+    const walkedPrepared = preparedOf(sheet);
+    const storedPrepared = preparedOf(direct);
+    if (JSON.stringify(walkedPrepared) !== JSON.stringify(storedPrepared)) {
+      failures.push(`walked prepared lists [${walkedPrepared.join(' | ')}] ≠ stored [${storedPrepared.join(' | ')}]`);
     }
     if ((walkedSpells.pact ?? null) !== (storedSpells.pact ?? null)) {
       failures.push(`walked pact ${String(walkedSpells.pact)} ≠ stored ${String(storedSpells.pact)}`);

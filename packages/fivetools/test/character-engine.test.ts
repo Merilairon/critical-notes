@@ -35,6 +35,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { buildDataset } from '../src/dataset/build';
 import {
   applyLevelUp,
+  classReprepareGate,
   indexCharacterContent,
   planLevelUp,
   preparedChangeOf,
@@ -478,6 +479,181 @@ describe('spell-list change timing and the re-prepare gate (1.6.2, C7.1, D37/D38
   });
 });
 
+describe('per-class prepared lists (1.6.3, C8.2, D41)', () => {
+  /** A bladeslinger 1 (int 12 → prepared 2, restLong) beside a tidecaller 1 (prepared 2, level-locked). */
+  const multiclass = (spells: CharacterBuild['spells']): CharacterBuild =>
+    baseBuild({
+      abilities: { str: 8, dex: 14, con: 15, int: 12, wis: 10, cha: 14 },
+      classes: [
+        { classUid: uid.bladeslinger, level: 1, order: 0 },
+        { classUid: uid.tidecaller, level: 1, order: 1 },
+      ],
+      spells,
+    });
+
+  it('classReprepareGate: each class list follows its own timing', () => {
+    expect(classReprepareGate(4, 'restLong')).toBe('allowed');
+    expect(classReprepareGate(4, 'level')).toBe('refused');
+    expect(classReprepareGate(4, null)).toBe('refused');
+    expect(classReprepareGate(null, 'restLong')).toBe('refused');
+  });
+
+  it('migration read: a single prepared-casting class inherits the flat list silently', () => {
+    const result = V(baseBuild()); // flat prepared [riverLance, flare] against the count 2
+    expect(has(result, 'spell-prepared-legacy-map')).toBe(false);
+    expect(has(result, 'spell-prepared-over')).toBe(false);
+    expect(has(result, 'spell-prepared-missing')).toBe(false);
+    expect(result.sheet.derived.spellcasting.classes[0]!.preparedUids).toEqual([uid.spell.riverLance, uid.spell.flare]);
+  });
+
+  it('migration read: a multiclass flat list maps to the first prepared caster with an honest warning', () => {
+    const result = V(multiclass({ cantrips: [], known: [], prepared: [uid.spell.riverLance] }));
+    expect(has(result, 'spell-prepared-legacy-map')).toBe(true);
+    const rows = result.sheet.derived.spellcasting.classes;
+    expect(rows.find((r) => r.classUid === uid.bladeslinger)!.preparedUids).toEqual([uid.spell.riverLance]);
+    expect(rows.find((r) => r.classUid === uid.tidecaller)!.preparedUids).toEqual([]);
+    // Per-class counts: bladeslinger 1 of 2, tidecaller 0 of 2 — each missing warning carries its
+    // own class's name and its own change-timing advice (C-12).
+    const missing = result.warnings.filter((w) => w.code === 'spell-prepared-missing');
+    expect(missing).toHaveLength(2);
+    expect(missing.find((w) => w.message.includes('Bladeslinger'))!.message).toContain('long rest');
+    expect(missing.find((w) => w.message.includes('Tidecaller'))!.message).toContain('level-up');
+    // The legacy flat build keeps the D38 mixed-timing marker.
+    expect(has(result, 'spell-timing-mixed')).toBe(true);
+  });
+
+  it('per-class map: each list is counted against its own class and mixed timing needs no marker', () => {
+    const result = V(
+      multiclass({
+        cantrips: [],
+        known: [],
+        preparedByClass: {
+          [uid.bladeslinger]: [uid.spell.riverLance, uid.spell.flare],
+          [uid.tidecaller]: [uid.spell.emberMark, uid.spell.mistVeil],
+        },
+      }),
+    );
+    expect(has(result, 'spell-prepared-legacy-map')).toBe(false);
+    expect(has(result, 'spell-prepared-class-unknown')).toBe(false);
+    expect(has(result, 'spell-prepared-over')).toBe(false);
+    expect(has(result, 'spell-prepared-missing')).toBe(false);
+    // D41: the mixed-timing marker retires for per-class builds — each list follows its own timing.
+    expect(has(result, 'spell-timing-mixed')).toBe(false);
+    const rows = result.sheet.derived.spellcasting.classes;
+    expect(rows.find((r) => r.classUid === uid.bladeslinger)!.preparedUids).toEqual([uid.spell.riverLance, uid.spell.flare]);
+    expect(rows.find((r) => r.classUid === uid.tidecaller)!.preparedUids).toEqual([uid.spell.emberMark, uid.spell.mistVeil]);
+  });
+
+  it('per-class over and missing warn against the owning class, with the storage field', () => {
+    const result = V(
+      multiclass({
+        cantrips: [],
+        known: [],
+        preparedByClass: {
+          [uid.bladeslinger]: [uid.spell.riverLance, uid.spell.flare, uid.spell.gust],
+          [uid.tidecaller]: [],
+        },
+      }),
+    );
+    const over = result.warnings.find((w) => w.code === 'spell-prepared-over')!;
+    expect(over.message).toContain('Bladeslinger');
+    expect(over.field).toBe(`spells.preparedByClass.${uid.bladeslinger}`);
+    const missing = result.warnings.find((w) => w.code === 'spell-prepared-missing')!;
+    expect(missing.message).toContain('Tidecaller');
+    expect(missing.message).toContain('level-up');
+    expect(missing.field).toBe(`spells.preparedByClass.${uid.tidecaller}`);
+  });
+
+  it('a map key naming no prepared-casting class warns, and a flat list beside the map loses honestly', () => {
+    const unknown = V(multiclass({ cantrips: [], known: [], preparedByClass: { 'class:ghost|tst': [uid.spell.riverLance] } }));
+    expect(has(unknown, 'spell-prepared-class-unknown')).toBe(true);
+    const both = V(
+      multiclass({
+        cantrips: [],
+        known: [],
+        prepared: [uid.spell.riverLance],
+        preparedByClass: { [uid.bladeslinger]: [uid.spell.flare] },
+      }),
+    );
+    expect(has(both, 'spell-prepared-legacy-map')).toBe(true);
+    expect(both.sheet.derived.spellcasting.classes.find((r) => r.classUid === uid.bladeslinger)!.preparedUids).toEqual([uid.spell.flare]);
+  });
+
+  it('applyLevelUp writes the owning class list: merge adds and wholesale sets stay per class', () => {
+    const sheet = V(
+      multiclass({
+        cantrips: [],
+        known: [],
+        preparedByClass: {
+          [uid.bladeslinger]: [uid.spell.riverLance],
+          [uid.tidecaller]: [uid.spell.emberMark],
+        },
+      }),
+    ).sheet;
+    // A restLong merge add lands in the advancing class's own list only; the flat key stays cleared.
+    const added = applyLevelUp(sheet, { classUid: uid.bladeslinger, hp: { method: 'average' }, spellsPrepared: [uid.spell.flare] }, content, RULESET_2014);
+    expect(added.errors).toEqual([]);
+    expect(added.sheet.build.spells!.preparedByClass).toEqual({
+      [uid.bladeslinger]: [uid.spell.riverLance, uid.spell.flare],
+      [uid.tidecaller]: [uid.spell.emberMark],
+    });
+    expect(added.sheet.build.spells!.prepared).toBeUndefined();
+    // A level-locked wholesale set replaces only the owning class's list.
+    const set = applyLevelUp(sheet, { classUid: uid.tidecaller, hp: { method: 'average' }, spellsPreparedSet: [uid.spell.mistVeil] }, content, RULESET_2014);
+    expect(set.errors).toEqual([]);
+    expect(set.sheet.build.spells!.preparedByClass![uid.tidecaller]).toEqual([uid.spell.mistVeil]);
+    expect(set.sheet.build.spells!.preparedByClass![uid.bladeslinger]).toEqual([uid.spell.riverLance]);
+  });
+
+  it('applyLevelUp materialises a multiclass flat list with the honest warning riding', () => {
+    const sheet = V(multiclass({ cantrips: [], known: [], prepared: [uid.spell.riverLance] })).sheet;
+    const result = applyLevelUp(sheet, { classUid: uid.bladeslinger, hp: { method: 'average' }, spellsPrepared: [uid.spell.flare] }, content, RULESET_2014);
+    expect(result.errors).toEqual([]);
+    // The flat list materialised into the first prepared caster's own list, then the add landed there.
+    expect(result.sheet.build.spells!.preparedByClass).toEqual({ [uid.bladeslinger]: [uid.spell.riverLance, uid.spell.flare] });
+    expect(result.sheet.build.spells!.prepared).toBeUndefined();
+    // D41's honest warning rides the level-up result — a sheet whose first 1.6.3 write is a level-up
+    // must not migrate silently. Both the answer and the persisted derived snapshot carry it.
+    expect(result.warnings.some((w) => w.code === 'spell-prepared-legacy-map')).toBe(true);
+    expect(result.sheet.derived.warnings.some((w) => w.code === 'spell-prepared-legacy-map')).toBe(true);
+  });
+
+  it('applyLevelUp never deletes a flat list stored beside a non-empty map', () => {
+    const sheet = V(
+      multiclass({
+        cantrips: [],
+        known: [],
+        prepared: [uid.spell.flare],
+        preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance] },
+      }),
+    ).sheet;
+    const result = applyLevelUp(sheet, { classUid: uid.bladeslinger, hp: { method: 'average' }, spellsPrepared: [uid.spell.spark] }, content, RULESET_2014);
+    expect(result.errors).toEqual([]);
+    expect(result.sheet.build.spells!.preparedByClass).toEqual({ [uid.bladeslinger]: [uid.spell.riverLance, uid.spell.spark] });
+    // The coexisting flat list is preserved (never deleted unread); the validator's both-present
+    // warning rides the result.
+    expect(result.sheet.build.spells!.prepared).toEqual([uid.spell.flare]);
+    expect(result.warnings.some((w) => w.code === 'spell-prepared-legacy-map')).toBe(true);
+  });
+
+  it('an empty stored map is no map: the flat list still migrates, on read and on write', () => {
+    const sheet = V(
+      multiclass({
+        cantrips: [],
+        known: [],
+        prepared: [uid.spell.riverLance],
+        preparedByClass: {},
+      }),
+    ).sheet;
+    // The validator agrees: an empty map reads as no map — the flat list migrates and is counted.
+    expect(sheet.derived.spellcasting.classes.find((r) => r.classUid === uid.bladeslinger)!.preparedUids).toEqual([uid.spell.riverLance]);
+    const result = applyLevelUp(sheet, { classUid: uid.bladeslinger, hp: { method: 'average' }, spellsPrepared: [uid.spell.flare] }, content, RULESET_2014);
+    expect(result.errors).toEqual([]);
+    expect(result.sheet.build.spells!.preparedByClass).toEqual({ [uid.bladeslinger]: [uid.spell.riverLance, uid.spell.flare] });
+    expect(result.sheet.build.spells!.prepared).toBeUndefined();
+  });
+});
+
 describe('spellbook prepared membership and creation counts (1.6.2, C7.1, D36)', () => {
   /** A level-1 Scriptorium (int 12 → +1): prepared = level + mod = 2, the book holds 6, cantrips 2. */
   const scriptoriumBuild = (spells: CharacterBuild['spells']): CharacterBuild => ({
@@ -866,7 +1042,9 @@ describe('level-up: apply (§12)', () => {
     expect(plan.spellChoice.preparedSet).toBe(true);
     const set = apply(pactSheet, { classUid: uid.tidecaller, hp: { method: 'average' }, spellsPreparedSet: [uid.spell.gust] });
     expect(set.errors).toEqual([]);
-    expect(set.sheet.build.spells!.prepared).toEqual([uid.spell.gust]); // wholesale: the old entries are gone
+    // 1.6.3 (D41): the wholesale set writes the owning class's own list; the legacy flat key is cleared
+    expect(set.sheet.build.spells!.preparedByClass).toEqual({ [uid.tidecaller]: [uid.spell.gust] });
+    expect(set.sheet.build.spells!.prepared).toBeUndefined();
     // The bladeslinger's list re-prepares on a long rest — the set is refused, nothing was applied
     const sheet3 = V(leveledBuild(3)).sheet;
     const refused = apply(sheet3, { classUid: uid.bladeslinger, hp: { method: 'average' }, spellsPreparedSet: [uid.spell.gust] });

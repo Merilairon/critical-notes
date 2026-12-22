@@ -194,6 +194,10 @@ export function preparedChangeOf(info: SpellcastingInfo, rules: CharacterRules):
  * builds, untimed casters, non-casters); 'warned' when at least one restLong-editable prepared
  * caster exists beside a level-locked or untimed one (mixed timing — the edit is allowed and the
  * warning rides the sheet, D38); 'allowed' otherwise. Pure and total; server and web share it.
+ *
+ * Since 1.6.3 (D41) this tri-state governs LEGACY flat-list writes only: per-class lists answer
+ * per class through `classReprepareGate` below, and a build that stores `preparedByClass` never
+ * needs the mixed-timing compromise.
  */
 export function reprepareGate(
   classes: readonly { prepared: number | null; preparedChange: 'restLong' | 'level' | null }[],
@@ -203,6 +207,17 @@ export function reprepareGate(
   const restLong = casters.filter((c) => c.preparedChange === 'restLong');
   if (!restLong.length) return 'refused';
   return restLong.length === casters.length ? 'allowed' : 'warned';
+}
+
+/**
+ * The per-class re-prepare gate (1.6.3, D41): each class's own prepared list follows its own
+ * timing — 'allowed' when the class is a restLong-editable prepared caster, 'refused' otherwise
+ * (level-locked, untimed, known-only, non-caster). The per-class write paths (sheet edit, long
+ * rest, level-up, MCP tool) ask this per class, so a mixed-timing multiclass needs no compromise:
+ * each list is gated by the class that owns it.
+ */
+export function classReprepareGate(prepared: number | null, preparedChange: 'restLong' | 'level' | null): 'allowed' | 'refused' {
+  return prepared != null && preparedChange === 'restLong' ? 'allowed' : 'refused';
 }
 
 /** The per-level view the level plan carries (index lookups; null when the class has no such table). */

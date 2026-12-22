@@ -405,9 +405,59 @@ export function applyLevelUp(sheet: CharacterSheet, choices: LevelUpChoices, con
     spells.known = current.filter((u) => !remove.includes(u));
   }
   if (raw.spellsKnown != null) spells.known = mergeSpellList(spells.known, raw.spellsKnown);
-  if (raw.spellsPrepared != null) spells.prepared = mergeSpellList(spells.prepared, raw.spellsPrepared);
-  // The gate ran above: a level-locked caster's whole list is replaced (the wizard's step edits in place)
-  if (raw.spellsPreparedSet != null) spells.prepared = [...new Set(raw.spellsPreparedSet.filter(isStr))];
+  // 1.6.3 (D41): prepared lists are per class — a prepared write lands in the owning class's own
+  // list (`preparedByClass`), never the legacy flat list. A stored flat list is materialised into
+  // the map first (the migration read of validate.ts): a single prepared-casting class inherits
+  // it, a multiclass flat list maps to the first prepared-casting class; the flat key is then
+  // cleared so one truth remains in storage. The prepared casters are read from the sheet's
+  // derived snapshot (tolerant of both stored spellcasting shapes); when none is readable the
+  // write degrades to the flat merge, which the validator re-reads honestly.
+  if (raw.spellsPrepared != null || raw.spellsPreparedSet != null) {
+    const sc = sheet?.derived?.spellcasting as unknown;
+    const rows = (Array.isArray(sc) ? sc : ((sc as { classes?: unknown } | null)?.classes ?? [])) as { classUid?: unknown; prepared?: unknown }[];
+    const casters = (Array.isArray(rows) ? rows : [])
+      .map((r) => ({ classUid: isStr(r?.classUid) ? r.classUid : '', prepared: typeof r?.prepared === 'number' ? r.prepared : null }))
+      .filter((r) => r.classUid !== '' && r.prepared != null);
+    if (casters.length) {
+      const map: Record<string, string[]> = {};
+      const storedMap = base.spells?.preparedByClass;
+      // The same hasMap predicate validate.ts uses: a present object with at least one key is a map
+      // (an empty {} is no map — the flat list still migrates), so read and write never disagree.
+      const storedEntries =
+        storedMap != null && typeof storedMap === 'object' && !Array.isArray(storedMap) ? Object.entries(storedMap) : [];
+      const flat = Array.isArray(spells.prepared) ? spells.prepared.filter(isStr) : [];
+      if (storedEntries.length) {
+        for (const [k, v] of storedEntries) map[k] = (Array.isArray(v) ? v : []).filter(isStr);
+        // A flat list stored beside a non-empty map is left untouched: the validator warns that the
+        // per-class lists win, and no stored uid is ever deleted unread.
+      } else {
+        // Materialise the legacy flat list into the map (the migration read of validate.ts): the first
+        // prepared-casting class inherits it. A multiclass mapping is the decision's honest-warning
+        // leg, so the warning rides this level-up's result too — a sheet whose first 1.6.3 write is a
+        // level-up must not migrate silently.
+        if (flat.length) {
+          map[casters[0]!.classUid] = flat;
+          if (casters.length > 1) {
+            const firstName = content.classes.find((c) => c.uid === casters[0]!.classUid)?.name ?? casters[0]!.classUid;
+            warnings.push({
+              code: 'spell-prepared-legacy-map',
+              message: `the shared prepared list is read as ${firstName}'s own list (per-class lists since 1.6.3); the other classes' lists read empty`,
+              field: 'spells.prepared',
+            });
+          }
+        }
+        // The flat key is cleared only here, where its content was just copied into the map.
+        delete spells.prepared;
+      }
+      if (raw.spellsPrepared != null) map[classUid] = mergeSpellList(map[classUid], raw.spellsPrepared);
+      // The gate ran above: a level-locked caster's whole list is replaced (the wizard's step edits in place)
+      if (raw.spellsPreparedSet != null) map[classUid] = [...new Set(raw.spellsPreparedSet.filter(isStr))];
+      spells.preparedByClass = map;
+    } else {
+      if (raw.spellsPrepared != null) spells.prepared = mergeSpellList(spells.prepared, raw.spellsPrepared);
+      if (raw.spellsPreparedSet != null) spells.prepared = [...new Set(raw.spellsPreparedSet.filter(isStr))];
+    }
+  }
   if (raw.invocations != null) spells.invocations = mergeSpellList(spells.invocations, raw.invocations);
   if (raw.pact != null && isStr(raw.pact)) spells.pact = raw.pact;
   if (raw.fightingStyle != null && isStr(raw.fightingStyle)) spells.fightingStyle = raw.fightingStyle;
