@@ -18,6 +18,7 @@ import { and, desc, eq, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import {
   applyLevelUp,
   applyRest,
+  classReprepareGate,
   classSpellList,
   getRuleset,
   RULESET_IDS,
@@ -26,6 +27,7 @@ import {
   listAvailable,
   listSubclasses,
   makeEditionContext,
+  materializePreparedLists,
   mergeSpent,
   planLevelUp,
   readClass,
@@ -663,6 +665,128 @@ export class CharacterService {
   // region Rest (C3.4: spends ride the sheet update above; the rest itself is one write path)
 
   /**
+   * 1.6.3 (D41/OD3): the per-class re-prepare write shared by the standalone route and the long rest.
+   * Each key of `preparedByClass` is that class's own WHOLESALE list; classes not sent keep their
+   * stored lists (the applyLevelUp merge — no stored list is ever deleted unread, and a class is
+   * cleared by sending its own empty list). A legacy flat list is materialised into the map first
+   * through the shared engine helper (the migration read of validate.ts made explicit; a multiclass
+   * materialisation rides its honest warning). The gate answers per SENT key from the FRESH
+   * derivation (the 850c765 pattern): a key naming no prepared-casting class of the build, or a class
+   * whose list does not re-prepare on a long rest, is a 400 invalid-field (a write-path violation,
+   * like the level-up set gate); rule findings (over-count etc.) stay warn-only and ride (D11).
+   */
+  private perClassReprepare(
+    current: CharacterBuild,
+    preparedByClass: Record<string, string[]>,
+    ruleset: Ruleset,
+    policy: CampaignPolicy,
+  ): { build: CharacterSheetPayload['build']; derived: CharacterSheetPayload['derived'] } {
+    const content = this.contentFor(policy);
+    // The prepared casters read from a derivation, tolerant of both stored spellcasting shapes (a
+    // plain array before the align fix) — the same tolerance the web's castingRows has.
+    const castersOf = (derived: unknown): { classUid: string; prepared: number | null; preparedChange: 'restLong' | 'level' | null }[] => {
+      const sc = (derived as { spellcasting?: unknown } | null)?.spellcasting;
+      const rows = (Array.isArray(sc) ? sc : ((sc as { classes?: unknown } | null)?.classes ?? [])) as {
+        classUid?: unknown;
+        prepared?: unknown;
+        preparedChange?: unknown;
+      }[];
+      return (Array.isArray(rows) ? rows : [])
+        .map((r) => ({
+          classUid: typeof r?.classUid === 'string' ? r.classUid : '',
+          prepared: typeof r?.prepared === 'number' ? r.prepared : null,
+          preparedChange: (r?.preparedChange === 'restLong' || r?.preparedChange === 'level' ? r.preparedChange : null) as 'restLong' | 'level' | null,
+        }))
+        .filter((r) => r.classUid !== '' && r.prepared != null);
+    };
+    // The materialisation target comes from a FRESH derivation of the stored build (the counts and
+    // timing do not depend on the chosen lists, so the fresh read answers the same rules question).
+    const currentValidation = validateBuild(current, ruleset, content);
+    if (currentValidation.errors.length) throw buildErrors(currentValidation.errors);
+    const currentCasters = castersOf(currentValidation.sheet.derived);
+
+    // Materialise the stored lists through the shared engine helper (the applyLevelUp pattern): the
+    // stored map entries are kept, a legacy flat list is copied into the first prepared caster before
+    // its key is cleared, and a flat list stored beside a map is never deleted unread.
+    const spells = { ...(current.spells ?? {}) };
+    const named = currentCasters.map((c) => ({ classUid: c.classUid, name: content.classes.find((x) => x.uid === c.classUid)?.name ?? c.classUid }));
+    const { map, clearFlat, warning } = materializePreparedLists(spells, named);
+    if (clearFlat) delete spells.prepared;
+    // Each SENT key is that class's wholesale list; classes not sent keep their stored lists.
+    for (const [k, v] of Object.entries(preparedByClass)) map[k] = [...new Set(v.filter((u): u is string => typeof u === 'string'))];
+    spells.preparedByClass = map;
+
+    const validation = validateBuild({ ...current, spells }, ruleset, content);
+    if (validation.errors.length) throw buildErrors(validation.errors);
+    // The gate reads the FRESHLY derived snapshot of the candidate. Only SENT keys are gated: an
+    // unsent class's list did not change.
+    const casters = new Map(castersOf(validation.sheet.derived).map((r) => [r.classUid, r] as const));
+    for (const key of Object.keys(preparedByClass)) {
+      const row = casters.get(key);
+      if (!row) {
+        throw badRequest('No such prepared-casting class on this character', [
+          { code: 'invalid-field', field: `preparedByClass.${key}`, message: 'not a prepared-casting class of this build' },
+        ]);
+      }
+      if (classReprepareGate(row.prepared, row.preparedChange) !== 'allowed') {
+        const levelLocked = row.preparedChange === 'level';
+        throw badRequest(levelLocked ? 'That class changes its prepared list only at level-up' : 'That class has no re-prepare timing in this ruleset', [
+          {
+            code: 'invalid-field',
+            field: `preparedByClass.${key}`,
+            message: levelLocked ? 'the list changes only at level-up for this class' : 'no re-prepare timing is declared for this class',
+          },
+        ]);
+      }
+    }
+    // The multiclass materialisation warning rides the re-derived sheet (D11): the candidate stores a
+    // map, so the validator no longer emits the read-side leg on its own.
+    const derivedRaw = validation.sheet.derived as unknown as Record<string, unknown> & { warnings?: unknown };
+    const riding = Array.isArray(derivedRaw.warnings) ? (derivedRaw.warnings as { code: string; message: string; field?: string }[]) : [];
+    const extra =
+      warning && !riding.some((w) => w.code === warning.code && w.message === warning.message && w.field === warning.field) ? [warning] : [];
+    const derived = (extra.length ? { ...derivedRaw, warnings: [...riding, ...extra] } : derivedRaw) as unknown as CharacterSheetPayload['derived'];
+    return {
+      build: validation.sheet.build as unknown as CharacterSheetPayload['build'],
+      derived,
+    };
+  }
+
+  /**
+   * 1.6.3 (D41/OD3): the standalone re-prepare — the MCP reprepare_character tool's write path. No
+   * rest is taken: the wholesale per-class lists ride ONE `pages.update` transaction with the
+   * `character` cause (a build write, like the sheet edit), the stale check is the sheet row's
+   * revision, and the per-class gate answers from the fresh derivation (perClassReprepare).
+   */
+  reprepare(
+    campaignId: string,
+    viewer: Viewer,
+    pageId: string,
+    input: { revision: number; preparedByClass: Record<string, string[]> },
+    ctx: WriteContext,
+    policy: CampaignPolicy,
+  ): CharacterSheetDto {
+    const page = this.pcPage(campaignId, pageId);
+    const row = this.requireSheet(campaignId, pageId);
+    if (input.revision !== row.revision) throw conflict('This character was changed by someone else', { current: this.dto(pageId, row, viewer.gm, policy) });
+    if (!Object.keys(input.preparedByClass).length) {
+      throw badRequest('No prepared lists sent', [{ code: 'invalid-field', field: 'preparedByClass', message: 'empty' }]);
+    }
+    const payload = payloadOf(row);
+    const ruleset = this.rulesetOf(payload.ruleset);
+    const answered = this.perClassReprepare(payload.build as unknown as CharacterBuild, input.preparedByClass, ruleset, policy);
+    const nextPayload: CharacterSheetPayload = { ...payload, build: answered.build, derived: answered.derived };
+    this.deps.pages.update(
+      campaignId,
+      pageId,
+      { revision: page.revision, sheet: { payload: nextPayload, facets: facetWriteOf(engineSheetOf(nextPayload)) } },
+      { ...ctx, cause: 'character' },
+      this.playerVisible(campaignId, viewer),
+    );
+    return this.dto(pageId, this.sheetRow(pageId), viewer.gm, policy)!;
+  }
+
+  /**
    * A short or long rest (C3.4): the recovery the ruleset declares is applied to the spent state and written
    * as ONE `pages.update` transaction with the lighter `character_tracking` cause (D24: rests and spends take
    * the D14 tracking line, not history revisions of their own). The maxima are derived on every read, never
@@ -674,12 +798,16 @@ export class CharacterService {
    * class re-prepares on a long rest) and short rests are 400s; `warned` (mixed timing, D38) proceeds and
    * the standing warning rides the re-derived sheet (D11); `allowed` replaces the list wholesale. The build
    * re-validates on every write, so an over-count list saves with its warning, exactly like a build edit.
+   * 1.6.3 (D41): the rest may instead carry `preparedByClass` — wholesale per-class lists under the
+   * per-class gate (perClassReprepare); classes not sent keep their stored lists. The legacy flat
+   * list is refused for a build that already stores per-class lists (the flat write would be ignored
+   * — an honest 400, not a silent no-op).
    */
   rest(
     campaignId: string,
     viewer: Viewer,
     pageId: string,
-    input: { revision: number; type: 'short' | 'long'; prepared?: string[] },
+    input: { revision: number; type: 'short' | 'long'; prepared?: string[]; preparedByClass?: Record<string, string[]> },
     ctx: WriteContext,
     policy: CampaignPolicy,
   ): { sheet: CharacterSheetDto; reprepare: 'none' | 'allowed' | 'warned' } {
@@ -692,30 +820,55 @@ export class CharacterService {
     let reprepare: 'none' | 'allowed' | 'warned' = 'none';
     let build = payload.build;
     let derived = payload.derived;
-    if (input.prepared !== undefined) {
+    if (input.preparedByClass != null && Object.keys(input.preparedByClass).length === 0) {
+      throw badRequest('No prepared lists sent', [{ code: 'invalid-field', field: 'preparedByClass', message: 'empty' }]);
+    }
+    const hasMapInput = input.preparedByClass != null;
+    if (input.prepared !== undefined || hasMapInput) {
       if (input.type !== 'long') {
         throw badRequest('A short rest never changes spell lists; re-prepare on a long rest', [
           { code: 'invalid-field', field: 'prepared', message: 'prepared is only accepted with a long rest' },
         ]);
       }
-      const current = payload.build as unknown as CharacterBuild;
-      const validation = validateBuild({ ...current, spells: { ...current.spells, prepared: input.prepared } }, ruleset, this.contentFor(policy));
-      if (validation.errors.length) throw buildErrors(validation.errors);
-      // The gate reads the FRESHLY derived snapshot, never the stored one: legacy sheets carry older
-      // spellcasting snapshot shapes (a plain array before the align fix) whose rows can predate
-      // preparedChange, and the web tolerates both shapes when it offers the re-prepare — the server must
-      // answer the same rules question from the current derivation (the counts and timing do not depend on
-      // the chosen prepared list, so the new build's validation carries the same gate input).
-      const classes = (validation.sheet.derived as unknown as DerivedSheet).spellcasting?.classes ?? [];
-      const gate = reprepareGate(classes.map((c) => ({ prepared: c.prepared, preparedChange: c.preparedChange })));
-      if (gate === 'refused') {
-        throw badRequest('No prepared-casting class of this character re-prepares on a long rest', [
-          { code: 'invalid-field', field: 'prepared', message: 'the prepared list changes only at level-up for this character' },
+      if (input.prepared !== undefined && hasMapInput) {
+        throw badRequest('Send either the legacy flat prepared list or the per-class lists, not both', [
+          { code: 'invalid-field', field: 'preparedByClass', message: 'ambiguous prepared input' },
         ]);
       }
-      reprepare = gate;
-      build = validation.sheet.build as unknown as CharacterSheetPayload['build'];
-      derived = validation.sheet.derived as unknown as CharacterSheetPayload['derived'];
+      const current = payload.build as unknown as CharacterBuild;
+      if (hasMapInput) {
+        // 1.6.3 (D41): per-class wholesale lists — each key is that class's own list, gated per class.
+        const answered = this.perClassReprepare(current, input.preparedByClass!, ruleset, policy);
+        reprepare = 'allowed';
+        build = answered.build;
+        derived = answered.derived;
+      } else {
+        // Legacy flat list (1.6.2, D37): refused for a build that already stores per-class lists —
+        // the flat write would be ignored (the map wins), so the refusal is honest, not a silent no-op.
+        const storedMap = (current.spells as { preparedByClass?: unknown } | undefined)?.preparedByClass;
+        if (storedMap != null && typeof storedMap === 'object' && !Array.isArray(storedMap) && Object.keys(storedMap).length > 0) {
+          throw badRequest('This character keeps per-class prepared lists; send preparedByClass', [
+            { code: 'invalid-field', field: 'prepared', message: 'per-class lists required for this character' },
+          ]);
+        }
+        const validation = validateBuild({ ...current, spells: { ...current.spells, prepared: input.prepared } }, ruleset, this.contentFor(policy));
+        if (validation.errors.length) throw buildErrors(validation.errors);
+        // The gate reads the FRESHLY derived snapshot, never the stored one: legacy sheets carry older
+        // spellcasting snapshot shapes (a plain array before the align fix) whose rows can predate
+        // preparedChange, and the web tolerates both shapes when it offers the re-prepare — the server must
+        // answer the same rules question from the current derivation (the counts and timing do not depend on
+        // the chosen prepared list, so the new build's validation carries the same gate input).
+        const classes = (validation.sheet.derived as unknown as DerivedSheet).spellcasting?.classes ?? [];
+        const gate = reprepareGate(classes.map((c) => ({ prepared: c.prepared, preparedChange: c.preparedChange })));
+        if (gate === 'refused') {
+          throw badRequest('No prepared-casting class of this character re-prepares on a long rest', [
+            { code: 'invalid-field', field: 'prepared', message: 'the prepared list changes only at level-up for this character' },
+          ]);
+        }
+        reprepare = gate;
+        build = validation.sheet.build as unknown as CharacterSheetPayload['build'];
+        derived = validation.sheet.derived as unknown as CharacterSheetPayload['derived'];
+      }
     }
 
     const next = applyRest(this.restView({ ...payload, build, derived }, policy), input.type, ruleset.character);

@@ -16,7 +16,7 @@ import type { CharacterContent } from './content';
 import { classSpellList } from './content';
 import { readClass } from './class';
 import { readSpell } from './spell-item';
-import { preparedChangeOf } from './spellcasting';
+import { materializePreparedLists, preparedChangeOf } from './spellcasting';
 import { int, isStr, key } from './parse';
 import type { ClassOptions, LevelPlan } from './types';
 import { validateBuild } from './validate';
@@ -419,36 +419,14 @@ export function applyLevelUp(sheet: CharacterSheet, choices: LevelUpChoices, con
       .map((r) => ({ classUid: isStr(r?.classUid) ? r.classUid : '', prepared: typeof r?.prepared === 'number' ? r.prepared : null }))
       .filter((r) => r.classUid !== '' && r.prepared != null);
     if (casters.length) {
-      const map: Record<string, string[]> = {};
-      const storedMap = base.spells?.preparedByClass;
-      // The same hasMap predicate validate.ts uses: a present object with at least one key is a map
-      // (an empty {} is no map — the flat list still migrates), so read and write never disagree.
-      const storedEntries =
-        storedMap != null && typeof storedMap === 'object' && !Array.isArray(storedMap) ? Object.entries(storedMap) : [];
-      const flat = Array.isArray(spells.prepared) ? spells.prepared.filter(isStr) : [];
-      if (storedEntries.length) {
-        for (const [k, v] of storedEntries) map[k] = (Array.isArray(v) ? v : []).filter(isStr);
-        // A flat list stored beside a non-empty map is left untouched: the validator warns that the
-        // per-class lists win, and no stored uid is ever deleted unread.
-      } else {
-        // Materialise the legacy flat list into the map (the migration read of validate.ts): the first
-        // prepared-casting class inherits it. A multiclass mapping is the decision's honest-warning
-        // leg, so the warning rides this level-up's result too — a sheet whose first 1.6.3 write is a
-        // level-up must not migrate silently.
-        if (flat.length) {
-          map[casters[0]!.classUid] = flat;
-          if (casters.length > 1) {
-            const firstName = content.classes.find((c) => c.uid === casters[0]!.classUid)?.name ?? casters[0]!.classUid;
-            warnings.push({
-              code: 'spell-prepared-legacy-map',
-              message: `the shared prepared list is read as ${firstName}'s own list (per-class lists since 1.6.3); the other classes' lists read empty`,
-              field: 'spells.prepared',
-            });
-          }
-        }
-        // The flat key is cleared only here, where its content was just copied into the map.
-        delete spells.prepared;
-      }
+      // The shared materialisation (spellcasting.ts `materializePreparedLists`): the stored map
+      // entries are kept, a legacy flat list is copied into the first prepared caster before its key
+      // is cleared, and a flat list stored beside a map is never deleted unread — identical on every
+      // per-class write path (level-up, long rest, the standalone re-prepare).
+      const named = casters.map((c) => ({ classUid: c.classUid, name: content.classes.find((x) => x.uid === c.classUid)?.name ?? c.classUid }));
+      const { map, clearFlat, warning } = materializePreparedLists(spells, named);
+      if (clearFlat) delete spells.prepared;
+      if (warning) warnings.push(warning);
       if (raw.spellsPrepared != null) map[classUid] = mergeSpellList(map[classUid], raw.spellsPrepared);
       // The gate ran above: a level-locked caster's whole list is replaced (the wizard's step edits in place)
       if (raw.spellsPreparedSet != null) map[classUid] = [...new Set(raw.spellsPreparedSet.filter(isStr))];

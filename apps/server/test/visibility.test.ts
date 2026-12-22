@@ -341,6 +341,13 @@ describe('sentinel crawl: nothing DM-only reaches a player', () => {
     const luStamp = log.length ? log[log.length - 1]!.revision : 0;
     expect((await post(`${base()}/pages/${ids['pc']}/level-up/undo`, { revision: beforeUndo.body.sheet.revision, levelUpRevision: luStamp })).status).toBe(200);
     expect((await post(`${base()}/pages/${ids['scout']}/level-up/undo`, { revision: 1, levelUpRevision: 1 })).status).toBe(404);
+    // 1.6.3 (D41/OD3): the standalone re-prepare route joins the crawl — the player re-prepares their own
+    // character (200, body crawled), the hidden scout answers like a page that does not exist.
+    const beforeReprepare = await get(`${base()}/pages/${ids['pc']}/sheet`);
+    expect(
+      (await post(`${base()}/pages/${ids['pc']}/reprepare`, { revision: beforeReprepare.body.sheet.revision, preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance, uid.spell.flare] } })).status,
+    ).toBe(200);
+    expect((await post(`${base()}/pages/${ids['scout']}/reprepare`, { revision: 1, preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance] } })).status).toBe(404);
     await get(`/api/templates?campaignId=${campaignId}`);
     await get('/api/templates/trash');
     await get(`/api/templates/trash?campaignId=${campaignId}`);

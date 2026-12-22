@@ -170,11 +170,27 @@ const levelUpInput = z.object({ revision: z.number().int().min(1), choices: leve
 
 /** C3.4: the rest a character takes — the type decides the recovery, the revision is the stale-write check.
  * 1.6.2 (D37): a long rest may carry an optional wholesale `prepared` list (the re-prepare rides the same
- * transaction); a short rest refuses it (400). */
+ * transaction); a short rest refuses it (400).
+ * 1.6.3 (D41): or `preparedByClass` — wholesale per-class lists under the per-class gate, bounded like the
+ * standalone re-prepare input (one to twenty class lists; classes not sent keep their stored lists). */
 const restInput = z.object({
   type: z.enum(['short', 'long']),
   revision: z.number().int().min(1),
   prepared: z.array(z.string().max(300)).max(100).optional(),
+  preparedByClass: z
+    .record(z.string().max(300), z.array(z.string().max(300)).max(100))
+    .refine((r) => Object.keys(r).length >= 1 && Object.keys(r).length <= 20, 'one to twenty class lists')
+    .optional(),
+});
+
+/** 1.6.3 (D41/OD3): the standalone re-prepare — wholesale per-class prepared lists under the shared
+ *  per-class gate, no rest taken. The MCP reprepare_character tool's write path. One to twenty class
+ *  lists (a character has at most twenty classes), each bounded like the build schema's lists. */
+const reprepareInput = z.object({
+  revision: z.number().int().min(1),
+  preparedByClass: z
+    .record(z.string().max(300), z.array(z.string().max(300)).max(100))
+    .refine((r) => Object.keys(r).length >= 1 && Object.keys(r).length <= 20, 'one to twenty class lists'),
 });
 
 const sheetBodyLimit = bodyLimit({
@@ -292,6 +308,21 @@ export function characterRoutes(deps: { campaigns: CampaignService; characters: 
       type: input.type,
       ...(reprepare !== 'none' ? { reprepared: true, warned: reprepare === 'warned' } : {}),
     });
+    return c.json({ sheet });
+  });
+
+  // endregion
+
+  // region Re-prepare (1.6.3, D41/OD3): the standalone per-class write path — no rest taken. The MCP
+  // reprepare_character tool's route; the web's standalone editor keeps saving through PATCH .../sheet.
+
+  app.post('/:campaignId/pages/:pageId/reprepare', sheetBodyLimit, validate('json', reprepareInput), (c) => {
+    const ctx = member(c);
+    const pageId = c.req.param('pageId');
+    canEditSheet(ctx, pageId);
+    const input = c.req.valid('json');
+    const sheet = characters.reprepare(ctx.campaignId, ctx.viewer, pageId, input, writeContext(c, 'character', !ctx.viewer.gm), ctx.policy);
+    audit('character.reprepared', { campaignId: ctx.campaignId, pageId, actor: uid(c), classes: Object.keys(input.preparedByClass) });
     return c.json({ sheet });
   });
 

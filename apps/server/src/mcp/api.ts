@@ -24,6 +24,11 @@ const ROUTES: [string, RegExp][] = [
   // `level-up/undo` out.
   ['GET', new RegExp(`^/api/campaigns/${ID}/pages/${ID}/sheet$`)],
   ['POST', new RegExp(`^/api/campaigns/${ID}/pages/${ID}/level-up$`)],
+  // Characters (1.6.3, D41/OD3): the standalone re-prepare — exactly the one route the reprepare_character
+  // tool needs (wholesale per-class lists under the server-enforced per-class gate, no rest taken). The
+  // sheet writes (PATCH/PUT .../sheet) and the rest route stay off: an assistant never writes a whole
+  // build or takes a rest through the back door. The `$` anchor keeps `reprepare/x` out.
+  ['POST', new RegExp(`^/api/campaigns/${ID}/pages/${ID}/reprepare$`)],
   ['GET', /^\/api\/reference\/(search|autocomplete\/[a-z]+)$/],
   ['GET', new RegExp(`^/api/homebrew/(sources(/${ID}(/entities)?)?|entities/${ID})$`)],
   // `trash` (the trash list) and `export` (a file download) are fixed routes, not template ids. The id here may hold no

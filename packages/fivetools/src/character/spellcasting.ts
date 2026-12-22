@@ -5,6 +5,7 @@
  * count is a `<$…$>` formula (2014) or a fixed per-level progression (2024). Malformed shapes → markers.
  */
 import type { CasterProgression, CharacterRules } from '../ruleset/character';
+import type { SheetWarning } from './build';
 import { marker, type Marker } from './markers';
 import { asObject, filterLevel, int, isStr, key, levelTable, tagTexts } from './parse';
 import { asArray } from '../util/object';
@@ -218,6 +219,52 @@ export function reprepareGate(
  */
 export function classReprepareGate(prepared: number | null, preparedChange: 'restLong' | 'level' | null): 'allowed' | 'refused' {
   return prepared != null && preparedChange === 'restLong' ? 'allowed' : 'refused';
+}
+
+/**
+ * The shared write-side materialisation of stored prepared lists (1.6.3, D41) — the migration read of
+ * validate.ts as a transform, so every per-class write path (level-up, long rest, the standalone
+ * re-prepare) materialises identically and no stored list is ever deleted unread. `casters` is the
+ * build's prepared-casting classes in order (the first is the migration read's inheritance target),
+ * each with the display name the warning carries. Returns the map to store, whether the legacy flat
+ * key may be cleared (only where its content was just copied into the map — an empty flat key loses
+ * nothing), and the honest warning a multiclass materialisation rides.
+ */
+export function materializePreparedLists(
+  spells: { prepared?: unknown; preparedByClass?: unknown },
+  casters: readonly { classUid: string; name: string }[],
+): { map: Record<string, string[]>; clearFlat: boolean; warning: SheetWarning | null } {
+  const storedMap = spells.preparedByClass;
+  // The same hasMap predicate validate.ts uses: a present object with at least one key is a map (an
+  // empty {} is no map — the flat list still migrates), so read and write never disagree.
+  const storedEntries: [string, unknown][] =
+    storedMap != null && typeof storedMap === 'object' && !Array.isArray(storedMap) ? Object.entries(storedMap) : [];
+  const flat = (Array.isArray(spells.prepared) ? spells.prepared : []).filter(isStr);
+  const map: Record<string, string[]> = {};
+  if (storedEntries.length) {
+    // A stored map wins: copy its entries. A flat list stored beside it is left untouched — the
+    // validator warns that the per-class lists win, and no stored uid is ever deleted unread.
+    for (const [k, v] of storedEntries) map[k] = (Array.isArray(v) ? v : []).filter(isStr);
+    return { map, clearFlat: false, warning: null };
+  }
+  if (flat.length && casters.length) {
+    // The migration read made explicit: the first prepared-casting class inherits the flat list. A
+    // multiclass mapping is the decision's honest-warning leg, so the warning rides the write too —
+    // a sheet whose first 1.6.3 write is a per-class write must not migrate silently.
+    map[casters[0]!.classUid] = flat;
+    const warning: SheetWarning | null =
+      casters.length > 1
+        ? {
+            code: 'spell-prepared-legacy-map',
+            message: `the shared prepared list is read as ${casters[0]!.name}'s own list (per-class lists since 1.6.3); the other classes' lists read empty`,
+            field: 'spells.prepared',
+          }
+        : null;
+    return { map, clearFlat: true, warning };
+  }
+  // No stored map and nothing copied: an empty flat key loses nothing when cleared; a non-empty one
+  // with no readable prepared caster is kept (never deleted unread).
+  return { map, clearFlat: flat.length === 0, warning: null };
 }
 
 /** The per-level view the level plan carries (index lookups; null when the class has no such table). */

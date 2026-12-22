@@ -53,6 +53,17 @@ const pactBuild = () =>
     spells: { cantrips: [], known: [], prepared: [] },
   });
 
+/** A level-1 Bladeslinger/Riverwarden multiclass — two prepared casters (int 15 / wis 13 meet the
+ * multiclass requirements); the legacy flat prepared list of build() rides along for the migration tests. */
+const multiBuild = () =>
+  build({
+    baseAbilities: { str: 8, dex: 14, con: 12, int: 15, wis: 13, cha: 10 },
+    classes: [
+      { classUid: uid.bladeslinger, level: 1 },
+      { classUid: uid.riverwarden, level: 1 },
+    ],
+  });
+
 async function join(role: 'player' | 'codm' = 'player', username: string = role): Promise<{ client: TestClient; userId: string }> {
   const invite = await dm.post(`${base()}/invites`, { role });
   expect(invite.status).toBe(201);
@@ -364,5 +375,233 @@ describe('the long-rest re-prepare (1.6.2, D37/D38)', () => {
     // The write re-derives and stores the current snapshot shape.
     const after = fx.db.select().from(characterSheets).where(eq(characterSheets.pageId, legacyId)).all()[0]!;
     expect(Array.isArray((after.derived as Record<string, unknown>)['spellcasting'])).toBe(false);
+  });
+});
+
+describe('the per-class re-prepare on the rest route (1.6.3, D41)', () => {
+  const makeCaster = async (title: string, overrides: Record<string, unknown> = {}) =>
+    (await dm.post(`${base()}/characters`, { title, build: build(), ...overrides })).body as { page: { id: string }; sheet: { revision: number } };
+
+  it('stores per-class lists with the long rest in one transaction and clears the legacy flat key', async () => {
+    const { page } = await makeCaster('PerClass Rest');
+    const before = (await gmSheet(page.id))!;
+    const spent = await dm.patch(sheetPath(page.id), { revision: before.revision, rest: { slots: [1] } });
+    expect(spent.status).toBe(200);
+    const res = await dm.post(restPath(page.id), {
+      type: 'long',
+      revision: spent.body.sheet.revision,
+      preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance] },
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.sheet.rest.slots.spent).toEqual([0]); // the recovery rode along
+    expect(res.body.sheet.revision).toBe(spent.body.sheet.revision + 1); // one revision for rest + re-prepare
+    const spells = (res.body.sheet.build as { spells: { prepared?: string[]; preparedByClass?: Record<string, string[]> } }).spells;
+    expect(spells.preparedByClass).toEqual({ [uid.bladeslinger]: [uid.spell.riverLance] });
+    expect(spells.prepared).toBeUndefined(); // the legacy flat key is cleared (healed, not warned)
+    const warnings = (res.body.sheet.derived as { warnings: { code: string }[] }).warnings;
+    expect(warnings.some((w) => w.code === 'spell-prepared-missing')).toBe(true); // 1 of 2 — warn-only rides
+    expect(warnings.some((w) => w.code === 'spell-prepared-legacy-map')).toBe(false);
+    const stored = (await gmSheet(page.id))!;
+    expect((stored.build as { spells: { preparedByClass?: unknown } }).spells.preparedByClass).toEqual({ [uid.bladeslinger]: [uid.spell.riverLance] });
+  });
+
+  it('refuses a short rest with per-class lists, both shapes at once, an empty map, and a flat list on a map build', async () => {
+    const { page } = await makeCaster('PerClass Refusals');
+    const revision = (await gmSheet(page.id))!.revision as number;
+    expect((await dm.post(restPath(page.id), { type: 'short', revision, preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance] } })).status).toBe(400);
+    expect(
+      (await dm.post(restPath(page.id), { type: 'long', revision, prepared: [uid.spell.riverLance], preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance] } })).status,
+    ).toBe(400);
+    // An empty map is refused honestly (not silently ignored), like the standalone route's schema bound.
+    expect((await dm.post(restPath(page.id), { type: 'long', revision, preparedByClass: {} })).status).toBe(400);
+    // Once the build stores per-class lists, the legacy flat input is refused honestly (not a silent no-op).
+    const mapped = await dm.post(restPath(page.id), { type: 'long', revision, preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance, uid.spell.flare] } });
+    expect(mapped.status).toBe(200);
+    const flat = await dm.post(restPath(page.id), { type: 'long', revision: mapped.body.sheet.revision, prepared: [uid.spell.riverLance] });
+    expect(flat.status).toBe(400);
+    expect(flat.body.error).toContain('per-class');
+  });
+
+  it('refuses a class that never re-prepares, a class the build does not have, an unknown uid, and a stale revision', async () => {
+    const { page } = await makeCaster('PerClass Gate');
+    const revision = (await gmSheet(page.id))!.revision as number;
+    const pact = await dm.post(`${base()}/characters`, { title: 'PerClass Pact', build: pactBuild() });
+    const pactRevision = (await gmSheet(pact.body.page.id))!.revision as number;
+    // The pact caster changes its prepared list only at level-up.
+    expect((await dm.post(restPath(pact.body.page.id), { type: 'long', revision: pactRevision, preparedByClass: { [uid.tidecaller]: [uid.spell.emberMark] } })).status).toBe(400);
+    // A class the build does not have.
+    expect((await dm.post(restPath(page.id), { type: 'long', revision, preparedByClass: { [uid.tidecaller]: [uid.spell.emberMark] } })).status).toBe(400);
+    // An unknown spell uid is a technical error, not a warning.
+    expect((await dm.post(restPath(page.id), { type: 'long', revision, preparedByClass: { [uid.bladeslinger]: ['spell:nope|tst'] } })).status).toBe(400);
+    // A stale revision stays the 409 with the current sheet (999 is never current).
+    const stale = await dm.post(restPath(page.id), { type: 'long', revision: 999, preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance] } });
+    expect(stale.status).toBe(409);
+    expect(stale.body.details.current.rest).toBeDefined();
+  });
+
+  it('saves an over-count per-class list with the warning riding (D11)', async () => {
+    const { page } = await makeCaster('PerClass Over');
+    const revision = (await gmSheet(page.id))!.revision as number;
+    const res = await dm.post(restPath(page.id), {
+      type: 'long',
+      revision,
+      preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance, uid.spell.flare, uid.spell.deepSigil] },
+    });
+    expect(res.status).toBe(200);
+    const warnings = (res.body.sheet.derived as { warnings: { code: string; field?: string }[] }).warnings;
+    const over = warnings.find((w) => w.code === 'spell-prepared-over');
+    expect(over).toBeDefined();
+    expect(over!.field).toBe(`spells.preparedByClass.${uid.bladeslinger}`);
+  });
+
+  it('keeps the write permission on the per-class path', async () => {
+    const { page } = await makeCaster('PerClass Permission', { playerUserId: patId });
+    const revision = (await gmSheet(page.id))!.revision as number;
+    const body = { type: 'long', revision, preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance] } };
+    expect((await sam.post(restPath(page.id), body)).status).toBe(403);
+    expect((await outsider.post(restPath(page.id), body)).status).toBe(404);
+    expect((await pat.post(restPath(page.id), body)).status).toBe(200);
+  });
+});
+
+describe('the standalone re-prepare route (1.6.3, D41/OD3)', () => {
+  const repreparePath = (id: string) => `${base()}/pages/${id}/reprepare`;
+
+  it('replaces the per-class lists in one transaction, with no rest taken', async () => {
+    const created = await dm.post(`${base()}/characters`, { title: 'Standalone', build: build() });
+    expect(created.status).toBe(201);
+    const id = created.body.page.id as string;
+    const before = (await gmSheet(id))!;
+    // Spend a slot first: the standalone route must NOT recover it (no rest is taken).
+    const spent = await dm.patch(sheetPath(id), { revision: before.revision, rest: { slots: [1] } });
+    expect(spent.status).toBe(200);
+    const res = await dm.post(repreparePath(id), { revision: spent.body.sheet.revision, preparedByClass: { [uid.bladeslinger]: [uid.spell.flare] } });
+    expect(res.status).toBe(200);
+    expect(res.body.sheet.rest.slots.spent).toEqual([1]); // untouched — no rest rode along
+    expect(res.body.sheet.revision).toBe(spent.body.sheet.revision + 1); // one revision
+    const spells = (res.body.sheet.build as { spells: { prepared?: string[]; preparedByClass?: Record<string, string[]> } }).spells;
+    expect(spells.preparedByClass).toEqual({ [uid.bladeslinger]: [uid.spell.flare] });
+    expect(spells.prepared).toBeUndefined(); // the legacy flat key is cleared
+    // The history line is the build-write cause, not the lighter tracking line.
+    const causes = fx.db.select().from(pageRevisions).where(eq(pageRevisions.pageId, id)).all().map((r) => r.cause);
+    expect(causes[causes.length - 1]).toBe('character');
+  });
+
+  it('enforces the per-class gate, the input bounds, the stale check and the permission matrix', async () => {
+    const created = await dm.post(`${base()}/characters`, { title: 'Standalone Gate', build: build(), playerUserId: patId });
+    expect(created.status).toBe(201);
+    const id = created.body.page.id as string;
+    const revision = (await gmSheet(id))!.revision as number;
+    // The pact caster's list changes only at level-up.
+    const pact = await dm.post(`${base()}/characters`, { title: 'Standalone Pact', build: pactBuild() });
+    const pactRevision = (await gmSheet(pact.body.page.id))!.revision as number;
+    expect((await dm.post(repreparePath(pact.body.page.id), { revision: pactRevision, preparedByClass: { [uid.tidecaller]: [uid.spell.emberMark] } })).status).toBe(400);
+    // A class the build does not have; an empty input (the schema bounds it); a stale revision.
+    expect((await dm.post(repreparePath(id), { revision, preparedByClass: { [uid.tidecaller]: [uid.spell.emberMark] } })).status).toBe(400);
+    expect((await dm.post(repreparePath(id), { revision, preparedByClass: {} })).status).toBe(400);
+    expect((await dm.post(repreparePath(id), { revision: 999, preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance] } })).status).toBe(409);
+    // Permission: the owning player may, another player and an outsider may not.
+    const body = { revision, preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance] } };
+    expect((await sam.post(repreparePath(id), body)).status).toBe(403);
+    expect((await outsider.post(repreparePath(id), body)).status).toBe(404);
+    expect((await pat.post(repreparePath(id), body)).status).toBe(200);
+  });
+
+  it('keeps a both-present build write honest through the sheet update (stored as-sent, the warning rides)', async () => {
+    const created = await dm.post(`${base()}/characters`, { title: 'Standalone Both', build: build() });
+    const id = created.body.page.id as string;
+    const before = (await gmSheet(id))!;
+    const currentBuild = before.build as Record<string, unknown>;
+    // The pre-C8.4 web editor round-trips the whole stored build and edits the flat list. The build
+    // route stores what was sent — map and flat side by side — and the validator's both-present
+    // warning rides (D11): no silent discard of the client's own input. The per-class write paths
+    // (this route, the rest, level-up) are what heal the state, materialising before they clear.
+    const res = await dm.patch(sheetPath(id), {
+      revision: before.revision,
+      build: {
+        ...currentBuild,
+        spells: {
+          ...(currentBuild['spells'] as Record<string, unknown>),
+          prepared: [uid.spell.flare],
+          preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance] },
+        },
+      },
+    });
+    expect(res.status).toBe(200);
+    const spells = (res.body.sheet.build as { spells: { prepared?: string[]; preparedByClass?: unknown } }).spells;
+    expect(spells.preparedByClass).toEqual({ [uid.bladeslinger]: [uid.spell.riverLance] });
+    expect(spells.prepared).toEqual([uid.spell.flare]); // kept as-sent, never deleted pre-validation
+    const warnings = (res.body.sheet.derived as { warnings: { code: string; message: string }[] }).warnings;
+    const both = warnings.find((w) => w.code === 'spell-prepared-legacy-map');
+    expect(both).toBeDefined();
+    expect(both!.message).toContain('the per-class lists win');
+  });
+});
+
+describe('the per-class re-prepare on a multiclass character (1.6.3, D41 merge semantics)', () => {
+  const repreparePath = (id: string) => `${base()}/pages/${id}/reprepare`;
+
+  it('materialises a legacy flat multiclass list before applying sent keys, with the warning riding', async () => {
+    const created = await dm.post(`${base()}/characters`, { title: 'Multi Legacy', build: multiBuild() });
+    expect(created.status).toBe(201);
+    const id = created.body.page.id as string;
+    const revision = (await gmSheet(id))!.revision as number;
+    // The stored flat list reads as the FIRST prepared caster's (Bladeslinger) with the warning riding.
+    const res = await dm.post(restPath(id), { type: 'long', revision, preparedByClass: { [uid.riverwarden]: [uid.spell.tidalWard] } });
+    expect(res.status).toBe(200);
+    const spells = (res.body.sheet.build as { spells: { prepared?: string[]; preparedByClass?: Record<string, string[]> } }).spells;
+    // Nothing deleted unread: the flat list was copied into Bladeslinger's own list first, and the
+    // sent key landed wholesale on Riverwarden.
+    expect(spells.preparedByClass).toEqual({
+      [uid.bladeslinger]: [uid.spell.riverLance, uid.spell.flare],
+      [uid.riverwarden]: [uid.spell.tidalWard],
+    });
+    expect(spells.prepared).toBeUndefined(); // cleared only because its content was just copied
+    const warnings = (res.body.sheet.derived as { warnings: { code: string }[] }).warnings;
+    expect(warnings.some((w) => w.code === 'spell-prepared-legacy-map')).toBe(true); // the multiclass materialisation rides
+  });
+
+  it('merges per key: classes not sent keep their lists, and an empty list clears only its own class', async () => {
+    const created = await dm.post(`${base()}/characters`, { title: 'Multi Merge', build: multiBuild() });
+    expect(created.status).toBe(201);
+    const id = created.body.page.id as string;
+    const revision = (await gmSheet(id))!.revision as number;
+    const first = await dm.post(repreparePath(id), {
+      revision,
+      preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance], [uid.riverwarden]: [uid.spell.tidalWard] },
+    });
+    expect(first.status).toBe(200);
+    // Send only Riverwarden's key (emptied): Bladeslinger's stored list survives — the documented contract.
+    const second = await dm.post(repreparePath(id), { revision: first.body.sheet.revision, preparedByClass: { [uid.riverwarden]: [] } });
+    expect(second.status).toBe(200);
+    const spells = (second.body.sheet.build as { spells: { preparedByClass?: Record<string, string[]> } }).spells;
+    expect(spells.preparedByClass).toEqual({ [uid.bladeslinger]: [uid.spell.riverLance], [uid.riverwarden]: [] });
+  });
+
+  it('never deletes a flat list stored beside a map on the per-class path (the both-present warning rides)', async () => {
+    const created = await dm.post(`${base()}/characters`, { title: 'Multi Coexisting', build: build() });
+    expect(created.status).toBe(201);
+    const id = created.body.page.id as string;
+    const revision = (await gmSheet(id))!.revision as number;
+    const first = await dm.post(repreparePath(id), { revision, preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance] } });
+    expect(first.status).toBe(200);
+    // A build write stores a flat list beside the map (as-sent, warned — the pre-C8.4 web editor shape).
+    const before = first.body.sheet as { revision: number; build: Record<string, unknown> };
+    const patched = await dm.patch(sheetPath(id), {
+      revision: before.revision,
+      build: { ...before.build, spells: { ...(before.build['spells'] as Record<string, unknown>), prepared: [uid.spell.flare] } },
+    });
+    expect(patched.status).toBe(200);
+    // The per-class write keeps the coexisting flat list: never deleted unread; the warning rides.
+    const second = await dm.post(repreparePath(id), {
+      revision: patched.body.sheet.revision,
+      preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance, uid.spell.flare] },
+    });
+    expect(second.status).toBe(200);
+    const spells = (second.body.sheet.build as { spells: { prepared?: string[]; preparedByClass?: Record<string, string[]> } }).spells;
+    expect(spells.preparedByClass).toEqual({ [uid.bladeslinger]: [uid.spell.riverLance, uid.spell.flare] });
+    expect(spells.prepared).toEqual([uid.spell.flare]); // kept, not deleted unread
+    const warnings = (second.body.sheet.derived as { warnings: { code: string; message: string }[] }).warnings;
+    expect(warnings.some((w) => w.code === 'spell-prepared-legacy-map' && w.message.includes('the per-class lists win'))).toBe(true);
   });
 });

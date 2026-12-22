@@ -60,4 +60,26 @@ export function characterTools(t: Tools) {
       return { data: res };
     },
   );
+
+  t.write(
+    'reprepare_character',
+    "Re-prepare a character's spells",
+    "Sets a character's prepared spell lists WITHOUT taking a rest (no slots or hit dice recover). preparedByClass maps each prepared-casting class uid — from the sheet's derived spellcasting classes — to its WHOLESALE prepared uid list; send every class whose list changes, classes not sent keep their stored lists, and an empty list clears that class. The same per-class gate as the web: a class whose list changes only at level-up is refused, and a class the build does not have is refused. Rule findings (an over-count list) save with their warnings riding the sheet — warn only. Read the sheet first for its revision; a stale revision is refused — read it again. The same permission as the web: the GM, or the character's own player. Reversible by another call, so there is no confirm gate.",
+    z.object({
+      campaignId,
+      pageId,
+      revision: z.number().int().min(1).describe('The sheet revision from get_character_sheet'),
+      preparedByClass: z
+        .record(z.string().max(300), z.array(z.string().max(300)).max(100))
+        .refine((r) => Object.keys(r).length >= 1 && Object.keys(r).length <= 20, 'one to twenty class lists')
+        .describe('Class uid -> that class\'s wholesale prepared spell uids, e.g. { "class:cleric|phb": ["spell:guiding bolt|phb"] }'),
+    }),
+    async (a) => {
+      const res = await t.api.post<{ sheet: unknown }>(path`/api/campaigns/${a.campaignId}/pages/${a.pageId}/reprepare`, {
+        revision: a.revision,
+        preparedByClass: a.preparedByClass,
+      });
+      return { data: res };
+    },
+  );
 }

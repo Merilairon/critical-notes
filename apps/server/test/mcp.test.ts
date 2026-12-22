@@ -84,8 +84,10 @@ describe('API tokens', () => {
     expect(writer.find((t) => t.name === 'restore_page_version')?.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
     expect(writer.find((t) => t.name === 'get_character_sheet')?.annotations).toMatchObject({ readOnlyHint: true });
     expect(writer.find((t) => t.name === 'level_up_character')?.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
-    // 37 tools: 14 read, 23 write; a read token gets the 14 (C6.1 added get_character_sheet and level_up_character)
-    expect([writer.length, writer.filter((t) => t.annotations?.readOnlyHint).length, names.length]).toEqual([37, 14, 14]);
+    expect(writer.find((t) => t.name === 'reprepare_character')?.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
+    // 38 tools: 14 read, 24 write; a read token gets the 14 (C6.1 added get_character_sheet and level_up_character;
+    // 1.6.3 C8.3 added reprepare_character — a write tool, not destructive: a re-prepare is reversible)
+    expect([writer.length, writer.filter((t) => t.annotations?.readOnlyHint).length, names.length]).toEqual([38, 14, 14]);
   });
 });
 

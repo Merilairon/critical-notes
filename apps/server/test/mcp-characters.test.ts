@@ -56,6 +56,76 @@ const makeCharacter = async (title: string, extra: Record<string, unknown> = {})
 const rowsOf = (pageId: string) => fx.db.select().from(pageRevisions).where(eq(pageRevisions.pageId, pageId)).all().sort((a, b) => a.revision - b.revision);
 
 describe('characters through MCP (task C6.1)', () => {
+  it('re-prepares per class through the standalone route, gated, with nothing written on a refusal', async () => {
+    const { page } = await makeCharacter('Mira');
+    const read = await callTool(mcp, 'get_character_sheet', { campaignId, pageId: page.id });
+    const res = await callTool(mcp, 'reprepare_character', {
+      campaignId,
+      pageId: page.id,
+      revision: read.data.sheet.revision,
+      preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance] },
+    });
+    expect(res.isError).toBe(false);
+    const spells = (res.data.sheet.build as { spells: { preparedByClass?: Record<string, string[]>; prepared?: string[] } }).spells;
+    expect(spells.preparedByClass).toEqual({ [uid.bladeslinger]: [uid.spell.riverLance] });
+    expect(spells.prepared).toBeUndefined(); // the legacy flat key is cleared
+    // No rest rode along: the slot spend state is untouched by a re-prepare.
+    expect((res.data.sheet.rest as { slots: { spent: number[] } }).slots.spent).toEqual([0]);
+
+    // The gate: a pact caster's list changes only at level-up — refused, and nothing is written.
+    const pactBuild = { ...build(), classes: [{ classUid: uid.tidecaller, level: 1 }], spells: { cantrips: [], known: [], prepared: [] } };
+    const pact = await makeCharacter('Pact Mira', { build: pactBuild });
+    const pactRead = await callTool(mcp, 'get_character_sheet', { campaignId, pageId: pact.page.id });
+    const refused = await callTool(mcp, 'reprepare_character', {
+      campaignId,
+      pageId: pact.page.id,
+      revision: pactRead.data.sheet.revision,
+      preparedByClass: { [uid.tidecaller]: [uid.spell.emberMark] },
+    });
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toContain('level-up');
+    const after = await callTool(mcp, 'get_character_sheet', { campaignId, pageId: pact.page.id });
+    expect(after.data.sheet.revision).toBe(pactRead.data.sheet.revision); // nothing was written
+    // A class the build does not have is refused too.
+    const stranger = await callTool(mcp, 'reprepare_character', {
+      campaignId,
+      pageId: page.id,
+      revision: res.data.sheet.revision,
+      preparedByClass: { [uid.tidecaller]: [uid.spell.emberMark] },
+    });
+    expect(stranger.isError).toBe(true);
+  });
+
+  it('keeps the lists of classes not sent on a multiclass character (the documented merge)', async () => {
+    const multiBuild = {
+      ...build(),
+      baseAbilities: { str: 8, dex: 14, con: 12, int: 15, wis: 13, cha: 10 },
+      classes: [
+        { classUid: uid.bladeslinger, level: 1 },
+        { classUid: uid.riverwarden, level: 1 },
+      ],
+    };
+    const { page } = await makeCharacter('Multi Mira', { build: multiBuild });
+    const read = await callTool(mcp, 'get_character_sheet', { campaignId, pageId: page.id });
+    const first = await callTool(mcp, 'reprepare_character', {
+      campaignId,
+      pageId: page.id,
+      revision: read.data.sheet.revision,
+      preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance], [uid.riverwarden]: [uid.spell.tidalWard] },
+    });
+    expect(first.isError).toBe(false);
+    // Only Riverwarden's key is sent now: Bladeslinger's stored list must survive (the tool contract).
+    const second = await callTool(mcp, 'reprepare_character', {
+      campaignId,
+      pageId: page.id,
+      revision: first.data.sheet.revision,
+      preparedByClass: { [uid.riverwarden]: [uid.spell.tidalWard] },
+    });
+    expect(second.isError).toBe(false);
+    const spells = (second.data.sheet.build as { spells: { preparedByClass?: Record<string, string[]> } }).spells;
+    expect(spells.preparedByClass).toEqual({ [uid.bladeslinger]: [uid.spell.riverLance], [uid.riverwarden]: [uid.spell.tidalWard] });
+  });
+
   it('lets the GM read a sheet and level the character, recorded as an MCP write with the token', async () => {
     const { page } = await makeCharacter('Wren', { gmNotes: GM_NOTES });
     const read = await callTool(mcp, 'get_character_sheet', { campaignId, pageId: page.id });
@@ -132,6 +202,7 @@ describe('characters through MCP (task C6.1)', () => {
     const names = (await reader.listTools()).tools.map((t) => t.name);
     expect(names).toContain('get_character_sheet');
     expect(names).not.toContain('level_up_character');
+    expect(names).not.toContain('reprepare_character');
     expect((await callTool(reader, 'get_character_sheet', { campaignId, pageId: page.id })).isError).toBe(false);
     await expect(new Api(app, { userId: dmId, scope: 'read' }).post(`${base()}/pages/${page.id}/level-up`, { revision: 1, choices: { classUid: uid.bladeslinger } })).rejects.toMatchObject({ status: 403 });
   });
@@ -165,8 +236,18 @@ describe('characters through MCP (task C6.1)', () => {
     expect(sharedRead.isError).toBe(false);
     expect(sharedRead.text).not.toContain('SENTINEL');
     expect(sharedRead.data.sheet.gmNotes).toBeUndefined();
-    // … but only the GM or the character's own player levels it
+    // … but only the GM or the character's own player levels it or re-prepares it
     expect((await callTool(sam, 'level_up_character', { campaignId, pageId: own.page.id, revision: 1, choices: { classUid: uid.bladeslinger } })).isError).toBe(true);
+    const ownRead = await callTool(pat, 'get_character_sheet', { campaignId, pageId: own.page.id });
+    const repared = await callTool(pat, 'reprepare_character', {
+      campaignId,
+      pageId: own.page.id,
+      revision: ownRead.data.sheet.revision,
+      preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance, uid.spell.flare] },
+    });
+    expect(repared.isError).toBe(false);
+    expect(repared.text).not.toContain('SENTINEL'); // the player projection still drops the GM notes
+    expect((await callTool(sam, 'reprepare_character', { campaignId, pageId: own.page.id, revision: 1, preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance] } })).isError).toBe(true);
     // A DM-only character is invisible to players on both tools (404 like the web)
     const hidden = await makeCharacter('Hidden Hero', { visibility: 'dm', gmNotes: GM_NOTES });
     expect((await callTool(pat, 'get_character_sheet', { campaignId, pageId: hidden.page.id })).isError).toBe(true);
@@ -180,5 +261,6 @@ describe('characters through MCP (task C6.1)', () => {
     const outsider = await mcpClient(app, await makeToken(outsiderClient));
     expect((await callTool(outsider, 'get_character_sheet', { campaignId, pageId: own.page.id })).isError).toBe(true);
     expect((await callTool(outsider, 'level_up_character', { campaignId, pageId: own.page.id, revision: 1, choices: { classUid: uid.bladeslinger } })).isError).toBe(true);
+    expect((await callTool(outsider, 'reprepare_character', { campaignId, pageId: own.page.id, revision: 1, preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance] } })).isError).toBe(true);
   });
 });
