@@ -567,9 +567,8 @@ export class LevelUp {
    * class's own entry; absent reads empty), no map → the legacy flat list (a single prepared caster
    * inherits it; a multiclass flat list maps to the first prepared caster, the server's warning riding
    * the stored sheet). Returns empty for a class that is not a prepared caster. */
-  private storedPreparedForClass(): string[] {
+  private storedPreparedForClass(classUid: string = this.choices().classUid): string[] {
     const byClass = storedPreparedByClassOf(this.sheet(), castingRows(rec(this.sheet().derived)));
-    const classUid = this.choices().classUid;
     return classUid ? (byClass[classUid] ?? []) : [];
   }
 
@@ -645,6 +644,13 @@ export class LevelUp {
         return;
       }
       this.plan.set(plan);
+      // 1.6.3 (C8.4, D50): the level-locked wholesale editor seeds from the owning class's stored list
+      // (the engine's migration read) — reachable at last; it had never been seeded since C4.1. An
+      // adopted draft's own edit wins over the seed. A restLong list keeps the pick-more grid (the
+      // seed only fires for preparedSet, the level-locked wholesale shape).
+      if (plan.spells.preparedSet && plan.spells.prepared != null && this.choices().preparedWhole == null) {
+        this.patch({ preparedWhole: this.storedPreparedForClass(classUid) });
+      }
       this.stepIndex.set(0);
       // The plan was drawn against this revision: the confirm sends it (a change underneath — a peer's
       // tracking edit, a build fix — answers 409 and the choices are kept for a deliberate re-confirm).

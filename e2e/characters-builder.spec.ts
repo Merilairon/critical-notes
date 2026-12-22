@@ -19,6 +19,7 @@ const shared = sharedPage();
 
 let cid24 = '';
 let cid14 = '';
+let levelLockedBardId = '';
 let legacyId = '';
 let inviteToken = '';
 let playerContext: BrowserContext | undefined;
@@ -697,11 +698,57 @@ test('the 2024 caster path: a Bard picks 2 cantrips and a level-locked prepared 
   await builder.getByLabel('Name').fill('Bryn the Level-Locked');
   await builder.getByRole('button', { name: 'Save character' }).click();
   await page.waitForURL(new RegExp(`/c/${cid24}/p/`));
+  levelLockedBardId = page.url().split('/p/')[1]!;
   await expect(page.locator('cn-character-sheet').getByRole('heading', { name: /Bard 1/ })).toBeVisible();
   const { lists, codes } = await savedSpells(page, cid24);
   expect(lists.cantrips).toHaveLength(2);
   expect(lists.prepared).toHaveLength(4);
   expect(codes.filter((c) => c.includes('spell') || c.includes('cantrip'))).toEqual([]);
+});
+
+test('the level-locked wholesale editor seeds from the owning class list at level-up (D50)', async () => {
+  const { page } = shared;
+  await page.goto(`/c/${cid24}/p/${levelLockedBardId}`);
+  const sheet = page.locator('cn-character-sheet');
+  await expect(sheet.getByRole('heading', { name: /Bard 1/ })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Level up' }).click();
+  const dialog = page.getByRole('dialog', { name: /Level up/ });
+  await expect(dialog).toContainText('Choose how this character advances.');
+  await dialog.getByRole('radio', { name: 'Advance in Bard' }).click();
+  // The plan's step order for this level: what -> spells -> hit points -> summary (the level-locked
+  // prepared list puts the spells step in even when the count did not grow — D16). Every click
+  // auto-waits for the async plan load; no count()-based branching (it races the render).
+  const whole = dialog.locator('fieldset', { hasText: 'the whole list' });
+  await expect(dialog).toContainText('What changes');
+  await dialog.getByRole('button', { name: /^Next:/ }).click();
+  // 1.6.3 (D50): the wholesale editor is seeded from the owning class's stored list — the whole-list
+  // legend and the four stored spells as removable badges (the pick-more grid has checkboxes instead)
+  await expect(whole).toBeVisible();
+  await expect(whole.locator('legend')).toContainText('the whole list');
+  await expect(whole.locator('legend')).toContainText('changes only at level-up');
+  await expect(whole.getByRole('button', { name: /^Remove / })).toHaveCount(4);
+  // Remove one: the wholesale list shrinks; the count warning rides the sheet (D11 warn-only)
+  await whole.getByRole('button', { name: /^Remove / }).first().click();
+  await expect(whole.getByRole('button', { name: /^Remove / })).toHaveCount(3);
+  // spells -> hit points -> summary -> confirm
+  await dialog.getByRole('button', { name: /^Next:/ }).click();
+  await expect(dialog.getByRole('radio', { name: /Average/ })).toBeVisible();
+  await dialog.getByRole('radio', { name: /Average/ }).click();
+  await dialog.getByRole('button', { name: /^Next:/ }).click();
+  await expect(dialog.getByRole('button', { name: /^Confirm level / })).toBeVisible();
+  await dialog.getByRole('button', { name: /^Confirm level / }).click();
+  await expect(dialog).not.toBeVisible();
+  // The server's truth: the owning class's map list is the wholesale three, the count warning rides
+  const after = await api<{
+    sheet: {
+      build: { spells: { preparedByClass?: Record<string, string[]> } };
+      derived: { warnings?: { code?: string }[] };
+    };
+  }>(page, 'GET', `/api/campaigns/${cid24}/pages/${levelLockedBardId}/sheet`);
+  const map = after.sheet.build.spells.preparedByClass ?? {};
+  expect(Object.keys(map)).toEqual(['class:bard|xphb']);
+  expect(map['class:bard|xphb']).toHaveLength(3);
+  expect(after.sheet.derived.warnings?.some((w) => w.code === 'spell-prepared-missing')).toBe(true);
 });
 
 test('the phone spells step: the pick lists scroll inside their own wrapper (phone-layout D9, C7.3)', async ({ browser }) => {
