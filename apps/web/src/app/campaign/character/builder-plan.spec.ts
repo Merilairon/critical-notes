@@ -38,6 +38,9 @@ describe('stepOfField (the panel navigates to the field\u2019s step)', () => {
     expect(stepOfField(steps, 'spells.cantrips')?.id).toBe('spells');
     expect(stepOfField(steps, 'spells.known')?.id).toBe('spells');
     expect(stepOfField(steps, 'spells.prepared')?.id).toBe('spells');
+    // 1.6.3 (C8.4): the per-class prepared fields land on the spells step too
+    expect(stepOfField(steps, 'spells.preparedByClass')?.id).toBe('spells');
+    expect(stepOfField(steps, 'spells.preparedByClass.class:cleric|phb')?.id).toBe('spells');
     expect(stepOfField(steps, 'spells.fightingStyle')?.id).toBe('class');
     expect(stepOfField(steps, 'spells.invocations')?.id).toBe('class');
   });

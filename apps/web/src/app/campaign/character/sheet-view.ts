@@ -7,7 +7,7 @@
  * absent, never guessed. No I/O, no edition strings — the ruleset's numbers come through the `@cn/fivetools`
  * abstraction.
  */
-import { abilityModifier, classReprepareGate, getRuleset, reprepareGate, signedNumber, SKILL_TO_ABILITY, type RestView, type RulesetId } from '@cn/fivetools';
+import { abilityModifier, classReprepareGate, getRuleset, signedNumber, SKILL_TO_ABILITY, type RestView, type RulesetId } from '@cn/fivetools';
 import { MARKER_CODES } from './warning-grammar';
 
 /** The sheet as the API returns it (the server's `CharacterSheetDto`; `build` and `derived` are read tolerantly). */
@@ -327,22 +327,10 @@ export function castingRows(derived: unknown): CastingRow[] {
     .filter((c) => c.classUid !== '');
 }
 
-/** The shared re-prepare gate over the derived rows — C7.1's engine function, so server and web agree.
- * 1.6.3 (D41): this tri-state governs LEGACY flat-list reads only; per-class editors ask
- * `classSpellGateOf` per row. */
-export function spellGateOf(rows: readonly CastingRow[]): 'allowed' | 'warned' | 'refused' {
-  return reprepareGate(rows.map((r) => ({ prepared: r.prepared, preparedChange: r.preparedChange })));
-}
-
 /** 1.6.3 (D41): the per-class re-prepare gate — the same engine function the server applies per sent key.
  * 'allowed' only for a restLong-editable prepared caster; level-locked and untimed rows read 'refused'. */
 export function classSpellGateOf(row: CastingRow): 'allowed' | 'refused' {
   return classReprepareGate(row.prepared, row.preparedChange);
-}
-
-/** The summed prepared count the one flat list is validated against (D38's summed count). */
-export function preparedTotalOf(rows: readonly CastingRow[]): number {
-  return rows.reduce((sum, r) => sum + (r.prepared ?? 0), 0);
 }
 
 /** The highest spell level the character can prepare: the top slot row or the pact slot level. */
@@ -353,33 +341,11 @@ export function maxSlotLevelOf(derived: unknown): number {
   return Math.max(slotMax, num(pact['slotLevel']) ?? num(pact['level']) ?? 0);
 }
 
-/** The Prepared list's timing marker (design lines 205/206): honest about who may change the list and when.
- * The gate is the same source the spell-prepared-missing warning's advice derives from, so the marker and
- * the warning can never disagree. */
-export function preparedMarkerOf(gate: 'allowed' | 'warned' | 'refused', hasPreparedCasters: boolean): string | null {
-  if (gate === 'allowed') return 'Prepared spells re-prepare on a long rest.';
-  if (gate === 'warned') {
-    return 'Mixed timing: the shared prepared list re-prepares on a long rest, but some classes change only at level-up — the △ warning rides the sheet.';
-  }
-  return hasPreparedCasters ? 'Prepared spells change only at level-up.' : null;
-}
-
 /** 1.6.3 (D41): the per-class timing marker — each class's own list follows its own timing, so the
- * mixed-timing compromise text retires for the per-class editors (the flat `preparedMarkerOf` above
- * stays for legacy flat reads). */
+ * mixed-timing compromise text retires for the per-class editors. */
 export function preparedMarkerForRow(row: CastingRow): string | null {
   if (row.prepared == null) return null;
   return row.preparedChange === 'restLong' ? 'Prepared spells re-prepare on a long rest.' : 'Prepared spells change only at level-up.';
-}
-
-/** The stored prepared list of a sheet, read tolerantly (a legacy build without the key reads as empty) —
- * the draft a re-prepare editor starts from (C7.4's sheet editor, C7.5's long-rest section).
- * 1.6.3 (D41): legacy flat read — kept for callers not yet migrated; per-class editors use
- * `storedPreparedByClassOf`. */
-export function storedPreparedOf(sheet: SheetDto): string[] {
-  return list(rec(rec(sheet.build)['spells'])['prepared'])
-    .map(str)
-    .filter(Boolean);
 }
 
 /**

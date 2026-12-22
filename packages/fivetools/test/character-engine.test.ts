@@ -579,6 +579,24 @@ describe('per-class prepared lists (1.6.3, C8.2, D41)', () => {
     expect(both.sheet.derived.spellcasting.classes.find((r) => r.classUid === uid.bladeslinger)!.preparedUids).toEqual([uid.spell.flare]);
   });
 
+  it('a formula caster with its casting score unset keeps its map key honored (C8.4 review)', () => {
+    // The builder emits the map key score-independently (deliberate — the storage shape never depends
+    // on the scores being filled yet), so mid-flow a formula caster's key must not read as an unknown
+    // class: the class data marks prepared casting. The unset score reports honestly as
+    // ability-score-missing; once filled, the same key counts normally.
+    const unset = V(
+      baseBuild({
+        abilities: { str: 8, dex: 14, con: 15, wis: 10, cha: 14 }, // int unset — the bladeslinger's casting score
+        spells: { cantrips: [], known: [], preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance] } },
+      }),
+    );
+    expect(has(unset, 'ability-score-missing')).toBe(true);
+    expect(has(unset, 'spell-prepared-class-unknown')).toBe(false);
+    const filled = V(baseBuild({ spells: { cantrips: [], known: [], preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance] } } }));
+    expect(has(filled, 'spell-prepared-class-unknown')).toBe(false);
+    expect(has(filled, 'spell-prepared-missing')).toBe(true); // 1 of 2 — counted once the score exists
+  });
+
   it('applyLevelUp writes the owning class list: merge adds and wholesale sets stay per class', () => {
     const sheet = V(
       multiclass({

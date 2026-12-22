@@ -647,8 +647,11 @@ export class LevelUp {
       // 1.6.3 (C8.4, D50): the level-locked wholesale editor seeds from the owning class's stored list
       // (the engine's migration read) — reachable at last; it had never been seeded since C4.1. An
       // adopted draft's own edit wins over the seed. A restLong list keeps the pick-more grid (the
-      // seed only fires for preparedSet, the level-locked wholesale shape).
-      if (plan.spells.preparedSet && plan.spells.prepared != null && this.choices().preparedWhole == null) {
+      // seed only fires for preparedSet, the level-locked wholesale shape). C8.4 review: a resumed
+      // 1.6.2 draft carries its picks in preparedAdds — seeding preparedWhole would replace the
+      // pick-more grid and the payload would ignore the adds (preparedWhole wins in payloadChoices),
+      // evaporating them; old drafts keep their grid and adds intact.
+      if (plan.spells.preparedSet && plan.spells.prepared != null && this.choices().preparedWhole == null && this.choices().preparedAdds.length === 0) {
         this.patch({ preparedWhole: this.storedPreparedForClass(classUid) });
       }
       this.stepIndex.set(0);

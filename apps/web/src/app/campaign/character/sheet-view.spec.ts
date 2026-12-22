@@ -14,15 +14,12 @@ import {
   maxSlotLevelOf,
   pdfPageOptions,
   preparedMarkerForRow,
-  preparedMarkerOf,
-  preparedTotalOf,
   restViewOf,
   saveRows,
   sectionChips,
   shortRestHint,
   skillRows,
   slotCells,
-  spellGateOf,
   spellName,
   storedPreparedByClassOf,
   warningsSummary,
@@ -287,42 +284,10 @@ describe('the spells section timing markers and the re-prepare gate (1.6.2, C7.4
     expect(rows(undefined)).toEqual([]);
   });
 
-  it('spellGateOf shares the engine gate: allowed, warned (mixed timing, D38), refused', () => {
-    expect(spellGateOf(rows({ classes: [{ classUid: 'a', prepared: 4, preparedChange: 'restLong' }] }))).toBe('allowed');
-    expect(
-      spellGateOf(
-        rows({
-          classes: [
-            { classUid: 'a', prepared: 4, preparedChange: 'restLong' },
-            { classUid: 'b', prepared: 2, preparedChange: 'level' },
-          ],
-        }),
-      ),
-    ).toBe('warned');
-    expect(spellGateOf(rows({ classes: [{ classUid: 'a', prepared: 4, preparedChange: 'level' }] }))).toBe('refused');
-    expect(spellGateOf(rows({ classes: [{ classUid: 'a', prepared: null, preparedChange: null }] }))).toBe('refused'); // a non-caster
-    expect(spellGateOf([])).toBe('refused');
-  });
-
-  it('preparedTotalOf sums the flat list count (D38) and maxSlotLevelOf reads slots and pact', () => {
-    const mixed = rows({
-      classes: [
-        { classUid: 'a', prepared: 4, preparedChange: 'restLong' },
-        { classUid: 'b', prepared: 2, preparedChange: 'level' },
-        { classUid: 'c', prepared: null, preparedChange: null },
-      ],
-    });
-    expect(preparedTotalOf(mixed)).toBe(6);
+  it('maxSlotLevelOf reads slots and pact', () => {
     expect(maxSlotLevelOf({ slots: [2, 1, 0, 0, 0, 0, 0, 0, 0] })).toBe(2);
     expect(maxSlotLevelOf({ slots: [0, 0, 0, 0, 0, 0, 0, 0, 0], pact: { slots: 1, level: 3 } })).toBe(3);
     expect(maxSlotLevelOf({})).toBe(0);
-  });
-
-  it('preparedMarkerOf is honest per gate (design lines 205/206)', () => {
-    expect(preparedMarkerOf('allowed', true)).toBe('Prepared spells re-prepare on a long rest.');
-    expect(preparedMarkerOf('warned', true)).toContain('Mixed timing');
-    expect(preparedMarkerOf('refused', true)).toBe('Prepared spells change only at level-up.');
-    expect(preparedMarkerOf('refused', false)).toBeNull(); // a non-caster: no marker at all
   });
 });
 

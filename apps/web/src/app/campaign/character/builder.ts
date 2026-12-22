@@ -656,12 +656,16 @@ export class CharacterBuilder {
       // always for new writes. The stepper edits the first class only (adopted multiclass extras ride by
       // hand), so the map carries at most that one key, emitted whenever the class data marks prepared
       // casting — even for an empty pick (wholesale-list semantics; the count warns per D11).
+      // C8.4 review: a resumed pre-1.6.3 draft can carry a flat prepared list under a first class that
+      // is not a prepared caster (the stepper clears the picks on a class change, so only an old draft
+      // reaches this leg) — the list rides flat rather than being dropped, and the server's migration
+      // read warns honestly (status quo ante).
       spells:
-        choices.invocations.length || choices.fightingStyle || choices.cantrips.length || choices.known.length || preparedByClass
+        choices.invocations.length || choices.fightingStyle || choices.cantrips.length || choices.known.length || preparedByClass || choices.prepared.length
           ? {
               cantrips: choices.cantrips,
               known: choices.known,
-              ...(preparedByClass ? { preparedByClass } : {}),
+              ...(preparedByClass ? { preparedByClass } : choices.prepared.length ? { prepared: choices.prepared } : {}),
               invocations: choices.invocations,
               fightingStyle: choices.fightingStyle ?? undefined,
             }

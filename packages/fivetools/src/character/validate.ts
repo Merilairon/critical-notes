@@ -918,8 +918,14 @@ export function validateBuild(build: CharacterBuild, ruleset: Ruleset, content: 
 
   const nonPactCasters: { options: ClassOptions; levels: number; progression: 'full' | 'half' | 'third' }[] = [];
   let pact: { slots: number; slotLevel: number } | null = null;
+  /** 1.6.3 (C8.4 review): class uids whose class data marks prepared casting (a progression or a
+   * formula) — independent of whether the count could be derived. A formula caster whose casting
+   * score is not filled yet still owns its preparedByClass key; the unset score reports honestly as
+   * ability-score-missing, never as a false spell-prepared-class-unknown. */
+  const preparedMarked = new Set<string>();
   for (const c of classes) {
     const info = c.options.spellcasting;
+    if (info.prepared) preparedMarked.add(c.entry.classUid);
     const { counts, derived } = classSpellCounts(c.options, c.entry.level, scores, totalLevel, ruleset);
     cantripCount += counts.cantrips;
     if (counts.known != null) {
@@ -988,7 +994,10 @@ export function validateBuild(build: CharacterBuild, ruleset: Ruleset, content: 
       preparedLists.set(caster.classUid, mapEntries.find(([k]) => k === caster.classUid)?.[1] ?? []);
     }
     for (const [k] of mapEntries) {
-      if (!preparedCasters.some((c) => c.classUid === k)) {
+      // The class data's marking decides, not the derived count (C8.4 review): a formula caster
+      // whose casting score is unset still owns its key — the unset score is ability-score-missing's
+      // honest report, not a false class-unknown here.
+      if (!preparedMarked.has(k)) {
         pushWarning(warnings, {
           code: 'spell-prepared-class-unknown',
           message: `${classNameOf(k)} is not a prepared-casting class of this build; its prepared list is not counted`,
