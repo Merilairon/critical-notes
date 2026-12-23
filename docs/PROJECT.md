@@ -103,21 +103,25 @@ Agents are referred to by their name in the repository; the file is in brackets.
 
 ```mermaid
 flowchart LR
-  PM["Senior Project Manager<br/>breaks the release into tasks"] --> AX["Software Architect / UX Architect<br/>design note per epic"]
-  AX --> DEV["Owner agent<br/>implements one task"]
-  DEV --> CR["Code Reviewer"]
-  CR --> QA["QA agent(s)<br/>Evidence Collector / API Tester"]
+  PM["Senior Project Manager<br/>breaks release into tasks<br/>+ QA matrix + owner decisions<br/>(wave 0, front-loaded)"] --> AX["Software Architect / UX Architect<br/>design note per epic"]
+  AX --> DEV["Owner agent<br/>implements one task<br/>(parallel worktrees for<br/>disjoint file sets)"]
+  DEV --> SLICE["Per slice: targeted tests<br/>(affected specs only)"]
+  SLICE --> CR["Code Reviewer<br/>(one pass; minor-fix rounds<br/>self-verified by owner agent)"]
+  CR --> QA["QA: ONE primary agent<br/>+ domain specialists only<br/>when their area is touched"]
   QA -- "FAIL (max 3 tries)" --> DEV
-  QA -- PASS --> NEXT["next task"]
-  NEXT --> GATE["Release gate<br/>Reality Checker + Penetration Tester"]
+  QA -- PASS --> WAVE["Wave boundary:<br/>full e2e once (default config)<br/>+ graphify rebuild once"]
+  WAVE --> NEXT["next task"]
+  NEXT --> GATE["Release gate<br/>Reality Checker + Penetration Tester<br/>(unchanged — certification boundary)"]
 ```
 
-1. **One task at a time per agent.** The Orchestrator gives the owner exactly one task, with its acceptance criteria and the project rules (§4).
-2. **Review, then QA.** Code Reviewer first; then the task's QA agents. QA answers PASS or FAIL with evidence (test output, screenshots, request/response pairs).
-3. **Retries.** A FAIL goes back to the owner with the QA feedback. After 3 failures the task is marked blocked and escalated to the Senior Project Manager (re-plan) or the owner (decision).
-4. **Parallel work.** Tasks in the same wave (§5.7, §6.6) may run in parallel, each in its own git worktree. Tasks that change `apps/server/src/db/schema*.ts`, `app.routes.ts` or `app.ts` are merged one at a time by the Git Workflow Master.
-5. **Checkboxes.** When a task passes QA, the Orchestrator ticks it (`### [x]`) and adds one line: `**Done:** <date>, QA <agent>: PASS`.
-6. **Releases.** A release ships only after every task is ticked, the gate tasks pass, and the owner approves.
+1. **Front-loaded planning.** At wave 0 the Senior Project Manager breaks the release into tasks, assigns a **QA matrix** (one primary QA agent per task; domain specialists — Accessibility Auditor, AppSec, Game Designer — join only when the task touches their area), identifies **parallelizable tasks** (disjoint file sets), and batches **all anticipated owner decisions** for bulk sign-off. Mid-wave decision requests are exceptional, not routine.
+2. **Parallel work by default.** Tasks with disjoint file sets run in parallel, each in its own git worktree. Only tasks that change `apps/server/src/db/schema*.ts`, `app.routes.ts` or `app.ts` are serialized and merged one at a time by the Git Workflow Master. The Orchestrator gives each owner agent one task at a time *per worktree*, not globally.
+3. **Testing cadence.** After each **slice** (intermediate commit within a task): targeted tests only — the spec files covering the area being changed. After **task completion**: full gate (`typecheck` + `lint` + `test`). After each **wave**: full e2e once, default configuration, desktop + phone. The second e2e configuration (`E2E_NO_ARTIFACTS=1`) runs only when the change touches artifact/download handling. The **release gate** (e2e 3×, both configs, Docker, restore drill, upgrade, Reality Checker, pentest) is unchanged — it is the certification boundary.
+4. **Review, then QA.** Code Reviewer reviews every task diff (one pass). If the review finds only minors, the owner agent fixes them and self-verifies against the reviewer's listed criteria — no full re-spawn. If the review finds a major or blocker, the fix goes back for re-review. Then the task's **primary QA agent** (per the matrix) verifies with evidence (test output, screenshots, request/response pairs). Domain specialists join only when their area is touched.
+5. **Retries.** A FAIL goes back to the owner with the QA feedback. After 3 failures the task is marked blocked and escalated to the Senior Project Manager (re-plan) or the owner (decision).
+6. **Checkboxes.** When a task passes QA, the Orchestrator ticks it (`### [x]`) and adds one line: `**Done:** <date>, QA <agent>: PASS`. Detailed implementation notes go in a per-task file under `docs/plans/notes/` — the plan itself keeps only a 2–3 line summary.
+7. **Graphify rebuilds** are batched to **once per wave** (or install the post-commit hook: `graphify hook install`). No standalone `chore: graphify rebuild` commits between waves.
+8. **Releases.** A release ships only after every task is ticked, the gate tasks pass, and the owner approves.
 
 **Starting the pipeline.** "Activate Agents Orchestrator. Spec: `docs/PRD.md`. Task list: `docs/PROJECT.md`. Run Release 1.0, wave by wave."
 
@@ -125,7 +129,7 @@ flowchart LR
 
 These come from the codebase and are not negotiable; QA fails a task that breaks one.
 
-- [ ] **Gate:** `pnpm -s typecheck && pnpm -s lint && pnpm -s test` passes. Tasks with UI also pass `pnpm e2e` (needs the local 5etools clone).
+- [ ] **Gate (task level):** `pnpm -s typecheck && pnpm -s lint && pnpm -s test` passes after each **task** completes. After each **slice** within a task, run only the **targeted tests** for the area being changed (the affected vitest files and e2e specs). Tasks with UI also pass `pnpm e2e` (default configuration, desktop + phone) at **task completion** and at each **wave boundary** — not after every slice. The second e2e configuration (`E2E_NO_ARTIFACTS=1`) runs only when the change touches artifact/download handling. (Needs the local 5etools clone.)
 - [ ] **Players never receive DM content.** Any endpoint returning campaign content projects it for players, and gets a sentinel string in `apps/server/test/visibility.test.ts`. MCP read tools are crawled too.
 - [ ] **GM-only UI:** new GM-only routes use `canActivate: [gmGuard]`; the server checks regardless.
 - [ ] **Schema changes** go into both `apps/server/src/db/schema.ts` and `schema.pg.ts`, then `pnpm --filter @cn/server db:generate`; the parity test must pass.
@@ -133,9 +137,10 @@ These come from the codebase and are not negotiable; QA fails a task that breaks
 - [ ] **No raw HTML:** no `innerHTML`, no `bypassSecurityTrust*` (lint guard).
 - [ ] **Angular:** standalone, signals, OnPush, zoneless; an `effect` that calls async code wraps it in `untracked`.
 - [ ] **Data:** never commit or upload `5etools-data/`, `var/`, test traces or screenshots containing rules text.
-- [ ] **Git:** conventional commits; **never add Co-Authored-By lines**; no commit or push without the owner's go-ahead for that release.
-- [ ] **Docs:** behaviour changes update `docs/STATUS.md`; departures from the PRD are logged in `docs/PLAN.md` (deviations) and raised with the Product Manager.
+- [ ] **Git:** conventional commits; **never add Co-Authored-By lines**; no commit or push without the owner's go-ahead for that release. **No standalone `chore: graphify rebuild` commits** — graphify rebuilds are batched to once per wave (or handled by the post-commit hook).
+- [ ] **Docs:** behaviour changes update `docs/STATUS.md`; departures from the PRD are logged in `docs/PLAN.md` (deviations) and raised with the Product Manager. Detailed per-task implementation notes go in `docs/plans/notes/<task-id>.md`; the plan file keeps only a 2–3 line summary per task.
 - [ ] **Scope:** build what the task says. Ideas go to the Product Manager, not into the diff.
+- [ ] **QA matrix:** each task names one **primary QA agent** at plan time. Domain specialists (Accessibility Auditor, Application Security Engineer, Game Designer, UI Designer) join only when the task touches their specific area — not by default on every task.
 
 ## 5. Release 1.0: Trustworthy to self-host
 
@@ -1530,6 +1535,7 @@ Every follow-up, "not built", "not tested" and "deferred" mention in the §5, §
 | D49 | Release 1.6.3 C8.4-wave scope discovery — the Magical Secrets `additionalSpells` {choose} offers (plan C8.4 item 1's second half) have no engine foundation: the raw 5etools filters (`level=0;1;2;3;4;5`, optional `|class=…`) are read but resolved nowhere, the validator treats choose-pools as by-hand picks (validate.ts), levelup.ts has no additionalSpells handling, and the picks' storage key and cross-class membership semantics are undefined — the plan assigned engine work to a web task | C8.4 | Senior Project Manager | Decided 2026-12-22 by the owner at the C8.4 slice-2 review: **defer to the backlog** — the typed by-hand marker stands for 1.6.3; the survey and the finding are recorded in plans/1.6.3.md §7; the rest of C8.4 (per-class UI, display lists, e2e) proceeds and the release stays on schedule. A future release models it as engine work (filter resolver, plan/apply offers, storage + membership ruling). |
 | D50 | Release 1.6.3 C8.4-wave pre-existing finding — the level-up whole-list prepared editor (`choices.preparedWhole`) has never been seeded from the stored list since C4.1 (verified in git history), so the level-locked wholesale editor is unreachable except via adopted drafts; plan C8.4 item 4 says the wholesale paths edit the owning class's list | C8.4 | Senior Project Manager | Decided 2026-12-22 by the owner at the C8.4 slice-2 review: **seed it in 1.6.3** — when the plan marks the list level-locked (`preparedSet`), the wizard seeds `preparedWhole` from the owning class's stored list (the engine's migration read), making the wholesale editor reachable and editing the owning class's list; an adopted draft's own edit wins over the seed; e2e coverage joins C8.4. Recorded in plans/1.6.3.md §6 (C8.4 item 4). |
 | D51 | Release 1.6.3 C8.5 review-round interpretation — the D46 optional-feature warning's emission timing: the plan checklist's word "standing" (a validate.ts emission riding every sheet) vs the implemented offer-time semantics (the warning rides the plan/apply/rest answers) | C8.5 | Software Architect | **Confirmed 2026-12-23 by the owner at the wave-6 report: offer-time stands** — the code matches D46's decision text ("offered … with an honest warning"); no standing validate.ts emission, no golden fixture changes. The erratum in plans/1.6.3.md §6 (C8.5 implemented note) is closed by this record. |
+| D52 | Release 1.6.3 C8.6 review-round residual — the `SheetService.classSpells` cache lifetime (root-provided service → app-lifetime cache; a remount no longer refetches and a mid-session content change is served stale until reload) | C8.6 follow-up | Software Architect | **Scheduled 2026-12-23 by the owner at the wave-7 report ("schedule")** — the residual leaves the backlog into the 1.6.3 schedule as a small follow-up task landing after wave 8 (C8.8) and before the G8.1 tag, with the **TTL option** (the implementer's recommendation: a TTL bounds both the cross-campaign growth and the remount staleness; a clear-on-campaign-switch would bound growth only). Proposed shape: cache entries carry an expiry (5 minutes, a named constant), an expired entry is evicted and refetched on the next ask; the in-flight-promise sharing and failure eviction stay. Owner may veto the option or the placement before the task executes. |
 
 ### Risks
 | Risk | Impact | Mitigation | Owner |
