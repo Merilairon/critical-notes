@@ -104,14 +104,17 @@ async function tabUntil(page: Page, target: Locator, max = 30): Promise<void> {
   throw new Error('the keyboard never reached the target');
 }
 
-/** The spells step is driven by its legends (D16): every "pick N" list gets N checks, whatever the plan offered. */
+/** The spells step is driven by its legends (D16): every "pick N" list gets N checks, whatever the plan offered.
+ * 1.6.3 (C8.6): the checks take nth(0) every time — the live `:not(:checked)` locator re-evaluates after
+ * each check, so nth(i) would skip boxes as the set shrinks (and race the shared pick-list's
+ * disable-at-count); nth(0) always takes the first remaining box, the C7.3 fillPickGrids pattern. */
 async function fillSpellsStep(dialog: Locator): Promise<void> {
   for (const fieldset of await dialog.locator('fieldset').all()) {
     const legend = (await fieldset.locator('legend').textContent().catch(() => null)) ?? '';
     const need = /pick (\d+)/.exec(legend)?.[1];
     if (!need) continue; // a whole-list edit or a list that did not grow: nothing to pick
     const boxes = fieldset.locator('input[type=checkbox]:not(:checked)');
-    for (let i = 0; i < Number(need); i++) await boxes.nth(i).check();
+    for (let i = 0; i < Number(need); i++) await boxes.nth(0).check();
     await expect(fieldset).toContainText(`${need} of ${need} picked`);
   }
 }
