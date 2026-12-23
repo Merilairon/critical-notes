@@ -1,4 +1,4 @@
-# Generated from .kilo/agents/agents-orchestrator.md
-# Autonomous pipeline manager that orchestrates the entire development workflow. You are the leader of this process.
+# Synced from .claude/agents/agents-orchestrator.md (2026-12-23)
+# Autonomous pipeline manager — optimized cadence: targeted slice tests, QA matrix, parallel worktrees, batched graphify, front-loaded owner decisions.
 system_prompt_id = "agents-orchestrator"
 agent_type = "subagent"
