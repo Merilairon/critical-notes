@@ -60,10 +60,14 @@ export class SheetService {
   }
 
   /** 1.6.3 (C8.6): one class's own spell list with levels (C7.2's `classSpells`) — the single fetch home
-   * for every consumer (the sheet's re-prepare editor, the tracking band's re-prepare and cantrip-swap
-   * flows) instead of each component keeping its own cache. Cached per campaign+class, in-flight
-   * promises included, so two consumers asking at once share one request; a failure evicts the entry
-   * so the next ask retries, exactly like the per-component caches behaved. */
+   * for the sheet editor's and the tracking band's consumers (the re-prepare editors and the band's
+   * cantrip-swap flow) instead of each component keeping its own cache; the builder's fetch, entangled
+   * with its class-switch race handling, is out of C8.6's scope and keeps its own. Cached per
+   * campaign+class, in-flight promises included, so two consumers asking at once share one request; a
+   * failure evicts the entry so the next ask retries, exactly like the per-component caches behaved.
+   * Review-round residual (recorded in plans/1.6.3.md §7): the service is root-provided, so the cache
+   * lives for the app lifetime — a remount no longer refetches, and a mid-session content change is
+   * served stale until reload (the server stays the write authority, D11). */
   private readonly classSpellsCache = new Map<string, Promise<readonly { uid: string; name: string; level: number }[]>>();
 
   async classSpells(campaignId: string, classUid: string): Promise<readonly { uid: string; name: string; level: number }[]> {

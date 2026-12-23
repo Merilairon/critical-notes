@@ -106,8 +106,10 @@ async function tabUntil(page: Page, target: Locator, max = 30): Promise<void> {
 
 /** The spells step is driven by its legends (D16): every "pick N" list gets N checks, whatever the plan offered.
  * 1.6.3 (C8.6): the checks take nth(0) every time — the live `:not(:checked)` locator re-evaluates after
- * each check, so nth(i) would skip boxes as the set shrinks (and race the shared pick-list's
- * disable-at-count); nth(0) always takes the first remaining box, the C7.3 fillPickGrids pattern. */
+ * each check, so nth(i) would skip boxes as the set shrinks (and starve when the list holds fewer than
+ * 2·need−1 boxes); nth(0) always takes the first remaining box, the C7.3 fillPickGrids pattern. The loop
+ * runs exactly `need` iterations, so it also stays clear of the shared pick-list's disable-at-count,
+ * which first engages only after the final check (C8.6.1 folded the grids onto SpellPickList). */
 async function fillSpellsStep(dialog: Locator): Promise<void> {
   for (const fieldset of await dialog.locator('fieldset').all()) {
     const legend = (await fieldset.locator('legend').textContent().catch(() => null)) ?? '';

@@ -635,7 +635,7 @@ export class TrackingBand {
 
   /** 1.6.3 (C8.4, D41): open the optional re-prepare section inside the rest group. The drafts start from
    * the stored per-class lists (the engine's migration read); the offerings are the editable classes' own
-   * classSpells, fetched lazily and cached per campaign+class like the sheet editor's. */
+   * classSpells, fetched lazily through SheetService.classSpells (the one campaign+class cache, C8.6). */
   protected openReprepare() {
     if (!this.canOfferReprepare() || this.reprepareOpen() || this.busy()) return;
     const drafts: Record<string, string[]> = {};
