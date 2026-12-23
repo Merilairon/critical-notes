@@ -3514,7 +3514,7 @@
       "source_file": "apps/server/src/db/schema.ts",
       "source_location": "L653",
       "id": "db_schema_campaigninvites",
-      "community": 109,
+      "community": 4,
       "norm_label": "campaigninvites"
     },
     {
@@ -5386,7 +5386,7 @@
       "source_file": "apps/server/src/services/uploads.ts",
       "source_location": "L21",
       "id": "services_uploads_sniffimagetype",
-      "community": 19,
+      "community": 4,
       "norm_label": "sniffimagetype()"
     },
     {
@@ -5395,7 +5395,7 @@
       "source_file": "apps/server/src/services/uploads.ts",
       "source_location": "L34",
       "id": "services_uploads_cleanimage",
-      "community": 19,
+      "community": 4,
       "norm_label": "cleanimage()"
     },
     {
@@ -5404,7 +5404,7 @@
       "source_file": "apps/server/src/services/uploads.ts",
       "source_location": "L50",
       "id": "services_uploads_uploadservice",
-      "community": 19,
+      "community": 4,
       "norm_label": "uploadservice"
     },
     {
@@ -5413,7 +5413,7 @@
       "source_file": "apps/server/src/services/uploads.ts",
       "source_location": "L51",
       "id": "services_uploads_uploadservice_constructor",
-      "community": 19,
+      "community": 4,
       "norm_label": ".constructor()"
     },
     {
@@ -5422,7 +5422,7 @@
       "source_file": "apps/server/src/services/uploads.ts",
       "source_location": "L58",
       "id": "services_uploads_uploadservice_store",
-      "community": 19,
+      "community": 4,
       "norm_label": ".store()"
     },
     {
@@ -5431,7 +5431,7 @@
       "source_file": "apps/server/src/services/uploads.ts",
       "source_location": "L64",
       "id": "services_uploads_uploadservice_storebytes",
-      "community": 19,
+      "community": 4,
       "norm_label": ".storebytes()"
     },
     {
@@ -5440,7 +5440,7 @@
       "source_file": "apps/server/src/services/uploads.ts",
       "source_location": "L80",
       "id": "services_uploads_uploadservice_get",
-      "community": 19,
+      "community": 4,
       "norm_label": ".get()"
     },
     {
@@ -5449,7 +5449,7 @@
       "source_file": "apps/server/src/services/uploads.ts",
       "source_location": "L86",
       "id": "services_uploads_uploadservice_read",
-      "community": 19,
+      "community": 4,
       "norm_label": ".read()"
     },
     {
@@ -5458,7 +5458,7 @@
       "source_file": "apps/server/src/services/uploads.ts",
       "source_location": "L92",
       "id": "services_uploads_uploadservice_readthumb",
-      "community": 19,
+      "community": 4,
       "norm_label": ".readthumb()"
     },
     {
@@ -5467,7 +5467,7 @@
       "source_file": "apps/server/src/services/uploads.ts",
       "source_location": "L97",
       "id": "services_uploads_uploadservice_list",
-      "community": 19,
+      "community": 4,
       "norm_label": ".list()"
     },
     {
@@ -5476,7 +5476,7 @@
       "source_file": "apps/server/src/services/uploads.ts",
       "source_location": "L101",
       "id": "services_uploads_uploadservice_belongsto",
-      "community": 19,
+      "community": 4,
       "norm_label": ".belongsto()"
     },
     {
@@ -8959,7 +8959,7 @@
       "source_file": "apps/server/src/services/properties.ts",
       "source_location": "L48",
       "id": "services_properties_propertyservice_list",
-      "community": 14,
+      "community": 61,
       "norm_label": ".list()"
     },
     {
@@ -9976,7 +9976,7 @@
       "source_file": "apps/server/src/services/campaign-transfer.ts",
       "source_location": "L106",
       "id": "services_campaign_transfer_campaigntransfer",
-      "community": 28,
+      "community": 19,
       "norm_label": "campaigntransfer"
     },
     {
@@ -9994,7 +9994,7 @@
       "source_file": "apps/server/src/services/campaign-transfer.ts",
       "source_location": "L123",
       "id": "services_campaign_transfer_campaigntransfer_exportzip",
-      "community": 28,
+      "community": 19,
       "norm_label": ".exportzip()"
     },
     {
@@ -10003,7 +10003,7 @@
       "source_file": "apps/server/src/services/campaign-transfer.ts",
       "source_location": "L241",
       "id": "services_campaign_transfer_campaigntransfer_readzip",
-      "community": 28,
+      "community": 19,
       "norm_label": ".readzip()"
     },
     {
@@ -10021,7 +10021,7 @@
       "source_file": "apps/server/src/services/campaign-transfer.ts",
       "source_location": "L313",
       "id": "services_campaign_transfer_campaigntransfer_importzip",
-      "community": 28,
+      "community": 19,
       "norm_label": ".importzip()"
     },
     {
@@ -18535,7 +18535,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L145",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_columns_id",
-      "community": 138,
+      "community": 159,
       "norm_label": "id"
     },
     {
@@ -18544,7 +18544,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L146",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_id_name",
-      "community": 138,
+      "community": 159,
       "norm_label": "name"
     },
     {
@@ -18553,7 +18553,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L147",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_id_type",
-      "community": 138,
+      "community": 159,
       "norm_label": "type"
     },
     {
@@ -18562,7 +18562,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L148",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_id_primarykey",
-      "community": 138,
+      "community": 159,
       "norm_label": "primarykey"
     },
     {
@@ -18571,7 +18571,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L149",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_id_notnull",
-      "community": 138,
+      "community": 159,
       "norm_label": "notnull"
     },
     {
@@ -18580,7 +18580,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L150",
       "id": "meta_0000_snapshot_id_autoincrement",
-      "community": 138,
+      "community": 159,
       "norm_label": "autoincrement"
     },
     {
@@ -18589,7 +18589,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L152",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_columns_name",
-      "community": 159,
+      "community": 501,
       "norm_label": "name"
     },
     {
@@ -18598,7 +18598,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L153",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_name_name",
-      "community": 159,
+      "community": 501,
       "norm_label": "name"
     },
     {
@@ -18607,7 +18607,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L154",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_name_type",
-      "community": 159,
+      "community": 501,
       "norm_label": "type"
     },
     {
@@ -18616,7 +18616,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L155",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_name_primarykey",
-      "community": 159,
+      "community": 501,
       "norm_label": "primarykey"
     },
     {
@@ -18625,7 +18625,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L156",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_name_notnull",
-      "community": 159,
+      "community": 501,
       "norm_label": "notnull"
     },
     {
@@ -18634,7 +18634,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L157",
       "id": "meta_0000_snapshot_name_autoincrement",
-      "community": 159,
+      "community": 501,
       "norm_label": "autoincrement"
     },
     {
@@ -18994,7 +18994,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L204",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_columns_created_by",
-      "community": 159,
+      "community": 158,
       "norm_label": "created_by"
     },
     {
@@ -19003,7 +19003,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L205",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_created_by_name",
-      "community": 159,
+      "community": 158,
       "norm_label": "name"
     },
     {
@@ -19012,7 +19012,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L206",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_created_by_type",
-      "community": 159,
+      "community": 158,
       "norm_label": "type"
     },
     {
@@ -19021,7 +19021,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L207",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_created_by_primarykey",
-      "community": 159,
+      "community": 158,
       "norm_label": "primarykey"
     },
     {
@@ -19030,7 +19030,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L208",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_created_by_notnull",
-      "community": 159,
+      "community": 158,
       "norm_label": "notnull"
     },
     {
@@ -19039,7 +19039,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L209",
       "id": "meta_0000_snapshot_created_by_autoincrement",
-      "community": 159,
+      "community": 158,
       "norm_label": "autoincrement"
     },
     {
@@ -19048,7 +19048,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L219",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_columns_updated_at",
-      "community": 158,
+      "community": 346,
       "norm_label": "updated_at"
     },
     {
@@ -19057,7 +19057,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L220",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_updated_at_name",
-      "community": 158,
+      "community": 346,
       "norm_label": "name"
     },
     {
@@ -19066,7 +19066,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L221",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_updated_at_type",
-      "community": 158,
+      "community": 346,
       "norm_label": "type"
     },
     {
@@ -19075,7 +19075,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L222",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_updated_at_primarykey",
-      "community": 158,
+      "community": 346,
       "norm_label": "primarykey"
     },
     {
@@ -19084,7 +19084,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L223",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_updated_at_notnull",
-      "community": 158,
+      "community": 346,
       "norm_label": "notnull"
     },
     {
@@ -19093,7 +19093,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L224",
       "id": "meta_0000_snapshot_updated_at_autoincrement",
-      "community": 158,
+      "community": 346,
       "norm_label": "autoincrement"
     },
     {
@@ -19102,7 +19102,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L225",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_updated_at_default",
-      "community": 158,
+      "community": 346,
       "norm_label": "default"
     },
     {
@@ -19363,7 +19363,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L265",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_columns_player_name",
-      "community": 716,
+      "community": 307,
       "norm_label": "player_name"
     },
     {
@@ -19372,7 +19372,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L266",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_player_name_name",
-      "community": 716,
+      "community": 307,
       "norm_label": "name"
     },
     {
@@ -19381,7 +19381,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L267",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_player_name_type",
-      "community": 716,
+      "community": 307,
       "norm_label": "type"
     },
     {
@@ -19390,7 +19390,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L268",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_player_name_primarykey",
-      "community": 716,
+      "community": 307,
       "norm_label": "primarykey"
     },
     {
@@ -19399,7 +19399,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L269",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_player_name_notnull",
-      "community": 716,
+      "community": 307,
       "norm_label": "notnull"
     },
     {
@@ -19408,7 +19408,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L270",
       "id": "meta_0000_snapshot_player_name_autoincrement",
-      "community": 716,
+      "community": 307,
       "norm_label": "autoincrement"
     },
     {
@@ -19417,7 +19417,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L271",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_player_name_default",
-      "community": 716,
+      "community": 307,
       "norm_label": "default"
     },
     {
@@ -19489,7 +19489,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L281",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_columns_species_uid",
-      "community": 716,
+      "community": 514,
       "norm_label": "species_uid"
     },
     {
@@ -19498,7 +19498,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L282",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_species_uid_name",
-      "community": 716,
+      "community": 514,
       "norm_label": "name"
     },
     {
@@ -19507,7 +19507,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L283",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_species_uid_type",
-      "community": 716,
+      "community": 514,
       "norm_label": "type"
     },
     {
@@ -19516,7 +19516,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L284",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_species_uid_primarykey",
-      "community": 716,
+      "community": 514,
       "norm_label": "primarykey"
     },
     {
@@ -19525,7 +19525,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L285",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_species_uid_notnull",
-      "community": 716,
+      "community": 514,
       "norm_label": "notnull"
     },
     {
@@ -19534,7 +19534,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L286",
       "id": "meta_0000_snapshot_species_uid_autoincrement",
-      "community": 716,
+      "community": 514,
       "norm_label": "autoincrement"
     },
     {
@@ -19597,7 +19597,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L295",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_columns_hp_max",
-      "community": 716,
+      "community": 491,
       "norm_label": "hp_max"
     },
     {
@@ -19606,7 +19606,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L296",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_hp_max_name",
-      "community": 716,
+      "community": 491,
       "norm_label": "name"
     },
     {
@@ -19615,7 +19615,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L297",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_hp_max_type",
-      "community": 716,
+      "community": 491,
       "norm_label": "type"
     },
     {
@@ -19624,7 +19624,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L298",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_hp_max_primarykey",
-      "community": 716,
+      "community": 491,
       "norm_label": "primarykey"
     },
     {
@@ -19633,7 +19633,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L299",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_hp_max_notnull",
-      "community": 716,
+      "community": 491,
       "norm_label": "notnull"
     },
     {
@@ -19642,7 +19642,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L300",
       "id": "meta_0000_snapshot_hp_max_autoincrement",
-      "community": 716,
+      "community": 491,
       "norm_label": "autoincrement"
     },
     {
@@ -19651,7 +19651,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L302",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_columns_hp_current",
-      "community": 715,
+      "community": 716,
       "norm_label": "hp_current"
     },
     {
@@ -19660,7 +19660,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L303",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_hp_current_name",
-      "community": 715,
+      "community": 716,
       "norm_label": "name"
     },
     {
@@ -19669,7 +19669,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L304",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_hp_current_type",
-      "community": 715,
+      "community": 716,
       "norm_label": "type"
     },
     {
@@ -19678,7 +19678,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L305",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_hp_current_primarykey",
-      "community": 715,
+      "community": 716,
       "norm_label": "primarykey"
     },
     {
@@ -19687,7 +19687,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L306",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_hp_current_notnull",
-      "community": 715,
+      "community": 716,
       "norm_label": "notnull"
     },
     {
@@ -19696,7 +19696,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L307",
       "id": "meta_0000_snapshot_hp_current_autoincrement",
-      "community": 715,
+      "community": 716,
       "norm_label": "autoincrement"
     },
     {
@@ -19705,7 +19705,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L309",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_columns_hp_temp",
-      "community": 683,
+      "community": 716,
       "norm_label": "hp_temp"
     },
     {
@@ -19714,7 +19714,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L310",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_hp_temp_name",
-      "community": 683,
+      "community": 716,
       "norm_label": "name"
     },
     {
@@ -19723,7 +19723,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L311",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_hp_temp_type",
-      "community": 683,
+      "community": 716,
       "norm_label": "type"
     },
     {
@@ -19732,7 +19732,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L312",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_hp_temp_primarykey",
-      "community": 683,
+      "community": 716,
       "norm_label": "primarykey"
     },
     {
@@ -19741,7 +19741,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L313",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_hp_temp_notnull",
-      "community": 683,
+      "community": 716,
       "norm_label": "notnull"
     },
     {
@@ -19750,7 +19750,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L314",
       "id": "meta_0000_snapshot_hp_temp_autoincrement",
-      "community": 683,
+      "community": 716,
       "norm_label": "autoincrement"
     },
     {
@@ -19759,7 +19759,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L315",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_hp_temp_default",
-      "community": 683,
+      "community": 716,
       "norm_label": "default"
     },
     {
@@ -19930,7 +19930,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L338",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_columns_passive_perception",
-      "community": 718,
+      "community": 716,
       "norm_label": "passive_perception"
     },
     {
@@ -19939,7 +19939,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L339",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_passive_perception_name",
-      "community": 718,
+      "community": 716,
       "norm_label": "name"
     },
     {
@@ -19948,7 +19948,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L340",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_passive_perception_type",
-      "community": 718,
+      "community": 716,
       "norm_label": "type"
     },
     {
@@ -19957,7 +19957,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L341",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_passive_perception_primarykey",
-      "community": 718,
+      "community": 716,
       "norm_label": "primarykey"
     },
     {
@@ -19966,7 +19966,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L342",
       "id": "apps_server_drizzle_meta_0000_snapshot_json_meta_0000_snapshot_passive_perception_notnull",
-      "community": 718,
+      "community": 716,
       "norm_label": "notnull"
     },
     {
@@ -19975,7 +19975,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L343",
       "id": "meta_0000_snapshot_passive_perception_autoincrement",
-      "community": 718,
+      "community": 716,
       "norm_label": "autoincrement"
     },
     {
@@ -20704,7 +20704,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L492",
       "id": "meta_0000_snapshot_columns_data",
-      "community": 159,
+      "community": 138,
       "norm_label": "data"
     },
     {
@@ -20713,7 +20713,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L493",
       "id": "meta_0000_snapshot_data_name",
-      "community": 159,
+      "community": 138,
       "norm_label": "name"
     },
     {
@@ -20722,7 +20722,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L494",
       "id": "meta_0000_snapshot_data_type",
-      "community": 159,
+      "community": 138,
       "norm_label": "type"
     },
     {
@@ -20731,7 +20731,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L495",
       "id": "meta_0000_snapshot_data_primarykey",
-      "community": 159,
+      "community": 138,
       "norm_label": "primarykey"
     },
     {
@@ -20740,7 +20740,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L496",
       "id": "meta_0000_snapshot_data_notnull",
-      "community": 159,
+      "community": 138,
       "norm_label": "notnull"
     },
     {
@@ -20749,7 +20749,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L497",
       "id": "meta_0000_snapshot_data_autoincrement",
-      "community": 159,
+      "community": 138,
       "norm_label": "autoincrement"
     },
     {
@@ -20812,7 +20812,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L506",
       "id": "meta_0000_snapshot_columns_current_revision",
-      "community": 514,
+      "community": 159,
       "norm_label": "current_revision"
     },
     {
@@ -20821,7 +20821,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L507",
       "id": "meta_0000_snapshot_current_revision_name",
-      "community": 514,
+      "community": 159,
       "norm_label": "name"
     },
     {
@@ -20830,7 +20830,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L508",
       "id": "meta_0000_snapshot_current_revision_type",
-      "community": 514,
+      "community": 159,
       "norm_label": "type"
     },
     {
@@ -20839,7 +20839,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L509",
       "id": "meta_0000_snapshot_current_revision_primarykey",
-      "community": 514,
+      "community": 159,
       "norm_label": "primarykey"
     },
     {
@@ -20848,7 +20848,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L510",
       "id": "meta_0000_snapshot_current_revision_notnull",
-      "community": 514,
+      "community": 159,
       "norm_label": "notnull"
     },
     {
@@ -20857,7 +20857,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L511",
       "id": "meta_0000_snapshot_current_revision_autoincrement",
-      "community": 514,
+      "community": 159,
       "norm_label": "autoincrement"
     },
     {
@@ -20866,7 +20866,7 @@
       "source_file": "apps/server/drizzle/meta/0000_snapshot.json",
       "source_location": "L512",
       "id": "meta_0000_snapshot_current_revision_default",
-      "community": 514,
+      "community": 159,
       "norm_label": "default"
     },
     {
@@ -30397,7 +30397,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L211",
       "id": "apps_server_drizzle_meta_0003_snapshot_json_meta_0003_snapshot_columns_id",
-      "community": 719,
+      "community": 86,
       "norm_label": "id"
     },
     {
@@ -30406,7 +30406,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L212",
       "id": "apps_server_drizzle_meta_0003_snapshot_json_meta_0003_snapshot_id_name",
-      "community": 719,
+      "community": 86,
       "norm_label": "name"
     },
     {
@@ -30415,7 +30415,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L213",
       "id": "apps_server_drizzle_meta_0003_snapshot_json_meta_0003_snapshot_id_type",
-      "community": 719,
+      "community": 86,
       "norm_label": "type"
     },
     {
@@ -30424,7 +30424,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L214",
       "id": "apps_server_drizzle_meta_0003_snapshot_json_meta_0003_snapshot_id_primarykey",
-      "community": 719,
+      "community": 86,
       "norm_label": "primarykey"
     },
     {
@@ -30433,7 +30433,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L215",
       "id": "apps_server_drizzle_meta_0003_snapshot_json_meta_0003_snapshot_id_notnull",
-      "community": 719,
+      "community": 86,
       "norm_label": "notnull"
     },
     {
@@ -30442,7 +30442,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L216",
       "id": "meta_0003_snapshot_id_autoincrement",
-      "community": 719,
+      "community": 86,
       "norm_label": "autoincrement"
     },
     {
@@ -31288,7 +31288,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L339",
       "id": "apps_server_drizzle_meta_0003_snapshot_json_meta_0003_snapshot_columns_classes",
-      "community": 446,
+      "community": 371,
       "norm_label": "classes"
     },
     {
@@ -31297,7 +31297,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L340",
       "id": "apps_server_drizzle_meta_0003_snapshot_json_meta_0003_snapshot_classes_name",
-      "community": 446,
+      "community": 371,
       "norm_label": "name"
     },
     {
@@ -31306,7 +31306,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L341",
       "id": "apps_server_drizzle_meta_0003_snapshot_json_meta_0003_snapshot_classes_type",
-      "community": 446,
+      "community": 371,
       "norm_label": "type"
     },
     {
@@ -31315,7 +31315,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L342",
       "id": "apps_server_drizzle_meta_0003_snapshot_json_meta_0003_snapshot_classes_primarykey",
-      "community": 446,
+      "community": 371,
       "norm_label": "primarykey"
     },
     {
@@ -31324,7 +31324,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L343",
       "id": "apps_server_drizzle_meta_0003_snapshot_json_meta_0003_snapshot_classes_notnull",
-      "community": 446,
+      "community": 371,
       "norm_label": "notnull"
     },
     {
@@ -31333,7 +31333,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L344",
       "id": "meta_0003_snapshot_classes_autoincrement",
-      "community": 446,
+      "community": 371,
       "norm_label": "autoincrement"
     },
     {
@@ -31342,7 +31342,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L345",
       "id": "apps_server_drizzle_meta_0003_snapshot_json_meta_0003_snapshot_classes_default",
-      "community": 446,
+      "community": 371,
       "norm_label": "default"
     },
     {
@@ -31351,7 +31351,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L347",
       "id": "apps_server_drizzle_meta_0003_snapshot_json_meta_0003_snapshot_columns_species_uid",
-      "community": 371,
+      "community": 446,
       "norm_label": "species_uid"
     },
     {
@@ -31360,7 +31360,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L348",
       "id": "apps_server_drizzle_meta_0003_snapshot_json_meta_0003_snapshot_species_uid_name",
-      "community": 371,
+      "community": 446,
       "norm_label": "name"
     },
     {
@@ -31369,7 +31369,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L349",
       "id": "apps_server_drizzle_meta_0003_snapshot_json_meta_0003_snapshot_species_uid_type",
-      "community": 371,
+      "community": 446,
       "norm_label": "type"
     },
     {
@@ -31378,7 +31378,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L350",
       "id": "apps_server_drizzle_meta_0003_snapshot_json_meta_0003_snapshot_species_uid_primarykey",
-      "community": 371,
+      "community": 446,
       "norm_label": "primarykey"
     },
     {
@@ -31387,7 +31387,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L351",
       "id": "apps_server_drizzle_meta_0003_snapshot_json_meta_0003_snapshot_species_uid_notnull",
-      "community": 371,
+      "community": 446,
       "norm_label": "notnull"
     },
     {
@@ -31396,7 +31396,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L352",
       "id": "meta_0003_snapshot_species_uid_autoincrement",
-      "community": 371,
+      "community": 446,
       "norm_label": "autoincrement"
     },
     {
@@ -31459,7 +31459,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L361",
       "id": "meta_0003_snapshot_columns_hp_max",
-      "community": 733,
+      "community": 446,
       "norm_label": "hp_max"
     },
     {
@@ -31468,7 +31468,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L362",
       "id": "meta_0003_snapshot_hp_max_name",
-      "community": 733,
+      "community": 446,
       "norm_label": "name"
     },
     {
@@ -31477,7 +31477,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L363",
       "id": "meta_0003_snapshot_hp_max_type",
-      "community": 733,
+      "community": 446,
       "norm_label": "type"
     },
     {
@@ -31486,7 +31486,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L364",
       "id": "meta_0003_snapshot_hp_max_primarykey",
-      "community": 733,
+      "community": 446,
       "norm_label": "primarykey"
     },
     {
@@ -31495,7 +31495,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L365",
       "id": "meta_0003_snapshot_hp_max_notnull",
-      "community": 733,
+      "community": 446,
       "norm_label": "notnull"
     },
     {
@@ -31504,7 +31504,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L366",
       "id": "meta_0003_snapshot_hp_max_autoincrement",
-      "community": 733,
+      "community": 446,
       "norm_label": "autoincrement"
     },
     {
@@ -31630,7 +31630,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L383",
       "id": "meta_0003_snapshot_columns_ac",
-      "community": 446,
+      "community": 677,
       "norm_label": "ac"
     },
     {
@@ -31639,7 +31639,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L384",
       "id": "meta_0003_snapshot_ac_name",
-      "community": 446,
+      "community": 677,
       "norm_label": "name"
     },
     {
@@ -31648,7 +31648,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L385",
       "id": "meta_0003_snapshot_ac_type",
-      "community": 446,
+      "community": 677,
       "norm_label": "type"
     },
     {
@@ -31657,7 +31657,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L386",
       "id": "meta_0003_snapshot_ac_primarykey",
-      "community": 446,
+      "community": 677,
       "norm_label": "primarykey"
     },
     {
@@ -31666,7 +31666,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L387",
       "id": "meta_0003_snapshot_ac_notnull",
-      "community": 446,
+      "community": 677,
       "norm_label": "notnull"
     },
     {
@@ -31675,7 +31675,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L388",
       "id": "meta_0003_snapshot_ac_autoincrement",
-      "community": 446,
+      "community": 677,
       "norm_label": "autoincrement"
     },
     {
@@ -31792,7 +31792,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L404",
       "id": "meta_0003_snapshot_columns_passive_perception",
-      "community": 735,
+      "community": 446,
       "norm_label": "passive_perception"
     },
     {
@@ -31801,7 +31801,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L405",
       "id": "meta_0003_snapshot_passive_perception_name",
-      "community": 735,
+      "community": 446,
       "norm_label": "name"
     },
     {
@@ -31810,7 +31810,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L406",
       "id": "meta_0003_snapshot_passive_perception_type",
-      "community": 735,
+      "community": 446,
       "norm_label": "type"
     },
     {
@@ -31819,7 +31819,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L407",
       "id": "meta_0003_snapshot_passive_perception_primarykey",
-      "community": 735,
+      "community": 446,
       "norm_label": "primarykey"
     },
     {
@@ -31828,7 +31828,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L408",
       "id": "meta_0003_snapshot_passive_perception_notnull",
-      "community": 735,
+      "community": 446,
       "norm_label": "notnull"
     },
     {
@@ -31837,7 +31837,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L409",
       "id": "meta_0003_snapshot_passive_perception_autoincrement",
-      "community": 735,
+      "community": 446,
       "norm_label": "autoincrement"
     },
     {
@@ -31927,7 +31927,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L422",
       "id": "meta_0003_snapshot_foreignkeys_character_facets_page_id_pages_id_fk",
-      "community": 677,
+      "community": 354,
       "norm_label": "character_facets_page_id_pages_id_fk"
     },
     {
@@ -31936,7 +31936,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L423",
       "id": "meta_0003_snapshot_character_facets_page_id_pages_id_fk_name",
-      "community": 677,
+      "community": 354,
       "norm_label": "name"
     },
     {
@@ -31945,7 +31945,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L424",
       "id": "meta_0003_snapshot_character_facets_page_id_pages_id_fk_tablefrom",
-      "community": 677,
+      "community": 354,
       "norm_label": "tablefrom"
     },
     {
@@ -31954,7 +31954,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L425",
       "id": "meta_0003_snapshot_character_facets_page_id_pages_id_fk_tableto",
-      "community": 677,
+      "community": 354,
       "norm_label": "tableto"
     },
     {
@@ -31963,7 +31963,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L426",
       "id": "meta_0003_snapshot_character_facets_page_id_pages_id_fk_columnsfrom",
-      "community": 677,
+      "community": 354,
       "norm_label": "columnsfrom"
     },
     {
@@ -31972,7 +31972,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L429",
       "id": "meta_0003_snapshot_character_facets_page_id_pages_id_fk_columnsto",
-      "community": 677,
+      "community": 354,
       "norm_label": "columnsto"
     },
     {
@@ -31981,7 +31981,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L432",
       "id": "meta_0003_snapshot_character_facets_page_id_pages_id_fk_ondelete",
-      "community": 677,
+      "community": 354,
       "norm_label": "ondelete"
     },
     {
@@ -31990,7 +31990,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L433",
       "id": "meta_0003_snapshot_character_facets_page_id_pages_id_fk_onupdate",
-      "community": 677,
+      "community": 354,
       "norm_label": "onupdate"
     },
     {
@@ -31999,7 +31999,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L435",
       "id": "meta_0003_snapshot_foreignkeys_character_facets_player_user_id_users_id_fk",
-      "community": 354,
+      "community": 291,
       "norm_label": "character_facets_player_user_id_users_id_fk"
     },
     {
@@ -32008,7 +32008,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L436",
       "id": "meta_0003_snapshot_character_facets_player_user_id_users_id_fk_name",
-      "community": 354,
+      "community": 291,
       "norm_label": "name"
     },
     {
@@ -32017,7 +32017,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L437",
       "id": "meta_0003_snapshot_character_facets_player_user_id_users_id_fk_tablefrom",
-      "community": 354,
+      "community": 291,
       "norm_label": "tablefrom"
     },
     {
@@ -32026,7 +32026,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L438",
       "id": "meta_0003_snapshot_character_facets_player_user_id_users_id_fk_tableto",
-      "community": 354,
+      "community": 291,
       "norm_label": "tableto"
     },
     {
@@ -32035,7 +32035,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L439",
       "id": "meta_0003_snapshot_character_facets_player_user_id_users_id_fk_columnsfrom",
-      "community": 354,
+      "community": 291,
       "norm_label": "columnsfrom"
     },
     {
@@ -32044,7 +32044,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L442",
       "id": "meta_0003_snapshot_character_facets_player_user_id_users_id_fk_columnsto",
-      "community": 354,
+      "community": 291,
       "norm_label": "columnsto"
     },
     {
@@ -32053,7 +32053,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L445",
       "id": "meta_0003_snapshot_character_facets_player_user_id_users_id_fk_ondelete",
-      "community": 354,
+      "community": 291,
       "norm_label": "ondelete"
     },
     {
@@ -32062,7 +32062,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L446",
       "id": "meta_0003_snapshot_character_facets_player_user_id_users_id_fk_onupdate",
-      "community": 354,
+      "community": 291,
       "norm_label": "onupdate"
     },
     {
@@ -32242,7 +32242,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L478",
       "id": "meta_0003_snapshot_columns_sp",
-      "community": 134,
+      "community": 477,
       "norm_label": "sp"
     },
     {
@@ -32251,7 +32251,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L479",
       "id": "meta_0003_snapshot_sp_name",
-      "community": 134,
+      "community": 477,
       "norm_label": "name"
     },
     {
@@ -32260,7 +32260,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L480",
       "id": "meta_0003_snapshot_sp_type",
-      "community": 134,
+      "community": 477,
       "norm_label": "type"
     },
     {
@@ -32269,7 +32269,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L481",
       "id": "meta_0003_snapshot_sp_primarykey",
-      "community": 134,
+      "community": 477,
       "norm_label": "primarykey"
     },
     {
@@ -32278,7 +32278,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L482",
       "id": "meta_0003_snapshot_sp_notnull",
-      "community": 134,
+      "community": 477,
       "norm_label": "notnull"
     },
     {
@@ -32287,7 +32287,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L483",
       "id": "meta_0003_snapshot_sp_autoincrement",
-      "community": 134,
+      "community": 477,
       "norm_label": "autoincrement"
     },
     {
@@ -32296,7 +32296,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L484",
       "id": "meta_0003_snapshot_sp_default",
-      "community": 134,
+      "community": 477,
       "norm_label": "default"
     },
     {
@@ -32431,7 +32431,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L502",
       "id": "meta_0003_snapshot_columns_pp",
-      "community": 710,
+      "community": 134,
       "norm_label": "pp"
     },
     {
@@ -32440,7 +32440,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L503",
       "id": "meta_0003_snapshot_pp_name",
-      "community": 710,
+      "community": 134,
       "norm_label": "name"
     },
     {
@@ -32449,7 +32449,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L504",
       "id": "meta_0003_snapshot_pp_type",
-      "community": 710,
+      "community": 134,
       "norm_label": "type"
     },
     {
@@ -32458,7 +32458,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L505",
       "id": "meta_0003_snapshot_pp_primarykey",
-      "community": 710,
+      "community": 134,
       "norm_label": "primarykey"
     },
     {
@@ -32467,7 +32467,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L506",
       "id": "meta_0003_snapshot_pp_notnull",
-      "community": 710,
+      "community": 134,
       "norm_label": "notnull"
     },
     {
@@ -32476,7 +32476,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L507",
       "id": "meta_0003_snapshot_pp_autoincrement",
-      "community": 710,
+      "community": 134,
       "norm_label": "autoincrement"
     },
     {
@@ -32485,7 +32485,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L508",
       "id": "meta_0003_snapshot_pp_default",
-      "community": 710,
+      "community": 134,
       "norm_label": "default"
     },
     {
@@ -32665,7 +32665,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L563",
       "id": "meta_0003_snapshot_columns_notes",
-      "community": 86,
+      "community": 460,
       "norm_label": "notes"
     },
     {
@@ -32674,7 +32674,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L564",
       "id": "meta_0003_snapshot_notes_name",
-      "community": 86,
+      "community": 460,
       "norm_label": "name"
     },
     {
@@ -32683,7 +32683,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L565",
       "id": "meta_0003_snapshot_notes_type",
-      "community": 86,
+      "community": 460,
       "norm_label": "type"
     },
     {
@@ -32692,7 +32692,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L566",
       "id": "meta_0003_snapshot_notes_primarykey",
-      "community": 86,
+      "community": 460,
       "norm_label": "primarykey"
     },
     {
@@ -32701,7 +32701,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L567",
       "id": "meta_0003_snapshot_notes_notnull",
-      "community": 86,
+      "community": 460,
       "norm_label": "notnull"
     },
     {
@@ -32710,7 +32710,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L568",
       "id": "meta_0003_snapshot_notes_autoincrement",
-      "community": 86,
+      "community": 460,
       "norm_label": "autoincrement"
     },
     {
@@ -32719,7 +32719,7 @@
       "source_file": "apps/server/drizzle/meta/0003_snapshot.json",
       "source_location": "L569",
       "id": "meta_0003_snapshot_notes_default",
-      "community": 86,
+      "community": 460,
       "norm_label": "default"
     },
     {
@@ -35662,7 +35662,7 @@
       "source_file": "apps/server/drizzle/meta/0004_snapshot.json",
       "source_location": "L459",
       "id": "apps_server_drizzle_meta_0004_snapshot_json_meta_0004_snapshot_columns_ruleset",
-      "community": 50,
+      "community": 540,
       "norm_label": "ruleset"
     },
     {
@@ -35671,7 +35671,7 @@
       "source_file": "apps/server/drizzle/meta/0004_snapshot.json",
       "source_location": "L460",
       "id": "apps_server_drizzle_meta_0004_snapshot_json_meta_0004_snapshot_ruleset_name",
-      "community": 50,
+      "community": 540,
       "norm_label": "name"
     },
     {
@@ -35680,7 +35680,7 @@
       "source_file": "apps/server/drizzle/meta/0004_snapshot.json",
       "source_location": "L461",
       "id": "apps_server_drizzle_meta_0004_snapshot_json_meta_0004_snapshot_ruleset_type",
-      "community": 50,
+      "community": 540,
       "norm_label": "type"
     },
     {
@@ -35689,7 +35689,7 @@
       "source_file": "apps/server/drizzle/meta/0004_snapshot.json",
       "source_location": "L462",
       "id": "apps_server_drizzle_meta_0004_snapshot_json_meta_0004_snapshot_ruleset_primarykey",
-      "community": 50,
+      "community": 540,
       "norm_label": "primarykey"
     },
     {
@@ -35698,7 +35698,7 @@
       "source_file": "apps/server/drizzle/meta/0004_snapshot.json",
       "source_location": "L463",
       "id": "apps_server_drizzle_meta_0004_snapshot_json_meta_0004_snapshot_ruleset_notnull",
-      "community": 50,
+      "community": 540,
       "norm_label": "notnull"
     },
     {
@@ -35707,7 +35707,7 @@
       "source_file": "apps/server/drizzle/meta/0004_snapshot.json",
       "source_location": "L464",
       "id": "meta_0004_snapshot_ruleset_autoincrement",
-      "community": 50,
+      "community": 540,
       "norm_label": "autoincrement"
     },
     {
@@ -35887,7 +35887,7 @@
       "source_file": "apps/server/drizzle/meta/0004_snapshot.json",
       "source_location": "L488",
       "id": "apps_server_drizzle_meta_0004_snapshot_json_meta_0004_snapshot_columns_status",
-      "community": 292,
+      "community": 50,
       "norm_label": "status"
     },
     {
@@ -35896,7 +35896,7 @@
       "source_file": "apps/server/drizzle/meta/0004_snapshot.json",
       "source_location": "L489",
       "id": "apps_server_drizzle_meta_0004_snapshot_json_meta_0004_snapshot_status_name",
-      "community": 292,
+      "community": 50,
       "norm_label": "name"
     },
     {
@@ -35905,7 +35905,7 @@
       "source_file": "apps/server/drizzle/meta/0004_snapshot.json",
       "source_location": "L490",
       "id": "apps_server_drizzle_meta_0004_snapshot_json_meta_0004_snapshot_status_type",
-      "community": 292,
+      "community": 50,
       "norm_label": "type"
     },
     {
@@ -35914,7 +35914,7 @@
       "source_file": "apps/server/drizzle/meta/0004_snapshot.json",
       "source_location": "L491",
       "id": "apps_server_drizzle_meta_0004_snapshot_json_meta_0004_snapshot_status_primarykey",
-      "community": 292,
+      "community": 50,
       "norm_label": "primarykey"
     },
     {
@@ -35923,7 +35923,7 @@
       "source_file": "apps/server/drizzle/meta/0004_snapshot.json",
       "source_location": "L492",
       "id": "apps_server_drizzle_meta_0004_snapshot_json_meta_0004_snapshot_status_notnull",
-      "community": 292,
+      "community": 50,
       "norm_label": "notnull"
     },
     {
@@ -35932,7 +35932,7 @@
       "source_file": "apps/server/drizzle/meta/0004_snapshot.json",
       "source_location": "L493",
       "id": "meta_0004_snapshot_status_autoincrement",
-      "community": 292,
+      "community": 50,
       "norm_label": "autoincrement"
     },
     {
@@ -35941,7 +35941,7 @@
       "source_file": "apps/server/drizzle/meta/0004_snapshot.json",
       "source_location": "L494",
       "id": "apps_server_drizzle_meta_0004_snapshot_json_meta_0004_snapshot_status_default",
-      "community": 292,
+      "community": 50,
       "norm_label": "default"
     },
     {
@@ -36265,7 +36265,7 @@
       "source_file": "apps/server/drizzle/meta/0004_snapshot.json",
       "source_location": "L557",
       "id": "apps_server_drizzle_meta_0004_snapshot_json_meta_0004_snapshot_columns_player_name",
-      "community": 291,
+      "community": 65,
       "norm_label": "player_name"
     },
     {
@@ -36274,7 +36274,7 @@
       "source_file": "apps/server/drizzle/meta/0004_snapshot.json",
       "source_location": "L558",
       "id": "apps_server_drizzle_meta_0004_snapshot_json_meta_0004_snapshot_player_name_name",
-      "community": 291,
+      "community": 65,
       "norm_label": "name"
     },
     {
@@ -36283,7 +36283,7 @@
       "source_file": "apps/server/drizzle/meta/0004_snapshot.json",
       "source_location": "L559",
       "id": "apps_server_drizzle_meta_0004_snapshot_json_meta_0004_snapshot_player_name_type",
-      "community": 291,
+      "community": 65,
       "norm_label": "type"
     },
     {
@@ -36292,7 +36292,7 @@
       "source_file": "apps/server/drizzle/meta/0004_snapshot.json",
       "source_location": "L560",
       "id": "apps_server_drizzle_meta_0004_snapshot_json_meta_0004_snapshot_player_name_primarykey",
-      "community": 291,
+      "community": 65,
       "norm_label": "primarykey"
     },
     {
@@ -36301,7 +36301,7 @@
       "source_file": "apps/server/drizzle/meta/0004_snapshot.json",
       "source_location": "L561",
       "id": "apps_server_drizzle_meta_0004_snapshot_json_meta_0004_snapshot_player_name_notnull",
-      "community": 291,
+      "community": 65,
       "norm_label": "notnull"
     },
     {
@@ -36310,7 +36310,7 @@
       "source_file": "apps/server/drizzle/meta/0004_snapshot.json",
       "source_location": "L562",
       "id": "meta_0004_snapshot_player_name_autoincrement",
-      "community": 291,
+      "community": 65,
       "norm_label": "autoincrement"
     },
     {
@@ -36319,7 +36319,7 @@
       "source_file": "apps/server/drizzle/meta/0004_snapshot.json",
       "source_location": "L563",
       "id": "apps_server_drizzle_meta_0004_snapshot_json_meta_0004_snapshot_player_name_default",
-      "community": 291,
+      "community": 65,
       "norm_label": "default"
     },
     {
@@ -36445,7 +36445,7 @@
       "source_file": "apps/server/drizzle/meta/0004_snapshot.json",
       "source_location": "L580",
       "id": "apps_server_drizzle_meta_0004_snapshot_json_meta_0004_snapshot_columns_background_uid",
-      "community": 65,
+      "community": 528,
       "norm_label": "background_uid"
     },
     {
@@ -36454,7 +36454,7 @@
       "source_file": "apps/server/drizzle/meta/0004_snapshot.json",
       "source_location": "L581",
       "id": "apps_server_drizzle_meta_0004_snapshot_json_meta_0004_snapshot_background_uid_name",
-      "community": 65,
+      "community": 528,
       "norm_label": "name"
     },
     {
@@ -36463,7 +36463,7 @@
       "source_file": "apps/server/drizzle/meta/0004_snapshot.json",
       "source_location": "L582",
       "id": "apps_server_drizzle_meta_0004_snapshot_json_meta_0004_snapshot_background_uid_type",
-      "community": 65,
+      "community": 528,
       "norm_label": "type"
     },
     {
@@ -36472,7 +36472,7 @@
       "source_file": "apps/server/drizzle/meta/0004_snapshot.json",
       "source_location": "L583",
       "id": "apps_server_drizzle_meta_0004_snapshot_json_meta_0004_snapshot_background_uid_primarykey",
-      "community": 65,
+      "community": 528,
       "norm_label": "primarykey"
     },
     {
@@ -36481,7 +36481,7 @@
       "source_file": "apps/server/drizzle/meta/0004_snapshot.json",
       "source_location": "L584",
       "id": "meta_0004_snapshot_background_uid_notnull",
-      "community": 65,
+      "community": 528,
       "norm_label": "notnull"
     },
     {
@@ -36490,7 +36490,7 @@
       "source_file": "apps/server/drizzle/meta/0004_snapshot.json",
       "source_location": "L585",
       "id": "meta_0004_snapshot_background_uid_autoincrement",
-      "community": 65,
+      "community": 528,
       "norm_label": "autoincrement"
     },
     {
@@ -42133,7 +42133,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L316",
       "id": "meta_0006_snapshot_tables_campaign_migrations",
-      "community": 450,
+      "community": 79,
       "norm_label": "campaign_migrations"
     },
     {
@@ -42142,7 +42142,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L317",
       "id": "meta_0006_snapshot_campaign_migrations_name",
-      "community": 450,
+      "community": 79,
       "norm_label": "name"
     },
     {
@@ -42430,7 +42430,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L377",
       "id": "meta_0006_snapshot_campaign_migrations_indexes",
-      "community": 540,
+      "community": 79,
       "norm_label": "indexes"
     },
     {
@@ -42439,7 +42439,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L378",
       "id": "apps_server_drizzle_meta_0006_snapshot_json_meta_0006_snapshot_indexes_campaign_migrations_campaign",
-      "community": 540,
+      "community": 79,
       "norm_label": "campaign_migrations_campaign"
     },
     {
@@ -42448,7 +42448,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L379",
       "id": "apps_server_drizzle_meta_0006_snapshot_json_meta_0006_snapshot_campaign_migrations_campaign_name",
-      "community": 540,
+      "community": 79,
       "norm_label": "name"
     },
     {
@@ -42457,7 +42457,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L380",
       "id": "apps_server_drizzle_meta_0006_snapshot_json_meta_0006_snapshot_campaign_migrations_campaign_columns",
-      "community": 540,
+      "community": 79,
       "norm_label": "columns"
     },
     {
@@ -42466,7 +42466,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L383",
       "id": "apps_server_drizzle_meta_0006_snapshot_json_meta_0006_snapshot_campaign_migrations_campaign_isunique",
-      "community": 540,
+      "community": 79,
       "norm_label": "isunique"
     },
     {
@@ -42556,7 +42556,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L400",
       "id": "apps_server_drizzle_meta_0006_snapshot_json_meta_0006_snapshot_foreignkeys_campaign_migrations_by_user_id_users_id_fk",
-      "community": 79,
+      "community": 89,
       "norm_label": "campaign_migrations_by_user_id_users_id_fk"
     },
     {
@@ -42565,7 +42565,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L401",
       "id": "apps_server_drizzle_meta_0006_snapshot_json_meta_0006_snapshot_campaign_migrations_by_user_id_users_id_fk_name",
-      "community": 79,
+      "community": 89,
       "norm_label": "name"
     },
     {
@@ -42574,7 +42574,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L402",
       "id": "apps_server_drizzle_meta_0006_snapshot_json_meta_0006_snapshot_campaign_migrations_by_user_id_users_id_fk_tablefrom",
-      "community": 79,
+      "community": 89,
       "norm_label": "tablefrom"
     },
     {
@@ -42583,7 +42583,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L403",
       "id": "apps_server_drizzle_meta_0006_snapshot_json_meta_0006_snapshot_campaign_migrations_by_user_id_users_id_fk_tableto",
-      "community": 79,
+      "community": 89,
       "norm_label": "tableto"
     },
     {
@@ -42592,7 +42592,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L404",
       "id": "apps_server_drizzle_meta_0006_snapshot_json_meta_0006_snapshot_campaign_migrations_by_user_id_users_id_fk_columnsfrom",
-      "community": 79,
+      "community": 89,
       "norm_label": "columnsfrom"
     },
     {
@@ -42601,7 +42601,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L407",
       "id": "apps_server_drizzle_meta_0006_snapshot_json_meta_0006_snapshot_campaign_migrations_by_user_id_users_id_fk_columnsto",
-      "community": 79,
+      "community": 89,
       "norm_label": "columnsto"
     },
     {
@@ -42610,7 +42610,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L410",
       "id": "apps_server_drizzle_meta_0006_snapshot_json_meta_0006_snapshot_campaign_migrations_by_user_id_users_id_fk_ondelete",
-      "community": 79,
+      "community": 89,
       "norm_label": "ondelete"
     },
     {
@@ -42619,7 +42619,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L411",
       "id": "apps_server_drizzle_meta_0006_snapshot_json_meta_0006_snapshot_campaign_migrations_by_user_id_users_id_fk_onupdate",
-      "community": 79,
+      "community": 89,
       "norm_label": "onupdate"
     },
     {
@@ -42628,7 +42628,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L414",
       "id": "meta_0006_snapshot_campaign_migrations_compositeprimarykeys",
-      "community": 450,
+      "community": 79,
       "norm_label": "compositeprimarykeys"
     },
     {
@@ -42637,7 +42637,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L415",
       "id": "meta_0006_snapshot_campaign_migrations_uniqueconstraints",
-      "community": 450,
+      "community": 79,
       "norm_label": "uniqueconstraints"
     },
     {
@@ -42646,7 +42646,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L416",
       "id": "meta_0006_snapshot_campaign_migrations_checkconstraints",
-      "community": 450,
+      "community": 79,
       "norm_label": "checkconstraints"
     },
     {
@@ -42655,7 +42655,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L418",
       "id": "meta_0006_snapshot_tables_campaign_source_overrides",
-      "community": 300,
+      "community": 450,
       "norm_label": "campaign_source_overrides"
     },
     {
@@ -42664,7 +42664,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L419",
       "id": "meta_0006_snapshot_campaign_source_overrides_name",
-      "community": 300,
+      "community": 450,
       "norm_label": "name"
     },
     {
@@ -42790,7 +42790,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L443",
       "id": "meta_0006_snapshot_campaign_source_overrides_indexes",
-      "community": 300,
+      "community": 450,
       "norm_label": "indexes"
     },
     {
@@ -42880,7 +42880,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L459",
       "id": "meta_0006_snapshot_campaign_source_overrides_compositeprimarykeys",
-      "community": 300,
+      "community": 455,
       "norm_label": "compositeprimarykeys"
     },
     {
@@ -42889,7 +42889,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L460",
       "id": "apps_server_drizzle_meta_0006_snapshot_json_meta_0006_snapshot_compositeprimarykeys_campaign_source_overrides_campaign_id_source_id_pk",
-      "community": 300,
+      "community": 455,
       "norm_label": "campaign_source_overrides_campaign_id_source_id_pk"
     },
     {
@@ -42898,7 +42898,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L461",
       "id": "apps_server_drizzle_meta_0006_snapshot_json_meta_0006_snapshot_campaign_source_overrides_campaign_id_source_id_pk_columns",
-      "community": 300,
+      "community": 455,
       "norm_label": "columns"
     },
     {
@@ -42907,7 +42907,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L465",
       "id": "apps_server_drizzle_meta_0006_snapshot_json_meta_0006_snapshot_campaign_source_overrides_campaign_id_source_id_pk_name",
-      "community": 300,
+      "community": 455,
       "norm_label": "name"
     },
     {
@@ -42916,7 +42916,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L468",
       "id": "meta_0006_snapshot_campaign_source_overrides_uniqueconstraints",
-      "community": 300,
+      "community": 450,
       "norm_label": "uniqueconstraints"
     },
     {
@@ -42925,7 +42925,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L469",
       "id": "meta_0006_snapshot_campaign_source_overrides_checkconstraints",
-      "community": 300,
+      "community": 450,
       "norm_label": "checkconstraints"
     },
     {
@@ -43843,7 +43843,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L643",
       "id": "meta_0006_snapshot_tables_character_facets",
-      "community": 450,
+      "community": 42,
       "norm_label": "character_facets"
     },
     {
@@ -43852,7 +43852,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L644",
       "id": "meta_0006_snapshot_character_facets_name",
-      "community": 450,
+      "community": 42,
       "norm_label": "name"
     },
     {
@@ -43861,7 +43861,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L645",
       "id": "meta_0006_snapshot_character_facets_columns",
-      "community": 450,
+      "community": 42,
       "norm_label": "columns"
     },
     {
@@ -43924,7 +43924,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L653",
       "id": "apps_server_drizzle_meta_0006_snapshot_json_meta_0006_snapshot_columns_player_user_id",
-      "community": 501,
+      "community": 42,
       "norm_label": "player_user_id"
     },
     {
@@ -43933,7 +43933,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L654",
       "id": "apps_server_drizzle_meta_0006_snapshot_json_meta_0006_snapshot_player_user_id_name",
-      "community": 501,
+      "community": 42,
       "norm_label": "name"
     },
     {
@@ -43942,7 +43942,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L655",
       "id": "apps_server_drizzle_meta_0006_snapshot_json_meta_0006_snapshot_player_user_id_type",
-      "community": 501,
+      "community": 42,
       "norm_label": "type"
     },
     {
@@ -43951,7 +43951,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L656",
       "id": "apps_server_drizzle_meta_0006_snapshot_json_meta_0006_snapshot_player_user_id_primarykey",
-      "community": 501,
+      "community": 42,
       "norm_label": "primarykey"
     },
     {
@@ -43960,7 +43960,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L657",
       "id": "apps_server_drizzle_meta_0006_snapshot_json_meta_0006_snapshot_player_user_id_notnull",
-      "community": 501,
+      "community": 42,
       "norm_label": "notnull"
     },
     {
@@ -43969,7 +43969,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L658",
       "id": "meta_0006_snapshot_player_user_id_autoincrement",
-      "community": 501,
+      "community": 42,
       "norm_label": "autoincrement"
     },
     {
@@ -43978,7 +43978,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L660",
       "id": "apps_server_drizzle_meta_0006_snapshot_json_meta_0006_snapshot_columns_player_name",
-      "community": 450,
+      "community": 42,
       "norm_label": "player_name"
     },
     {
@@ -43987,7 +43987,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L661",
       "id": "apps_server_drizzle_meta_0006_snapshot_json_meta_0006_snapshot_player_name_name",
-      "community": 450,
+      "community": 42,
       "norm_label": "name"
     },
     {
@@ -43996,7 +43996,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L662",
       "id": "apps_server_drizzle_meta_0006_snapshot_json_meta_0006_snapshot_player_name_type",
-      "community": 450,
+      "community": 42,
       "norm_label": "type"
     },
     {
@@ -44005,7 +44005,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L663",
       "id": "apps_server_drizzle_meta_0006_snapshot_json_meta_0006_snapshot_player_name_primarykey",
-      "community": 450,
+      "community": 42,
       "norm_label": "primarykey"
     },
     {
@@ -44014,7 +44014,7 @@
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L664",
       "id": "apps_server_drizzle_meta_0006_snapshot_json_meta_0006_snapshot_player_name_notnull",
-      "community": 450,
+      "community": 42,
       "norm_label": "notnull"
     },
     {
@@ -44212,7 +44212,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L24",
       "id": "meta_0007_snapshot_columns_name",
-      "community": 737,
+      "community": 29,
       "norm_label": "name"
     },
     {
@@ -44221,7 +44221,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L25",
       "id": "meta_0007_snapshot_name_name",
-      "community": 737,
+      "community": 29,
       "norm_label": "name"
     },
     {
@@ -44230,7 +44230,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L26",
       "id": "meta_0007_snapshot_name_type",
-      "community": 737,
+      "community": 29,
       "norm_label": "type"
     },
     {
@@ -44239,7 +44239,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L27",
       "id": "meta_0007_snapshot_name_primarykey",
-      "community": 737,
+      "community": 29,
       "norm_label": "primarykey"
     },
     {
@@ -44248,7 +44248,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L28",
       "id": "meta_0007_snapshot_name_notnull",
-      "community": 737,
+      "community": 29,
       "norm_label": "notnull"
     },
     {
@@ -44257,7 +44257,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L29",
       "id": "meta_0007_snapshot_name_autoincrement",
-      "community": 737,
+      "community": 29,
       "norm_label": "autoincrement"
     },
     {
@@ -44266,7 +44266,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L31",
       "id": "meta_0007_snapshot_columns_token_hash",
-      "community": 688,
+      "community": 29,
       "norm_label": "token_hash"
     },
     {
@@ -44275,7 +44275,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L32",
       "id": "meta_0007_snapshot_token_hash_name",
-      "community": 688,
+      "community": 29,
       "norm_label": "name"
     },
     {
@@ -44284,7 +44284,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L33",
       "id": "meta_0007_snapshot_token_hash_type",
-      "community": 688,
+      "community": 29,
       "norm_label": "type"
     },
     {
@@ -44293,7 +44293,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L34",
       "id": "meta_0007_snapshot_token_hash_primarykey",
-      "community": 688,
+      "community": 29,
       "norm_label": "primarykey"
     },
     {
@@ -44302,7 +44302,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L35",
       "id": "meta_0007_snapshot_token_hash_notnull",
-      "community": 688,
+      "community": 29,
       "norm_label": "notnull"
     },
     {
@@ -44311,7 +44311,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L36",
       "id": "meta_0007_snapshot_token_hash_autoincrement",
-      "community": 688,
+      "community": 29,
       "norm_label": "autoincrement"
     },
     {
@@ -44491,7 +44491,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L60",
       "id": "meta_0007_snapshot_columns_expires_at",
-      "community": 29,
+      "community": 688,
       "norm_label": "expires_at"
     },
     {
@@ -44500,7 +44500,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L61",
       "id": "meta_0007_snapshot_expires_at_name",
-      "community": 29,
+      "community": 688,
       "norm_label": "name"
     },
     {
@@ -44509,7 +44509,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L62",
       "id": "meta_0007_snapshot_expires_at_type",
-      "community": 29,
+      "community": 688,
       "norm_label": "type"
     },
     {
@@ -44518,7 +44518,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L63",
       "id": "meta_0007_snapshot_expires_at_primarykey",
-      "community": 29,
+      "community": 688,
       "norm_label": "primarykey"
     },
     {
@@ -44527,7 +44527,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L64",
       "id": "meta_0007_snapshot_expires_at_notnull",
-      "community": 29,
+      "community": 688,
       "norm_label": "notnull"
     },
     {
@@ -44536,7 +44536,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L65",
       "id": "meta_0007_snapshot_expires_at_autoincrement",
-      "community": 29,
+      "community": 688,
       "norm_label": "autoincrement"
     },
     {
@@ -44545,7 +44545,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L67",
       "id": "meta_0007_snapshot_columns_revoked_at",
-      "community": 29,
+      "community": 688,
       "norm_label": "revoked_at"
     },
     {
@@ -44554,7 +44554,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L68",
       "id": "meta_0007_snapshot_revoked_at_name",
-      "community": 29,
+      "community": 688,
       "norm_label": "name"
     },
     {
@@ -44563,7 +44563,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L69",
       "id": "meta_0007_snapshot_revoked_at_type",
-      "community": 29,
+      "community": 688,
       "norm_label": "type"
     },
     {
@@ -44572,7 +44572,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L70",
       "id": "meta_0007_snapshot_revoked_at_primarykey",
-      "community": 29,
+      "community": 688,
       "norm_label": "primarykey"
     },
     {
@@ -44581,7 +44581,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L71",
       "id": "meta_0007_snapshot_revoked_at_notnull",
-      "community": 29,
+      "community": 688,
       "norm_label": "notnull"
     },
     {
@@ -44590,7 +44590,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L72",
       "id": "meta_0007_snapshot_revoked_at_autoincrement",
-      "community": 29,
+      "community": 688,
       "norm_label": "autoincrement"
     },
     {
@@ -46876,7 +46876,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L562",
       "id": "meta_0007_snapshot_columns_ruleset",
-      "community": 59,
+      "community": 694,
       "norm_label": "ruleset"
     },
     {
@@ -46885,7 +46885,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L563",
       "id": "meta_0007_snapshot_ruleset_name",
-      "community": 59,
+      "community": 694,
       "norm_label": "name"
     },
     {
@@ -46894,7 +46894,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L564",
       "id": "meta_0007_snapshot_ruleset_type",
-      "community": 59,
+      "community": 694,
       "norm_label": "type"
     },
     {
@@ -46903,7 +46903,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L565",
       "id": "meta_0007_snapshot_ruleset_primarykey",
-      "community": 59,
+      "community": 694,
       "norm_label": "primarykey"
     },
     {
@@ -46912,7 +46912,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L566",
       "id": "meta_0007_snapshot_ruleset_notnull",
-      "community": 59,
+      "community": 694,
       "norm_label": "notnull"
     },
     {
@@ -46921,7 +46921,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L567",
       "id": "meta_0007_snapshot_ruleset_autoincrement",
-      "community": 59,
+      "community": 694,
       "norm_label": "autoincrement"
     },
     {
@@ -46993,7 +46993,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L577",
       "id": "meta_0007_snapshot_columns_house_rules",
-      "community": 59,
+      "community": 683,
       "norm_label": "house_rules"
     },
     {
@@ -47002,7 +47002,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L578",
       "id": "meta_0007_snapshot_house_rules_name",
-      "community": 59,
+      "community": 683,
       "norm_label": "name"
     },
     {
@@ -47011,7 +47011,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L579",
       "id": "meta_0007_snapshot_house_rules_type",
-      "community": 59,
+      "community": 683,
       "norm_label": "type"
     },
     {
@@ -47020,7 +47020,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L580",
       "id": "meta_0007_snapshot_house_rules_primarykey",
-      "community": 59,
+      "community": 683,
       "norm_label": "primarykey"
     },
     {
@@ -47029,7 +47029,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L581",
       "id": "meta_0007_snapshot_house_rules_notnull",
-      "community": 59,
+      "community": 683,
       "norm_label": "notnull"
     },
     {
@@ -47038,7 +47038,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L582",
       "id": "meta_0007_snapshot_house_rules_autoincrement",
-      "community": 59,
+      "community": 683,
       "norm_label": "autoincrement"
     },
     {
@@ -47101,7 +47101,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L591",
       "id": "meta_0007_snapshot_columns_status",
-      "community": 307,
+      "community": 59,
       "norm_label": "status"
     },
     {
@@ -47110,7 +47110,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L592",
       "id": "meta_0007_snapshot_status_name",
-      "community": 307,
+      "community": 59,
       "norm_label": "name"
     },
     {
@@ -47119,7 +47119,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L593",
       "id": "meta_0007_snapshot_status_type",
-      "community": 307,
+      "community": 59,
       "norm_label": "type"
     },
     {
@@ -47128,7 +47128,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L594",
       "id": "meta_0007_snapshot_status_primarykey",
-      "community": 307,
+      "community": 59,
       "norm_label": "primarykey"
     },
     {
@@ -47137,7 +47137,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L595",
       "id": "meta_0007_snapshot_status_notnull",
-      "community": 307,
+      "community": 59,
       "norm_label": "notnull"
     },
     {
@@ -47146,7 +47146,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L596",
       "id": "meta_0007_snapshot_status_autoincrement",
-      "community": 307,
+      "community": 59,
       "norm_label": "autoincrement"
     },
     {
@@ -47155,7 +47155,7 @@
       "source_file": "apps/server/drizzle/meta/0007_snapshot.json",
       "source_location": "L597",
       "id": "meta_0007_snapshot_status_default",
-      "community": 307,
+      "community": 59,
       "norm_label": "default"
     },
     {
@@ -47749,7 +47749,7 @@
       "source_file": "apps/server/drizzle/meta/0008_snapshot.json",
       "source_location": "L24",
       "id": "meta_0008_snapshot_columns_name",
-      "community": 111,
+      "community": 697,
       "norm_label": "name"
     },
     {
@@ -47758,7 +47758,7 @@
       "source_file": "apps/server/drizzle/meta/0008_snapshot.json",
       "source_location": "L25",
       "id": "meta_0008_snapshot_name_name",
-      "community": 111,
+      "community": 697,
       "norm_label": "name"
     },
     {
@@ -47767,7 +47767,7 @@
       "source_file": "apps/server/drizzle/meta/0008_snapshot.json",
       "source_location": "L26",
       "id": "meta_0008_snapshot_name_type",
-      "community": 111,
+      "community": 697,
       "norm_label": "type"
     },
     {
@@ -47776,7 +47776,7 @@
       "source_file": "apps/server/drizzle/meta/0008_snapshot.json",
       "source_location": "L27",
       "id": "meta_0008_snapshot_name_primarykey",
-      "community": 111,
+      "community": 697,
       "norm_label": "primarykey"
     },
     {
@@ -47785,7 +47785,7 @@
       "source_file": "apps/server/drizzle/meta/0008_snapshot.json",
       "source_location": "L28",
       "id": "meta_0008_snapshot_name_notnull",
-      "community": 111,
+      "community": 697,
       "norm_label": "notnull"
     },
     {
@@ -47794,7 +47794,7 @@
       "source_file": "apps/server/drizzle/meta/0008_snapshot.json",
       "source_location": "L29",
       "id": "meta_0008_snapshot_name_autoincrement",
-      "community": 111,
+      "community": 697,
       "norm_label": "autoincrement"
     },
     {
@@ -48028,7 +48028,7 @@
       "source_file": "apps/server/drizzle/meta/0008_snapshot.json",
       "source_location": "L60",
       "id": "meta_0008_snapshot_columns_expires_at",
-      "community": 95,
+      "community": 111,
       "norm_label": "expires_at"
     },
     {
@@ -48037,7 +48037,7 @@
       "source_file": "apps/server/drizzle/meta/0008_snapshot.json",
       "source_location": "L61",
       "id": "meta_0008_snapshot_expires_at_name",
-      "community": 95,
+      "community": 111,
       "norm_label": "name"
     },
     {
@@ -48046,7 +48046,7 @@
       "source_file": "apps/server/drizzle/meta/0008_snapshot.json",
       "source_location": "L62",
       "id": "meta_0008_snapshot_expires_at_type",
-      "community": 95,
+      "community": 111,
       "norm_label": "type"
     },
     {
@@ -48055,7 +48055,7 @@
       "source_file": "apps/server/drizzle/meta/0008_snapshot.json",
       "source_location": "L63",
       "id": "meta_0008_snapshot_expires_at_primarykey",
-      "community": 95,
+      "community": 111,
       "norm_label": "primarykey"
     },
     {
@@ -48064,7 +48064,7 @@
       "source_file": "apps/server/drizzle/meta/0008_snapshot.json",
       "source_location": "L64",
       "id": "meta_0008_snapshot_expires_at_notnull",
-      "community": 95,
+      "community": 111,
       "norm_label": "notnull"
     },
     {
@@ -48073,7 +48073,7 @@
       "source_file": "apps/server/drizzle/meta/0008_snapshot.json",
       "source_location": "L65",
       "id": "meta_0008_snapshot_expires_at_autoincrement",
-      "community": 95,
+      "community": 111,
       "norm_label": "autoincrement"
     },
     {
@@ -50638,7 +50638,7 @@
       "source_file": "apps/server/drizzle/meta/0008_snapshot.json",
       "source_location": "L591",
       "id": "meta_0008_snapshot_columns_status",
-      "community": 346,
+      "community": 80,
       "norm_label": "status"
     },
     {
@@ -50647,7 +50647,7 @@
       "source_file": "apps/server/drizzle/meta/0008_snapshot.json",
       "source_location": "L592",
       "id": "meta_0008_snapshot_status_name",
-      "community": 346,
+      "community": 80,
       "norm_label": "name"
     },
     {
@@ -50656,7 +50656,7 @@
       "source_file": "apps/server/drizzle/meta/0008_snapshot.json",
       "source_location": "L593",
       "id": "meta_0008_snapshot_status_type",
-      "community": 346,
+      "community": 80,
       "norm_label": "type"
     },
     {
@@ -50665,7 +50665,7 @@
       "source_file": "apps/server/drizzle/meta/0008_snapshot.json",
       "source_location": "L594",
       "id": "meta_0008_snapshot_status_primarykey",
-      "community": 346,
+      "community": 80,
       "norm_label": "primarykey"
     },
     {
@@ -50674,7 +50674,7 @@
       "source_file": "apps/server/drizzle/meta/0008_snapshot.json",
       "source_location": "L595",
       "id": "meta_0008_snapshot_status_notnull",
-      "community": 346,
+      "community": 80,
       "norm_label": "notnull"
     },
     {
@@ -50683,7 +50683,7 @@
       "source_file": "apps/server/drizzle/meta/0008_snapshot.json",
       "source_location": "L596",
       "id": "meta_0008_snapshot_status_autoincrement",
-      "community": 346,
+      "community": 80,
       "norm_label": "autoincrement"
     },
     {
@@ -50692,7 +50692,7 @@
       "source_file": "apps/server/drizzle/meta/0008_snapshot.json",
       "source_location": "L597",
       "id": "meta_0008_snapshot_status_default",
-      "community": 346,
+      "community": 80,
       "norm_label": "default"
     },
     {
@@ -51142,7 +51142,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L10",
       "id": "meta_0009_snapshot_columns_id",
-      "community": 663,
+      "community": 41,
       "norm_label": "id"
     },
     {
@@ -51151,7 +51151,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L11",
       "id": "meta_0009_snapshot_id_name",
-      "community": 663,
+      "community": 41,
       "norm_label": "name"
     },
     {
@@ -51160,7 +51160,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L12",
       "id": "meta_0009_snapshot_id_type",
-      "community": 663,
+      "community": 41,
       "norm_label": "type"
     },
     {
@@ -51169,7 +51169,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L13",
       "id": "meta_0009_snapshot_id_primarykey",
-      "community": 663,
+      "community": 41,
       "norm_label": "primarykey"
     },
     {
@@ -51178,7 +51178,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L14",
       "id": "meta_0009_snapshot_id_notnull",
-      "community": 663,
+      "community": 41,
       "norm_label": "notnull"
     },
     {
@@ -51187,7 +51187,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L15",
       "id": "meta_0009_snapshot_id_autoincrement",
-      "community": 663,
+      "community": 41,
       "norm_label": "autoincrement"
     },
     {
@@ -51196,7 +51196,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L17",
       "id": "meta_0009_snapshot_columns_user_id",
-      "community": 96,
+      "community": 713,
       "norm_label": "user_id"
     },
     {
@@ -51205,7 +51205,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L18",
       "id": "meta_0009_snapshot_user_id_name",
-      "community": 96,
+      "community": 713,
       "norm_label": "name"
     },
     {
@@ -51214,7 +51214,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L19",
       "id": "meta_0009_snapshot_user_id_type",
-      "community": 96,
+      "community": 713,
       "norm_label": "type"
     },
     {
@@ -51223,7 +51223,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L20",
       "id": "meta_0009_snapshot_user_id_primarykey",
-      "community": 96,
+      "community": 713,
       "norm_label": "primarykey"
     },
     {
@@ -51232,7 +51232,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L21",
       "id": "meta_0009_snapshot_user_id_notnull",
-      "community": 96,
+      "community": 713,
       "norm_label": "notnull"
     },
     {
@@ -51241,7 +51241,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L22",
       "id": "meta_0009_snapshot_user_id_autoincrement",
-      "community": 96,
+      "community": 713,
       "norm_label": "autoincrement"
     },
     {
@@ -51250,7 +51250,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L24",
       "id": "meta_0009_snapshot_columns_name",
-      "community": 41,
+      "community": 710,
       "norm_label": "name"
     },
     {
@@ -51259,7 +51259,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L25",
       "id": "meta_0009_snapshot_name_name",
-      "community": 41,
+      "community": 710,
       "norm_label": "name"
     },
     {
@@ -51268,7 +51268,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L26",
       "id": "meta_0009_snapshot_name_type",
-      "community": 41,
+      "community": 710,
       "norm_label": "type"
     },
     {
@@ -51277,7 +51277,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L27",
       "id": "meta_0009_snapshot_name_primarykey",
-      "community": 41,
+      "community": 710,
       "norm_label": "primarykey"
     },
     {
@@ -51286,7 +51286,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L28",
       "id": "meta_0009_snapshot_name_notnull",
-      "community": 41,
+      "community": 710,
       "norm_label": "notnull"
     },
     {
@@ -51295,7 +51295,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L29",
       "id": "meta_0009_snapshot_name_autoincrement",
-      "community": 41,
+      "community": 710,
       "norm_label": "autoincrement"
     },
     {
@@ -51304,7 +51304,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L31",
       "id": "meta_0009_snapshot_columns_token_hash",
-      "community": 41,
+      "community": 711,
       "norm_label": "token_hash"
     },
     {
@@ -51313,7 +51313,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L32",
       "id": "meta_0009_snapshot_token_hash_name",
-      "community": 41,
+      "community": 711,
       "norm_label": "name"
     },
     {
@@ -51322,7 +51322,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L33",
       "id": "meta_0009_snapshot_token_hash_type",
-      "community": 41,
+      "community": 711,
       "norm_label": "type"
     },
     {
@@ -51331,7 +51331,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L34",
       "id": "meta_0009_snapshot_token_hash_primarykey",
-      "community": 41,
+      "community": 711,
       "norm_label": "primarykey"
     },
     {
@@ -51340,7 +51340,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L35",
       "id": "meta_0009_snapshot_token_hash_notnull",
-      "community": 41,
+      "community": 711,
       "norm_label": "notnull"
     },
     {
@@ -51349,7 +51349,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L36",
       "id": "meta_0009_snapshot_token_hash_autoincrement",
-      "community": 41,
+      "community": 711,
       "norm_label": "autoincrement"
     },
     {
@@ -51529,7 +51529,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L60",
       "id": "meta_0009_snapshot_columns_expires_at",
-      "community": 663,
+      "community": 41,
       "norm_label": "expires_at"
     },
     {
@@ -51538,7 +51538,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L61",
       "id": "meta_0009_snapshot_expires_at_name",
-      "community": 663,
+      "community": 41,
       "norm_label": "name"
     },
     {
@@ -51547,7 +51547,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L62",
       "id": "meta_0009_snapshot_expires_at_type",
-      "community": 663,
+      "community": 41,
       "norm_label": "type"
     },
     {
@@ -51556,7 +51556,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L63",
       "id": "meta_0009_snapshot_expires_at_primarykey",
-      "community": 663,
+      "community": 41,
       "norm_label": "primarykey"
     },
     {
@@ -51565,7 +51565,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L64",
       "id": "meta_0009_snapshot_expires_at_notnull",
-      "community": 663,
+      "community": 41,
       "norm_label": "notnull"
     },
     {
@@ -51574,7 +51574,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L65",
       "id": "meta_0009_snapshot_expires_at_autoincrement",
-      "community": 663,
+      "community": 41,
       "norm_label": "autoincrement"
     },
     {
@@ -51844,7 +51844,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L112",
       "id": "meta_0009_snapshot_campaign_invites_columns",
-      "community": 663,
+      "community": 96,
       "norm_label": "columns"
     },
     {
@@ -51853,7 +51853,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L120",
       "id": "meta_0009_snapshot_columns_campaign_id",
-      "community": 277,
+      "community": 96,
       "norm_label": "campaign_id"
     },
     {
@@ -51862,7 +51862,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L121",
       "id": "meta_0009_snapshot_campaign_id_name",
-      "community": 277,
+      "community": 96,
       "norm_label": "name"
     },
     {
@@ -51871,7 +51871,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L122",
       "id": "meta_0009_snapshot_campaign_id_type",
-      "community": 277,
+      "community": 96,
       "norm_label": "type"
     },
     {
@@ -51880,7 +51880,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L123",
       "id": "meta_0009_snapshot_campaign_id_primarykey",
-      "community": 277,
+      "community": 96,
       "norm_label": "primarykey"
     },
     {
@@ -51889,7 +51889,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L124",
       "id": "meta_0009_snapshot_campaign_id_notnull",
-      "community": 277,
+      "community": 96,
       "norm_label": "notnull"
     },
     {
@@ -51898,7 +51898,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L125",
       "id": "meta_0009_snapshot_campaign_id_autoincrement",
-      "community": 277,
+      "community": 96,
       "norm_label": "autoincrement"
     },
     {
@@ -51961,7 +51961,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L141",
       "id": "meta_0009_snapshot_columns_created_by",
-      "community": 663,
+      "community": 96,
       "norm_label": "created_by"
     },
     {
@@ -51970,7 +51970,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L142",
       "id": "meta_0009_snapshot_created_by_name",
-      "community": 663,
+      "community": 96,
       "norm_label": "name"
     },
     {
@@ -51979,7 +51979,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L143",
       "id": "meta_0009_snapshot_created_by_type",
-      "community": 663,
+      "community": 96,
       "norm_label": "type"
     },
     {
@@ -51988,7 +51988,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L144",
       "id": "meta_0009_snapshot_created_by_primarykey",
-      "community": 663,
+      "community": 96,
       "norm_label": "primarykey"
     },
     {
@@ -51997,7 +51997,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L145",
       "id": "meta_0009_snapshot_created_by_notnull",
-      "community": 663,
+      "community": 96,
       "norm_label": "notnull"
     },
     {
@@ -52006,7 +52006,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L146",
       "id": "meta_0009_snapshot_created_by_autoincrement",
-      "community": 663,
+      "community": 96,
       "norm_label": "autoincrement"
     },
     {
@@ -52015,7 +52015,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L163",
       "id": "meta_0009_snapshot_columns_max_uses",
-      "community": 663,
+      "community": 96,
       "norm_label": "max_uses"
     },
     {
@@ -52024,7 +52024,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L164",
       "id": "meta_0009_snapshot_max_uses_name",
-      "community": 663,
+      "community": 96,
       "norm_label": "name"
     },
     {
@@ -52033,7 +52033,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L165",
       "id": "meta_0009_snapshot_max_uses_type",
-      "community": 663,
+      "community": 96,
       "norm_label": "type"
     },
     {
@@ -52042,7 +52042,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L166",
       "id": "meta_0009_snapshot_max_uses_primarykey",
-      "community": 663,
+      "community": 96,
       "norm_label": "primarykey"
     },
     {
@@ -52051,7 +52051,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L167",
       "id": "meta_0009_snapshot_max_uses_notnull",
-      "community": 663,
+      "community": 96,
       "norm_label": "notnull"
     },
     {
@@ -52060,7 +52060,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L168",
       "id": "meta_0009_snapshot_max_uses_autoincrement",
-      "community": 663,
+      "community": 96,
       "norm_label": "autoincrement"
     },
     {
@@ -53914,7 +53914,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L562",
       "id": "meta_0009_snapshot_columns_ruleset",
-      "community": 455,
+      "community": 76,
       "norm_label": "ruleset"
     },
     {
@@ -53923,7 +53923,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L563",
       "id": "meta_0009_snapshot_ruleset_name",
-      "community": 455,
+      "community": 76,
       "norm_label": "name"
     },
     {
@@ -53932,7 +53932,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L564",
       "id": "meta_0009_snapshot_ruleset_type",
-      "community": 455,
+      "community": 76,
       "norm_label": "type"
     },
     {
@@ -53941,7 +53941,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L565",
       "id": "meta_0009_snapshot_ruleset_primarykey",
-      "community": 455,
+      "community": 76,
       "norm_label": "primarykey"
     },
     {
@@ -53950,7 +53950,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L566",
       "id": "meta_0009_snapshot_ruleset_notnull",
-      "community": 455,
+      "community": 76,
       "norm_label": "notnull"
     },
     {
@@ -53959,7 +53959,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L567",
       "id": "meta_0009_snapshot_ruleset_autoincrement",
-      "community": 455,
+      "community": 76,
       "norm_label": "autoincrement"
     },
     {
@@ -54148,7 +54148,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L592",
       "id": "meta_0009_snapshot_columns_cover_image",
-      "community": 76,
+      "community": 709,
       "norm_label": "cover_image"
     },
     {
@@ -54157,7 +54157,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L593",
       "id": "meta_0009_snapshot_cover_image_name",
-      "community": 76,
+      "community": 709,
       "norm_label": "name"
     },
     {
@@ -54166,7 +54166,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L594",
       "id": "meta_0009_snapshot_cover_image_type",
-      "community": 76,
+      "community": 709,
       "norm_label": "type"
     },
     {
@@ -54175,7 +54175,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L595",
       "id": "meta_0009_snapshot_cover_image_primarykey",
-      "community": 76,
+      "community": 709,
       "norm_label": "primarykey"
     },
     {
@@ -54184,7 +54184,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L596",
       "id": "meta_0009_snapshot_cover_image_notnull",
-      "community": 76,
+      "community": 709,
       "norm_label": "notnull"
     },
     {
@@ -54193,7 +54193,7 @@
       "source_file": "apps/server/drizzle/meta/0009_snapshot.json",
       "source_location": "L597",
       "id": "meta_0009_snapshot_cover_image_autoincrement",
-      "community": 76,
+      "community": 709,
       "norm_label": "autoincrement"
     },
     {
@@ -54643,7 +54643,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L10",
       "id": "meta_0010_snapshot_columns_id",
-      "community": 497,
+      "community": 383,
       "norm_label": "id"
     },
     {
@@ -54652,7 +54652,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L11",
       "id": "meta_0010_snapshot_id_name",
-      "community": 497,
+      "community": 383,
       "norm_label": "name"
     },
     {
@@ -54661,7 +54661,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L12",
       "id": "meta_0010_snapshot_id_type",
-      "community": 497,
+      "community": 383,
       "norm_label": "type"
     },
     {
@@ -54670,7 +54670,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L13",
       "id": "meta_0010_snapshot_id_primarykey",
-      "community": 497,
+      "community": 383,
       "norm_label": "primarykey"
     },
     {
@@ -54679,7 +54679,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L14",
       "id": "meta_0010_snapshot_id_notnull",
-      "community": 497,
+      "community": 383,
       "norm_label": "notnull"
     },
     {
@@ -54688,7 +54688,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L15",
       "id": "meta_0010_snapshot_id_autoincrement",
-      "community": 497,
+      "community": 383,
       "norm_label": "autoincrement"
     },
     {
@@ -54751,7 +54751,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L24",
       "id": "meta_0010_snapshot_columns_name",
-      "community": 383,
+      "community": 718,
       "norm_label": "name"
     },
     {
@@ -54760,7 +54760,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L25",
       "id": "meta_0010_snapshot_name_name",
-      "community": 383,
+      "community": 718,
       "norm_label": "name"
     },
     {
@@ -54769,7 +54769,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L26",
       "id": "meta_0010_snapshot_name_type",
-      "community": 383,
+      "community": 718,
       "norm_label": "type"
     },
     {
@@ -54778,7 +54778,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L27",
       "id": "meta_0010_snapshot_name_primarykey",
-      "community": 383,
+      "community": 718,
       "norm_label": "primarykey"
     },
     {
@@ -54787,7 +54787,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L28",
       "id": "meta_0010_snapshot_name_notnull",
-      "community": 383,
+      "community": 718,
       "norm_label": "notnull"
     },
     {
@@ -54796,7 +54796,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L29",
       "id": "meta_0010_snapshot_name_autoincrement",
-      "community": 383,
+      "community": 718,
       "norm_label": "autoincrement"
     },
     {
@@ -54805,7 +54805,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L31",
       "id": "meta_0010_snapshot_columns_token_hash",
-      "community": 383,
+      "community": 497,
       "norm_label": "token_hash"
     },
     {
@@ -54814,7 +54814,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L32",
       "id": "meta_0010_snapshot_token_hash_name",
-      "community": 383,
+      "community": 497,
       "norm_label": "name"
     },
     {
@@ -54823,7 +54823,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L33",
       "id": "meta_0010_snapshot_token_hash_type",
-      "community": 383,
+      "community": 497,
       "norm_label": "type"
     },
     {
@@ -54832,7 +54832,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L34",
       "id": "meta_0010_snapshot_token_hash_primarykey",
-      "community": 383,
+      "community": 497,
       "norm_label": "primarykey"
     },
     {
@@ -54841,7 +54841,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L35",
       "id": "meta_0010_snapshot_token_hash_notnull",
-      "community": 383,
+      "community": 497,
       "norm_label": "notnull"
     },
     {
@@ -54850,7 +54850,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L36",
       "id": "meta_0010_snapshot_token_hash_autoincrement",
-      "community": 383,
+      "community": 497,
       "norm_label": "autoincrement"
     },
     {
@@ -55084,7 +55084,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L67",
       "id": "meta_0010_snapshot_columns_revoked_at",
-      "community": 497,
+      "community": 383,
       "norm_label": "revoked_at"
     },
     {
@@ -55093,7 +55093,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L68",
       "id": "meta_0010_snapshot_revoked_at_name",
-      "community": 497,
+      "community": 383,
       "norm_label": "name"
     },
     {
@@ -55102,7 +55102,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L69",
       "id": "meta_0010_snapshot_revoked_at_type",
-      "community": 497,
+      "community": 383,
       "norm_label": "type"
     },
     {
@@ -55111,7 +55111,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L70",
       "id": "meta_0010_snapshot_revoked_at_primarykey",
-      "community": 497,
+      "community": 383,
       "norm_label": "primarykey"
     },
     {
@@ -55120,7 +55120,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L71",
       "id": "meta_0010_snapshot_revoked_at_notnull",
-      "community": 497,
+      "community": 383,
       "norm_label": "notnull"
     },
     {
@@ -55129,7 +55129,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L72",
       "id": "meta_0010_snapshot_revoked_at_autoincrement",
-      "community": 497,
+      "community": 383,
       "norm_label": "autoincrement"
     },
     {
@@ -57352,7 +57352,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L554",
       "id": "meta_0010_snapshot_columns_description",
-      "community": 358,
+      "community": 478,
       "norm_label": "description"
     },
     {
@@ -57361,7 +57361,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L555",
       "id": "meta_0010_snapshot_description_name",
-      "community": 358,
+      "community": 478,
       "norm_label": "name"
     },
     {
@@ -57370,7 +57370,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L556",
       "id": "meta_0010_snapshot_description_type",
-      "community": 358,
+      "community": 478,
       "norm_label": "type"
     },
     {
@@ -57379,7 +57379,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L557",
       "id": "meta_0010_snapshot_description_primarykey",
-      "community": 358,
+      "community": 478,
       "norm_label": "primarykey"
     },
     {
@@ -57388,7 +57388,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L558",
       "id": "meta_0010_snapshot_description_notnull",
-      "community": 358,
+      "community": 478,
       "norm_label": "notnull"
     },
     {
@@ -57397,7 +57397,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L559",
       "id": "meta_0010_snapshot_description_autoincrement",
-      "community": 358,
+      "community": 478,
       "norm_label": "autoincrement"
     },
     {
@@ -57406,7 +57406,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L560",
       "id": "meta_0010_snapshot_description_default",
-      "community": 358,
+      "community": 478,
       "norm_label": "default"
     },
     {
@@ -57469,7 +57469,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L569",
       "id": "meta_0010_snapshot_columns_cross_edition",
-      "community": 713,
+      "community": 358,
       "norm_label": "cross_edition"
     },
     {
@@ -57478,7 +57478,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L570",
       "id": "meta_0010_snapshot_cross_edition_name",
-      "community": 713,
+      "community": 358,
       "norm_label": "name"
     },
     {
@@ -57487,7 +57487,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L571",
       "id": "meta_0010_snapshot_cross_edition_type",
-      "community": 713,
+      "community": 358,
       "norm_label": "type"
     },
     {
@@ -57496,7 +57496,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L572",
       "id": "meta_0010_snapshot_cross_edition_primarykey",
-      "community": 713,
+      "community": 358,
       "norm_label": "primarykey"
     },
     {
@@ -57505,7 +57505,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L573",
       "id": "meta_0010_snapshot_cross_edition_notnull",
-      "community": 713,
+      "community": 358,
       "norm_label": "notnull"
     },
     {
@@ -57514,7 +57514,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L574",
       "id": "meta_0010_snapshot_cross_edition_autoincrement",
-      "community": 713,
+      "community": 358,
       "norm_label": "autoincrement"
     },
     {
@@ -57523,7 +57523,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L575",
       "id": "meta_0010_snapshot_cross_edition_default",
-      "community": 713,
+      "community": 358,
       "norm_label": "default"
     },
     {
@@ -57595,7 +57595,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L585",
       "id": "meta_0010_snapshot_columns_house_rules",
-      "community": 755,
+      "community": 358,
       "norm_label": "house_rules"
     },
     {
@@ -57604,7 +57604,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L586",
       "id": "meta_0010_snapshot_house_rules_name",
-      "community": 755,
+      "community": 358,
       "norm_label": "name"
     },
     {
@@ -57613,7 +57613,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L587",
       "id": "meta_0010_snapshot_house_rules_type",
-      "community": 755,
+      "community": 358,
       "norm_label": "type"
     },
     {
@@ -57622,7 +57622,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L588",
       "id": "meta_0010_snapshot_house_rules_primarykey",
-      "community": 755,
+      "community": 358,
       "norm_label": "primarykey"
     },
     {
@@ -57631,7 +57631,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L589",
       "id": "meta_0010_snapshot_house_rules_notnull",
-      "community": 755,
+      "community": 358,
       "norm_label": "notnull"
     },
     {
@@ -57640,7 +57640,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L590",
       "id": "meta_0010_snapshot_house_rules_autoincrement",
-      "community": 755,
+      "community": 358,
       "norm_label": "autoincrement"
     },
     {
@@ -57649,7 +57649,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L592",
       "id": "meta_0010_snapshot_columns_cover_image",
-      "community": 358,
+      "community": 715,
       "norm_label": "cover_image"
     },
     {
@@ -57658,7 +57658,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L593",
       "id": "meta_0010_snapshot_cover_image_name",
-      "community": 358,
+      "community": 715,
       "norm_label": "name"
     },
     {
@@ -57667,7 +57667,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L594",
       "id": "meta_0010_snapshot_cover_image_type",
-      "community": 358,
+      "community": 715,
       "norm_label": "type"
     },
     {
@@ -57676,7 +57676,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L595",
       "id": "meta_0010_snapshot_cover_image_primarykey",
-      "community": 358,
+      "community": 715,
       "norm_label": "primarykey"
     },
     {
@@ -57685,7 +57685,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L596",
       "id": "meta_0010_snapshot_cover_image_notnull",
-      "community": 358,
+      "community": 715,
       "norm_label": "notnull"
     },
     {
@@ -57694,7 +57694,7 @@
       "source_file": "apps/server/drizzle/meta/0010_snapshot.json",
       "source_location": "L597",
       "id": "meta_0010_snapshot_cover_image_autoincrement",
-      "community": 358,
+      "community": 715,
       "norm_label": "autoincrement"
     },
     {
@@ -61177,7 +61177,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0000_snapshot.json",
       "source_location": "L560",
       "id": "apps_server_drizzle_pg_meta_0000_snapshot_json_meta_0000_snapshot_columns_player_name",
-      "community": 36,
+      "community": 593,
       "norm_label": "player_name"
     },
     {
@@ -61186,7 +61186,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0000_snapshot.json",
       "source_location": "L561",
       "id": "apps_server_drizzle_pg_meta_0000_snapshot_json_meta_0000_snapshot_player_name_name",
-      "community": 36,
+      "community": 593,
       "norm_label": "name"
     },
     {
@@ -61195,7 +61195,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0000_snapshot.json",
       "source_location": "L562",
       "id": "apps_server_drizzle_pg_meta_0000_snapshot_json_meta_0000_snapshot_player_name_type",
-      "community": 36,
+      "community": 593,
       "norm_label": "type"
     },
     {
@@ -61204,7 +61204,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0000_snapshot.json",
       "source_location": "L563",
       "id": "apps_server_drizzle_pg_meta_0000_snapshot_json_meta_0000_snapshot_player_name_primarykey",
-      "community": 36,
+      "community": 593,
       "norm_label": "primarykey"
     },
     {
@@ -61213,7 +61213,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0000_snapshot.json",
       "source_location": "L564",
       "id": "apps_server_drizzle_pg_meta_0000_snapshot_json_meta_0000_snapshot_player_name_notnull",
-      "community": 36,
+      "community": 593,
       "norm_label": "notnull"
     },
     {
@@ -61222,7 +61222,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0000_snapshot.json",
       "source_location": "L565",
       "id": "apps_server_drizzle_pg_meta_0000_snapshot_json_meta_0000_snapshot_player_name_default",
-      "community": 36,
+      "community": 593,
       "norm_label": "default"
     },
     {
@@ -61375,7 +61375,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0000_snapshot.json",
       "source_location": "L586",
       "id": "apps_server_drizzle_pg_meta_0000_snapshot_json_meta_0000_snapshot_columns_hp_max",
-      "community": 36,
+      "community": 719,
       "norm_label": "hp_max"
     },
     {
@@ -61384,7 +61384,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0000_snapshot.json",
       "source_location": "L587",
       "id": "apps_server_drizzle_pg_meta_0000_snapshot_json_meta_0000_snapshot_hp_max_name",
-      "community": 36,
+      "community": 719,
       "norm_label": "name"
     },
     {
@@ -61393,7 +61393,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0000_snapshot.json",
       "source_location": "L588",
       "id": "apps_server_drizzle_pg_meta_0000_snapshot_json_meta_0000_snapshot_hp_max_type",
-      "community": 36,
+      "community": 719,
       "norm_label": "type"
     },
     {
@@ -61402,7 +61402,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0000_snapshot.json",
       "source_location": "L589",
       "id": "apps_server_drizzle_pg_meta_0000_snapshot_json_meta_0000_snapshot_hp_max_primarykey",
-      "community": 36,
+      "community": 719,
       "norm_label": "primarykey"
     },
     {
@@ -61411,7 +61411,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0000_snapshot.json",
       "source_location": "L590",
       "id": "apps_server_drizzle_pg_meta_0000_snapshot_json_meta_0000_snapshot_hp_max_notnull",
-      "community": 36,
+      "community": 719,
       "norm_label": "notnull"
     },
     {
@@ -61420,7 +61420,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0000_snapshot.json",
       "source_location": "L592",
       "id": "apps_server_drizzle_pg_meta_0000_snapshot_json_meta_0000_snapshot_columns_hp_current",
-      "community": 802,
+      "community": 36,
       "norm_label": "hp_current"
     },
     {
@@ -61429,7 +61429,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0000_snapshot.json",
       "source_location": "L593",
       "id": "apps_server_drizzle_pg_meta_0000_snapshot_json_meta_0000_snapshot_hp_current_name",
-      "community": 802,
+      "community": 36,
       "norm_label": "name"
     },
     {
@@ -61438,7 +61438,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0000_snapshot.json",
       "source_location": "L594",
       "id": "apps_server_drizzle_pg_meta_0000_snapshot_json_meta_0000_snapshot_hp_current_type",
-      "community": 802,
+      "community": 36,
       "norm_label": "type"
     },
     {
@@ -61447,7 +61447,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0000_snapshot.json",
       "source_location": "L595",
       "id": "apps_server_drizzle_pg_meta_0000_snapshot_json_meta_0000_snapshot_hp_current_primarykey",
-      "community": 802,
+      "community": 36,
       "norm_label": "primarykey"
     },
     {
@@ -61456,7 +61456,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0000_snapshot.json",
       "source_location": "L596",
       "id": "apps_server_drizzle_pg_meta_0000_snapshot_json_meta_0000_snapshot_hp_current_notnull",
-      "community": 802,
+      "community": 36,
       "norm_label": "notnull"
     },
     {
@@ -61465,7 +61465,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0000_snapshot.json",
       "source_location": "L598",
       "id": "apps_server_drizzle_pg_meta_0000_snapshot_json_meta_0000_snapshot_columns_hp_temp",
-      "community": 734,
+      "community": 36,
       "norm_label": "hp_temp"
     },
     {
@@ -61474,7 +61474,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0000_snapshot.json",
       "source_location": "L599",
       "id": "apps_server_drizzle_pg_meta_0000_snapshot_json_meta_0000_snapshot_hp_temp_name",
-      "community": 734,
+      "community": 36,
       "norm_label": "name"
     },
     {
@@ -61483,7 +61483,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0000_snapshot.json",
       "source_location": "L600",
       "id": "apps_server_drizzle_pg_meta_0000_snapshot_json_meta_0000_snapshot_hp_temp_type",
-      "community": 734,
+      "community": 36,
       "norm_label": "type"
     },
     {
@@ -61492,7 +61492,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0000_snapshot.json",
       "source_location": "L601",
       "id": "apps_server_drizzle_pg_meta_0000_snapshot_json_meta_0000_snapshot_hp_temp_primarykey",
-      "community": 734,
+      "community": 36,
       "norm_label": "primarykey"
     },
     {
@@ -61501,7 +61501,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0000_snapshot.json",
       "source_location": "L602",
       "id": "apps_server_drizzle_pg_meta_0000_snapshot_json_meta_0000_snapshot_hp_temp_notnull",
-      "community": 734,
+      "community": 36,
       "norm_label": "notnull"
     },
     {
@@ -61510,7 +61510,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0000_snapshot.json",
       "source_location": "L603",
       "id": "apps_server_drizzle_pg_meta_0000_snapshot_json_meta_0000_snapshot_hp_temp_default",
-      "community": 734,
+      "community": 36,
       "norm_label": "default"
     },
     {
@@ -65893,7 +65893,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0002_snapshot.json",
       "source_location": "L29",
       "id": "meta_0002_snapshot_columns_token_hash",
-      "community": 173,
+      "community": 148,
       "norm_label": "token_hash"
     },
     {
@@ -65902,7 +65902,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0002_snapshot.json",
       "source_location": "L30",
       "id": "meta_0002_snapshot_token_hash_name",
-      "community": 173,
+      "community": 148,
       "norm_label": "name"
     },
     {
@@ -65911,7 +65911,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0002_snapshot.json",
       "source_location": "L31",
       "id": "meta_0002_snapshot_token_hash_type",
-      "community": 173,
+      "community": 148,
       "norm_label": "type"
     },
     {
@@ -65920,7 +65920,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0002_snapshot.json",
       "source_location": "L32",
       "id": "meta_0002_snapshot_token_hash_primarykey",
-      "community": 173,
+      "community": 148,
       "norm_label": "primarykey"
     },
     {
@@ -65929,7 +65929,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0002_snapshot.json",
       "source_location": "L33",
       "id": "meta_0002_snapshot_token_hash_notnull",
-      "community": 173,
+      "community": 148,
       "norm_label": "notnull"
     },
     {
@@ -66127,7 +66127,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0002_snapshot.json",
       "source_location": "L60",
       "id": "meta_0002_snapshot_columns_revoked_at",
-      "community": 148,
+      "community": 173,
       "norm_label": "revoked_at"
     },
     {
@@ -66136,7 +66136,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0002_snapshot.json",
       "source_location": "L61",
       "id": "meta_0002_snapshot_revoked_at_name",
-      "community": 148,
+      "community": 173,
       "norm_label": "name"
     },
     {
@@ -66145,7 +66145,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0002_snapshot.json",
       "source_location": "L62",
       "id": "meta_0002_snapshot_revoked_at_type",
-      "community": 148,
+      "community": 173,
       "norm_label": "type"
     },
     {
@@ -66154,7 +66154,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0002_snapshot.json",
       "source_location": "L63",
       "id": "meta_0002_snapshot_revoked_at_primarykey",
-      "community": 148,
+      "community": 173,
       "norm_label": "primarykey"
     },
     {
@@ -66163,7 +66163,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0002_snapshot.json",
       "source_location": "L64",
       "id": "meta_0002_snapshot_revoked_at_notnull",
-      "community": 148,
+      "community": 173,
       "norm_label": "notnull"
     },
     {
@@ -69331,7 +69331,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L1",
       "id": "apps_server_drizzle_pg_meta_0003_snapshot_json",
-      "community": 184,
+      "community": 205,
       "norm_label": "0003_snapshot.json"
     },
     {
@@ -69340,7 +69340,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L2",
       "id": "apps_server_drizzle_pg_meta_0003_snapshot_json_meta_0003_snapshot_id",
-      "community": 184,
+      "community": 205,
       "norm_label": "id"
     },
     {
@@ -69349,7 +69349,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L3",
       "id": "apps_server_drizzle_pg_meta_0003_snapshot_json_meta_0003_snapshot_previd",
-      "community": 184,
+      "community": 205,
       "norm_label": "previd"
     },
     {
@@ -69358,7 +69358,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L4",
       "id": "apps_server_drizzle_pg_meta_0003_snapshot_json_meta_0003_snapshot_version",
-      "community": 184,
+      "community": 205,
       "norm_label": "version"
     },
     {
@@ -69367,7 +69367,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L5",
       "id": "apps_server_drizzle_pg_meta_0003_snapshot_json_meta_0003_snapshot_dialect",
-      "community": 184,
+      "community": 205,
       "norm_label": "dialect"
     },
     {
@@ -69376,7 +69376,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L6",
       "id": "apps_server_drizzle_pg_meta_0003_snapshot_json_meta_0003_snapshot_tables",
-      "community": 184,
+      "community": 205,
       "norm_label": "tables"
     },
     {
@@ -69745,7 +69745,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L54",
       "id": "meta_0003_snapshot_columns_expires_at",
-      "community": 141,
+      "community": 164,
       "norm_label": "expires_at"
     },
     {
@@ -69754,7 +69754,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L55",
       "id": "meta_0003_snapshot_expires_at_name",
-      "community": 141,
+      "community": 164,
       "norm_label": "name"
     },
     {
@@ -69763,7 +69763,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L56",
       "id": "meta_0003_snapshot_expires_at_type",
-      "community": 141,
+      "community": 164,
       "norm_label": "type"
     },
     {
@@ -69772,7 +69772,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L57",
       "id": "meta_0003_snapshot_expires_at_primarykey",
-      "community": 141,
+      "community": 164,
       "norm_label": "primarykey"
     },
     {
@@ -69781,7 +69781,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L58",
       "id": "meta_0003_snapshot_expires_at_notnull",
-      "community": 141,
+      "community": 164,
       "norm_label": "notnull"
     },
     {
@@ -69790,7 +69790,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L60",
       "id": "meta_0003_snapshot_columns_revoked_at",
-      "community": 164,
+      "community": 141,
       "norm_label": "revoked_at"
     },
     {
@@ -69799,7 +69799,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L61",
       "id": "meta_0003_snapshot_revoked_at_name",
-      "community": 164,
+      "community": 141,
       "norm_label": "name"
     },
     {
@@ -69808,7 +69808,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L62",
       "id": "meta_0003_snapshot_revoked_at_type",
-      "community": 164,
+      "community": 141,
       "norm_label": "type"
     },
     {
@@ -69817,7 +69817,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L63",
       "id": "meta_0003_snapshot_revoked_at_primarykey",
-      "community": 164,
+      "community": 141,
       "norm_label": "primarykey"
     },
     {
@@ -69826,7 +69826,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L64",
       "id": "meta_0003_snapshot_revoked_at_notnull",
-      "community": 164,
+      "community": 141,
       "norm_label": "notnull"
     },
     {
@@ -71824,7 +71824,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L489",
       "id": "meta_0003_snapshot_public_campaign_template_defaults_columns",
-      "community": 205,
+      "community": 342,
       "norm_label": "columns"
     },
     {
@@ -71833,7 +71833,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L496",
       "id": "apps_server_drizzle_pg_meta_0003_snapshot_json_meta_0003_snapshot_columns_page_type",
-      "community": 205,
+      "community": 342,
       "norm_label": "page_type"
     },
     {
@@ -71842,7 +71842,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L497",
       "id": "apps_server_drizzle_pg_meta_0003_snapshot_json_meta_0003_snapshot_page_type_name",
-      "community": 205,
+      "community": 342,
       "norm_label": "name"
     },
     {
@@ -71851,7 +71851,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L498",
       "id": "apps_server_drizzle_pg_meta_0003_snapshot_json_meta_0003_snapshot_page_type_type",
-      "community": 205,
+      "community": 342,
       "norm_label": "type"
     },
     {
@@ -71860,7 +71860,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L499",
       "id": "apps_server_drizzle_pg_meta_0003_snapshot_json_meta_0003_snapshot_page_type_primarykey",
-      "community": 205,
+      "community": 342,
       "norm_label": "primarykey"
     },
     {
@@ -71869,7 +71869,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L500",
       "id": "apps_server_drizzle_pg_meta_0003_snapshot_json_meta_0003_snapshot_page_type_notnull",
-      "community": 205,
+      "community": 342,
       "norm_label": "notnull"
     },
     {
@@ -71878,7 +71878,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L502",
       "id": "apps_server_drizzle_pg_meta_0003_snapshot_json_meta_0003_snapshot_columns_template_id",
-      "community": 205,
+      "community": 342,
       "norm_label": "template_id"
     },
     {
@@ -71887,7 +71887,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L503",
       "id": "apps_server_drizzle_pg_meta_0003_snapshot_json_meta_0003_snapshot_template_id_name",
-      "community": 205,
+      "community": 342,
       "norm_label": "name"
     },
     {
@@ -71896,7 +71896,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L504",
       "id": "apps_server_drizzle_pg_meta_0003_snapshot_json_meta_0003_snapshot_template_id_type",
-      "community": 205,
+      "community": 342,
       "norm_label": "type"
     },
     {
@@ -71905,7 +71905,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L505",
       "id": "apps_server_drizzle_pg_meta_0003_snapshot_json_meta_0003_snapshot_template_id_primarykey",
-      "community": 205,
+      "community": 342,
       "norm_label": "primarykey"
     },
     {
@@ -71914,7 +71914,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L506",
       "id": "apps_server_drizzle_pg_meta_0003_snapshot_json_meta_0003_snapshot_template_id_notnull",
-      "community": 205,
+      "community": 342,
       "norm_label": "notnull"
     },
     {
@@ -72679,7 +72679,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L650",
       "id": "meta_0003_snapshot_tables_public_character_facets",
-      "community": 184,
+      "community": 205,
       "norm_label": "public.character_facets"
     },
     {
@@ -72688,7 +72688,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L651",
       "id": "meta_0003_snapshot_public_character_facets_name",
-      "community": 184,
+      "community": 205,
       "norm_label": "name"
     },
     {
@@ -72697,7 +72697,7 @@
       "source_file": "apps/server/drizzle-pg/meta/0003_snapshot.json",
       "source_location": "L652",
       "id": "meta_0003_snapshot_public_character_facets_schema",
-      "community": 184,
+      "community": 205,
       "norm_label": "schema"
     },
     {
@@ -86728,7 +86728,7 @@
       "source_file": "apps/web/src/app/core/seen-observer.ts",
       "source_location": "L1",
       "id": "apps_web_src_app_core_seen_observer_ts",
-      "community": 5,
+      "community": 61,
       "norm_label": "seen-observer.ts"
     },
     {
@@ -86737,7 +86737,7 @@
       "source_file": "apps/web/src/app/core/seen-observer.ts",
       "source_location": "L8",
       "id": "core_seen_observer_watchseen",
-      "community": 5,
+      "community": 61,
       "norm_label": "watchseen()"
     },
     {
@@ -88834,7 +88834,7 @@
       "source_file": "apps/web/src/app/campaign/facet-form.spec.ts",
       "source_location": "L1",
       "id": "apps_web_src_app_campaign_facet_form_spec_ts",
-      "community": 14,
+      "community": 38,
       "norm_label": "facet-form.spec.ts"
     },
     {
@@ -88843,7 +88843,7 @@
       "source_file": "apps/web/src/app/campaign/facet-form.spec.ts",
       "source_location": "L9",
       "id": "campaign_facet_form_spec_mount",
-      "community": 14,
+      "community": 38,
       "norm_label": "mount()"
     },
     {
@@ -89320,7 +89320,7 @@
       "source_file": "apps/web/src/app/campaign/trash.spec.ts",
       "source_location": "L1",
       "id": "apps_web_src_app_campaign_trash_spec_ts",
-      "community": 14,
+      "community": 38,
       "norm_label": "trash.spec.ts"
     },
     {
@@ -89329,7 +89329,7 @@
       "source_file": "apps/web/src/app/campaign/trash.spec.ts",
       "source_location": "L11",
       "id": "campaign_trash_spec_settle",
-      "community": 14,
+      "community": 38,
       "norm_label": "settle()"
     },
     {
@@ -89338,7 +89338,7 @@
       "source_file": "apps/web/src/app/campaign/trash.spec.ts",
       "source_location": "L12",
       "id": "campaign_trash_spec_tick",
-      "community": 14,
+      "community": 38,
       "norm_label": "tick()"
     },
     {
@@ -89347,7 +89347,7 @@
       "source_file": "apps/web/src/app/campaign/trash.spec.ts",
       "source_location": "L19",
       "id": "campaign_trash_spec_entry",
-      "community": 14,
+      "community": 38,
       "norm_label": "entry()"
     },
     {
@@ -89356,7 +89356,7 @@
       "source_file": "apps/web/src/app/campaign/trash.spec.ts",
       "source_location": "L20",
       "id": "campaign_trash_spec_err",
-      "community": 14,
+      "community": 38,
       "norm_label": "err()"
     },
     {
@@ -89365,7 +89365,7 @@
       "source_file": "apps/web/src/app/campaign/trash.spec.ts",
       "source_location": "L22",
       "id": "campaign_trash_spec_mount",
-      "community": 14,
+      "community": 38,
       "norm_label": "mount()"
     },
     {
@@ -89374,7 +89374,7 @@
       "source_file": "apps/web/src/app/campaign/trash.ts",
       "source_location": "L1",
       "id": "apps_web_src_app_campaign_trash_ts",
-      "community": 14,
+      "community": 38,
       "norm_label": "trash.ts"
     },
     {
@@ -89383,7 +89383,7 @@
       "source_file": "apps/web/src/app/campaign/trash.ts",
       "source_location": "L14",
       "id": "campaign_trash_action",
-      "community": 14,
+      "community": 38,
       "norm_label": "action"
     },
     {
@@ -89392,7 +89392,7 @@
       "source_file": "apps/web/src/app/campaign/trash.ts",
       "source_location": "L16",
       "id": "campaign_trash_plural",
-      "community": 14,
+      "community": 38,
       "norm_label": "plural()"
     },
     {
@@ -89401,7 +89401,7 @@
       "source_file": "apps/web/src/app/campaign/trash.ts",
       "source_location": "L17",
       "id": "campaign_trash_subpages",
-      "community": 14,
+      "community": 38,
       "norm_label": "subpages()"
     },
     {
@@ -90400,7 +90400,7 @@
       "source_file": "apps/web/src/app/campaign/campaign.store.ts",
       "source_location": "L1",
       "id": "apps_web_src_app_campaign_campaign_store_ts",
-      "community": 14,
+      "community": 38,
       "norm_label": "campaign.store.ts"
     },
     {
@@ -90832,7 +90832,7 @@
       "source_file": "apps/web/src/app/campaign/properties-panel.ts",
       "source_location": "L122",
       "id": "campaign_properties_panel_propertiespanel",
-      "community": 14,
+      "community": 61,
       "norm_label": "propertiespanel"
     },
     {
@@ -90841,7 +90841,7 @@
       "source_file": "apps/web/src/app/campaign/properties-panel.ts",
       "source_location": "L149",
       "id": "campaign_properties_panel_propertiespanel_value",
-      "community": 14,
+      "community": 61,
       "norm_label": ".value()"
     },
     {
@@ -90850,7 +90850,7 @@
       "source_file": "apps/web/src/app/campaign/properties-panel.ts",
       "source_location": "L152",
       "id": "campaign_properties_panel_propertiespanel_isempty",
-      "community": 14,
+      "community": 61,
       "norm_label": ".isempty()"
     },
     {
@@ -90859,7 +90859,7 @@
       "source_file": "apps/web/src/app/campaign/properties-panel.ts",
       "source_location": "L157",
       "id": "campaign_properties_panel_propertiespanel_has",
-      "community": 14,
+      "community": 61,
       "norm_label": ".has()"
     },
     {
@@ -90868,7 +90868,7 @@
       "source_file": "apps/web/src/app/campaign/properties-panel.ts",
       "source_location": "L161",
       "id": "campaign_properties_panel_propertiespanel_safeurl",
-      "community": 14,
+      "community": 61,
       "norm_label": ".safeurl()"
     },
     {
@@ -90877,7 +90877,7 @@
       "source_file": "apps/web/src/app/campaign/properties-panel.ts",
       "source_location": "L166",
       "id": "campaign_properties_panel_propertiespanel_set",
-      "community": 14,
+      "community": 61,
       "norm_label": ".set()"
     },
     {
@@ -90886,7 +90886,7 @@
       "source_file": "apps/web/src/app/campaign/properties-panel.ts",
       "source_location": "L169",
       "id": "campaign_properties_panel_propertiespanel_toggle",
-      "community": 14,
+      "community": 61,
       "norm_label": ".toggle()"
     },
     {
@@ -90895,7 +90895,7 @@
       "source_file": "apps/web/src/app/campaign/properties-panel.ts",
       "source_location": "L175",
       "id": "campaign_properties_panel_propertiespanel_create",
-      "community": 14,
+      "community": 61,
       "norm_label": ".create()"
     },
     {
@@ -90904,7 +90904,7 @@
       "source_file": "apps/web/src/app/campaign/properties-panel.ts",
       "source_location": "L194",
       "id": "campaign_properties_panel_propertiespanel_removedef",
-      "community": 14,
+      "community": 61,
       "norm_label": ".removedef()"
     },
     {
@@ -90913,7 +90913,7 @@
       "source_file": "apps/web/src/app/campaign/properties-panel.spec.ts",
       "source_location": "L1",
       "id": "apps_web_src_app_campaign_properties_panel_spec_ts",
-      "community": 14,
+      "community": 61,
       "norm_label": "properties-panel.spec.ts"
     },
     {
@@ -90922,7 +90922,7 @@
       "source_file": "apps/web/src/app/campaign/properties-panel.spec.ts",
       "source_location": "L9",
       "id": "campaign_properties_panel_spec_def",
-      "community": 14,
+      "community": 61,
       "norm_label": "def()"
     },
     {
@@ -90931,7 +90931,7 @@
       "source_file": "apps/web/src/app/campaign/properties-panel.spec.ts",
       "source_location": "L21",
       "id": "campaign_properties_panel_spec_setup",
-      "community": 14,
+      "community": 61,
       "norm_label": "setup()"
     },
     {
@@ -91489,7 +91489,7 @@
       "source_file": "apps/web/src/app/campaign/settings.ts",
       "source_location": "L243",
       "id": "campaign_settings_campaignsettings_queuehouserules",
-      "community": 503,
+      "community": 423,
       "norm_label": ".queuehouserules()"
     },
     {
@@ -93635,42 +93635,6 @@
       "norm_label": "bldcheck"
     },
     {
-      "label": "spell-pick-list.ts",
-      "file_type": "code",
-      "source_file": "apps/web/src/app/campaign/character/spell-pick-list.ts",
-      "source_location": "L1",
-      "id": "apps_web_src_app_campaign_character_spell_pick_list_ts",
-      "community": 16,
-      "norm_label": "spell-pick-list.ts"
-    },
-    {
-      "label": "SpellPickList",
-      "file_type": "code",
-      "source_file": "apps/web/src/app/campaign/character/spell-pick-list.ts",
-      "source_location": "L36",
-      "id": "character_spell_pick_list_spellpicklist",
-      "community": 16,
-      "norm_label": "spellpicklist"
-    },
-    {
-      "label": ".anchor()",
-      "file_type": "code",
-      "source_file": "apps/web/src/app/campaign/character/spell-pick-list.ts",
-      "source_location": "L56",
-      "id": "character_spell_pick_list_spellpicklist_anchor",
-      "community": 16,
-      "norm_label": ".anchor()"
-    },
-    {
-      "label": ".toggle()",
-      "file_type": "code",
-      "source_file": "apps/web/src/app/campaign/character/spell-pick-list.ts",
-      "source_location": "L60",
-      "id": "character_spell_pick_list_spellpicklist_toggle",
-      "community": 16,
-      "norm_label": ".toggle()"
-    },
-    {
       "label": "sheet.spec.ts",
       "file_type": "code",
       "source_file": "apps/web/src/app/campaign/character/sheet.spec.ts",
@@ -94936,7 +94900,7 @@
       "source_file": "apps/web/src/app/campaign/character/tracking-band.spec.ts",
       "source_location": "L1",
       "id": "apps_web_src_app_campaign_character_tracking_band_spec_ts",
-      "community": 460,
+      "community": 192,
       "norm_label": "tracking-band.spec.ts"
     },
     {
@@ -94945,7 +94909,7 @@
       "source_file": "apps/web/src/app/campaign/character/tracking-band.spec.ts",
       "source_location": "L9",
       "id": "character_tracking_band_spec_sheet",
-      "community": 460,
+      "community": 192,
       "norm_label": "sheet()"
     },
     {
@@ -94954,7 +94918,7 @@
       "source_file": "apps/web/src/app/campaign/character/tracking-band.spec.ts",
       "source_location": "L25",
       "id": "character_tracking_band_spec_conditions",
-      "community": 460,
+      "community": 192,
       "norm_label": "conditions"
     },
     {
@@ -94963,7 +94927,7 @@
       "source_file": "apps/web/src/app/campaign/character/tracking-band.spec.ts",
       "source_location": "L30",
       "id": "character_tracking_band_spec_mount",
-      "community": 460,
+      "community": 192,
       "norm_label": "mount()"
     },
     {
@@ -94972,7 +94936,7 @@
       "source_file": "apps/web/src/app/campaign/character/tracking-band.spec.ts",
       "source_location": "L49",
       "id": "character_tracking_band_spec_settle",
-      "community": 460,
+      "community": 192,
       "norm_label": "settle()"
     },
     {
@@ -96524,6 +96488,42 @@
       "norm_label": "boxes()"
     },
     {
+      "label": "spell-pick-list.ts",
+      "file_type": "code",
+      "source_file": "apps/web/src/app/campaign/character/spell-pick-list.ts",
+      "source_location": "L1",
+      "id": "apps_web_src_app_campaign_character_spell_pick_list_ts",
+      "community": 16,
+      "norm_label": "spell-pick-list.ts"
+    },
+    {
+      "label": "SpellPickList",
+      "file_type": "code",
+      "source_file": "apps/web/src/app/campaign/character/spell-pick-list.ts",
+      "source_location": "L36",
+      "id": "character_spell_pick_list_spellpicklist",
+      "community": 16,
+      "norm_label": "spellpicklist"
+    },
+    {
+      "label": ".anchor()",
+      "file_type": "code",
+      "source_file": "apps/web/src/app/campaign/character/spell-pick-list.ts",
+      "source_location": "L56",
+      "id": "character_spell_pick_list_spellpicklist_anchor",
+      "community": 16,
+      "norm_label": ".anchor()"
+    },
+    {
+      "label": ".toggle()",
+      "file_type": "code",
+      "source_file": "apps/web/src/app/campaign/character/spell-pick-list.ts",
+      "source_location": "L60",
+      "id": "character_spell_pick_list_spellpicklist_toggle",
+      "community": 16,
+      "norm_label": ".toggle()"
+    },
+    {
       "label": "editor-context.ts",
       "file_type": "code",
       "source_file": "apps/web/src/app/editor/editor-context.ts",
@@ -96961,7 +96961,7 @@
       "source_file": "apps/web/src/app/editor/block-editor.ts",
       "source_location": "L683",
       "id": "editor_block_editor_blockeditor_markloaded",
-      "community": 503,
+      "community": 423,
       "norm_label": ".markloaded()"
     },
     {
@@ -97483,7 +97483,7 @@
       "source_file": "apps/web/src/app/editor/views/query-columns.spec.ts",
       "source_location": "L1",
       "id": "apps_web_src_app_editor_views_query_columns_spec_ts",
-      "community": 14,
+      "community": 61,
       "norm_label": "query-columns.spec.ts"
     },
     {
@@ -97492,7 +97492,7 @@
       "source_file": "apps/web/src/app/editor/views/query-columns.spec.ts",
       "source_location": "L7",
       "id": "views_query_columns_spec_prop",
-      "community": 14,
+      "community": 61,
       "norm_label": "prop()"
     },
     {
@@ -97501,7 +97501,7 @@
       "source_file": "apps/web/src/app/editor/views/query-columns.spec.ts",
       "source_location": "L9",
       "id": "views_query_columns_spec_mount",
-      "community": 14,
+      "community": 61,
       "norm_label": "mount()"
     },
     {
@@ -98266,7 +98266,7 @@
       "source_file": "apps/web/src/app/blocks/table-names.ts",
       "source_location": "L1",
       "id": "apps_web_src_app_blocks_table_names_ts",
-      "community": 89,
+      "community": 5,
       "norm_label": "table-names.ts"
     },
     {
@@ -98275,7 +98275,7 @@
       "source_file": "apps/web/src/app/blocks/table-names.ts",
       "source_location": "L15",
       "id": "blocks_table_names_issued",
-      "community": 89,
+      "community": 5,
       "norm_label": "issued"
     },
     {
@@ -98284,7 +98284,7 @@
       "source_file": "apps/web/src/app/blocks/table-names.ts",
       "source_location": "L18",
       "id": "blocks_table_names_newtablenamescope",
-      "community": 89,
+      "community": 5,
       "norm_label": "newtablenamescope()"
     },
     {
@@ -98293,7 +98293,7 @@
       "source_file": "apps/web/src/app/blocks/table-names.ts",
       "source_location": "L27",
       "id": "blocks_table_names_nametablesindom",
-      "community": 89,
+      "community": 5,
       "norm_label": "nametablesindom()"
     },
     {
@@ -98302,7 +98302,7 @@
       "source_file": "apps/web/src/app/blocks/table-names.ts",
       "source_location": "L48",
       "id": "blocks_table_names_tablenameplan",
-      "community": 89,
+      "community": 5,
       "norm_label": "tablenameplan"
     },
     {
@@ -98311,7 +98311,7 @@
       "source_file": "apps/web/src/app/blocks/table-names.ts",
       "source_location": "L59",
       "id": "blocks_table_names_plantablenames",
-      "community": 89,
+      "community": 5,
       "norm_label": "plantablenames()"
     },
     {
@@ -98320,7 +98320,7 @@
       "source_file": "apps/web/src/app/blocks/table-names.ts",
       "source_location": "L79",
       "id": "blocks_table_names_key",
-      "community": 89,
+      "community": 5,
       "norm_label": "key"
     },
     {
@@ -98329,7 +98329,7 @@
       "source_file": "apps/web/src/app/blocks/table-names.ts",
       "source_location": "L82",
       "id": "blocks_table_names_tablenames",
-      "community": 89,
+      "community": 5,
       "norm_label": "tablenames"
     },
     {
@@ -98338,7 +98338,7 @@
       "source_file": "apps/web/src/app/blocks/table-names.spec.ts",
       "source_location": "L1",
       "id": "apps_web_src_app_blocks_table_names_spec_ts",
-      "community": 89,
+      "community": 5,
       "norm_label": "table-names.spec.ts"
     },
     {
@@ -98347,7 +98347,7 @@
       "source_file": "apps/web/src/app/blocks/table-names.spec.ts",
       "source_location": "L6",
       "id": "blocks_table_names_spec_makeeditor",
-      "community": 89,
+      "community": 5,
       "norm_label": "makeeditor()"
     },
     {
@@ -98356,7 +98356,7 @@
       "source_file": "apps/web/src/app/blocks/table-names.spec.ts",
       "source_location": "L16",
       "id": "blocks_table_names_spec_cell",
-      "community": 89,
+      "community": 5,
       "norm_label": "cell"
     },
     {
@@ -98365,7 +98365,7 @@
       "source_file": "apps/web/src/app/blocks/table-names.spec.ts",
       "source_location": "L17",
       "id": "blocks_table_names_spec_table",
-      "community": 89,
+      "community": 5,
       "norm_label": "table"
     },
     {
@@ -98374,7 +98374,7 @@
       "source_file": "apps/web/src/app/blocks/table-names.spec.ts",
       "source_location": "L18",
       "id": "blocks_table_names_spec_heading",
-      "community": 89,
+      "community": 5,
       "norm_label": "heading()"
     },
     {
@@ -98383,7 +98383,7 @@
       "source_file": "apps/web/src/app/blocks/table-names.spec.ts",
       "source_location": "L19",
       "id": "blocks_table_names_spec_nameof",
-      "community": 89,
+      "community": 5,
       "norm_label": "nameof()"
     },
     {
@@ -98392,7 +98392,7 @@
       "source_file": "apps/web/src/app/blocks/heading-levels.ts",
       "source_location": "L1",
       "id": "apps_web_src_app_blocks_heading_levels_ts",
-      "community": 89,
+      "community": 5,
       "norm_label": "heading-levels.ts"
     },
     {
@@ -98401,7 +98401,7 @@
       "source_file": "apps/web/src/app/blocks/heading-levels.ts",
       "source_location": "L17",
       "id": "blocks_heading_levels_clamplevel",
-      "community": 89,
+      "community": 5,
       "norm_label": "clamplevel()"
     },
     {
@@ -98410,7 +98410,7 @@
       "source_file": "apps/web/src/app/blocks/heading-levels.ts",
       "source_location": "L22",
       "id": "blocks_heading_levels_ishidden",
-      "community": 89,
+      "community": 5,
       "norm_label": "ishidden()"
     },
     {
@@ -98419,7 +98419,7 @@
       "source_file": "apps/web/src/app/blocks/heading-levels.ts",
       "source_location": "L28",
       "id": "blocks_heading_levels_applylevels",
-      "community": 89,
+      "community": 5,
       "norm_label": "applylevels()"
     },
     {
@@ -98428,7 +98428,7 @@
       "source_file": "apps/web/src/app/blocks/heading-levels.ts",
       "source_location": "L46",
       "id": "blocks_heading_levels_fixheadinglevels",
-      "community": 89,
+      "community": 5,
       "norm_label": "fixheadinglevels()"
     },
     {
@@ -98437,7 +98437,7 @@
       "source_file": "apps/web/src/app/blocks/heading-levels.ts",
       "source_location": "L52",
       "id": "blocks_heading_levels_roots",
-      "community": 89,
+      "community": 5,
       "norm_label": "roots"
     },
     {
@@ -98446,7 +98446,7 @@
       "source_file": "apps/web/src/app/blocks/heading-levels.ts",
       "source_location": "L56",
       "id": "blocks_heading_levels_frame",
-      "community": 89,
+      "community": 5,
       "norm_label": "frame()"
     },
     {
@@ -98455,7 +98455,7 @@
       "source_file": "apps/web/src/app/blocks/heading-levels.ts",
       "source_location": "L58",
       "id": "blocks_heading_levels_schedule",
-      "community": 89,
+      "community": 5,
       "norm_label": "schedule()"
     },
     {
@@ -98464,7 +98464,7 @@
       "source_file": "apps/web/src/app/blocks/heading-levels.ts",
       "source_location": "L72",
       "id": "blocks_heading_levels_watchheadinglevels",
-      "community": 89,
+      "community": 5,
       "norm_label": "watchheadinglevels()"
     },
     {
@@ -98473,7 +98473,7 @@
       "source_file": "apps/web/src/app/blocks/heading-levels.spec.ts",
       "source_location": "L1",
       "id": "apps_web_src_app_blocks_heading_levels_spec_ts",
-      "community": 89,
+      "community": 5,
       "norm_label": "heading-levels.spec.ts"
     },
     {
@@ -98725,7 +98725,7 @@
       "source_file": "apps/web/src/app/blocks/block-view.ts",
       "source_location": "L238",
       "id": "blocks_block_view_blockview_highlight",
-      "community": 5,
+      "community": 61,
       "norm_label": ".highlight()"
     },
     {
@@ -101200,7 +101200,7 @@
       "source_file": "apps/web/src/app/templates/template-editor.ts",
       "source_location": "L125",
       "id": "templates_template_editor_templateeditor_oncontent",
-      "community": 503,
+      "community": 423,
       "norm_label": ".oncontent()"
     },
     {
@@ -112333,7 +112333,7 @@
       "source_file": "packages/shared/src/migration.ts",
       "source_location": "L45",
       "id": "src_migration_campaignimportreportdto",
-      "community": 406,
+      "community": 19,
       "norm_label": "campaignimportreportdto"
     },
     {
@@ -112612,7 +112612,7 @@
       "source_file": "packages/shared/src/pages.ts",
       "source_location": "L15",
       "id": "src_pages_blockdoc",
-      "community": 503,
+      "community": 423,
       "norm_label": "blockdoc"
     },
     {
@@ -114061,7 +114061,7 @@
       "source_file": "packages/shared/src/properties.ts",
       "source_location": "L26",
       "id": "src_properties_propertydefdto",
-      "community": 14,
+      "community": 61,
       "norm_label": "propertydefdto"
     },
     {
@@ -114115,7 +114115,7 @@
       "source_file": "packages/shared/src/properties.ts",
       "source_location": "L100",
       "id": "src_properties_uploaddto",
-      "community": 19,
+      "community": 4,
       "norm_label": "uploaddto"
     },
     {
@@ -116626,7 +116626,7 @@
       "source_file": "packages/blocks/test/blocks.test.ts",
       "source_location": "L665",
       "id": "test_blocks_test_n",
-      "community": 698,
+      "community": 19,
       "norm_label": "n"
     },
     {
@@ -140092,7 +140092,7 @@
       "label": "C8.8 \u2014 \u00a714.2 editor-distance re-measurement (Evidence Collector)",
       "file_type": "document",
       "source_file": "docs/plans/1.6.3.md",
-      "source_location": "L155",
+      "source_location": "L157",
       "id": "plans_1_6_3_c8_8_14_2_editor_distance_re_measurement_evidence_collector",
       "community": 169,
       "norm_label": "c8.8 \u2014 \u00a714.2 editor-distance re-measurement (evidence collector)"
@@ -140101,7 +140101,7 @@
       "label": "G8.1 \u2014 Release gate",
       "file_type": "document",
       "source_file": "docs/plans/1.6.3.md",
-      "source_location": "L161",
+      "source_location": "L163",
       "id": "plans_1_6_3_g8_1_release_gate",
       "community": 169,
       "norm_label": "g8.1 \u2014 release gate"
@@ -140110,7 +140110,7 @@
       "label": "7. Backlog flags (recorded, not scheduled here)",
       "file_type": "document",
       "source_file": "docs/plans/1.6.3.md",
-      "source_location": "L169",
+      "source_location": "L171",
       "id": "plans_1_6_3_7_backlog_flags_recorded_not_scheduled_here",
       "community": 169,
       "norm_label": "7. backlog flags (recorded, not scheduled here)"
@@ -150704,7 +150704,7 @@
       "file_type": "code",
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L378",
-      "community": 540,
+      "community": 79,
       "norm_label": "campaign_migrations_campaign",
       "id": "meta_0006_snapshot_indexes_campaign_migrations_campaign"
     },
@@ -150713,7 +150713,7 @@
       "file_type": "code",
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L379",
-      "community": 540,
+      "community": 79,
       "norm_label": "name",
       "id": "meta_0006_snapshot_campaign_migrations_campaign_name"
     },
@@ -150722,7 +150722,7 @@
       "file_type": "code",
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L380",
-      "community": 540,
+      "community": 79,
       "norm_label": "columns",
       "id": "meta_0006_snapshot_campaign_migrations_campaign_columns"
     },
@@ -150731,7 +150731,7 @@
       "file_type": "code",
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L383",
-      "community": 540,
+      "community": 79,
       "norm_label": "isunique",
       "id": "meta_0006_snapshot_campaign_migrations_campaign_isunique"
     },
@@ -150740,7 +150740,7 @@
       "file_type": "code",
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L387",
-      "community": 79,
+      "community": 292,
       "norm_label": "campaign_migrations_campaign_id_campaigns_id_fk",
       "id": "meta_0006_snapshot_foreignkeys_campaign_migrations_campaign_id_campaigns_id_fk"
     },
@@ -150749,7 +150749,7 @@
       "file_type": "code",
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L388",
-      "community": 79,
+      "community": 292,
       "norm_label": "name",
       "id": "meta_0006_snapshot_campaign_migrations_campaign_id_campaigns_id_fk_name"
     },
@@ -150758,7 +150758,7 @@
       "file_type": "code",
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L389",
-      "community": 79,
+      "community": 292,
       "norm_label": "tablefrom",
       "id": "meta_0006_snapshot_campaign_migrations_campaign_id_campaigns_id_fk_tablefrom"
     },
@@ -150767,7 +150767,7 @@
       "file_type": "code",
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L390",
-      "community": 79,
+      "community": 292,
       "norm_label": "tableto",
       "id": "meta_0006_snapshot_campaign_migrations_campaign_id_campaigns_id_fk_tableto"
     },
@@ -150776,7 +150776,7 @@
       "file_type": "code",
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L391",
-      "community": 79,
+      "community": 292,
       "norm_label": "columnsfrom",
       "id": "meta_0006_snapshot_campaign_migrations_campaign_id_campaigns_id_fk_columnsfrom"
     },
@@ -150785,7 +150785,7 @@
       "file_type": "code",
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L394",
-      "community": 79,
+      "community": 292,
       "norm_label": "columnsto",
       "id": "meta_0006_snapshot_campaign_migrations_campaign_id_campaigns_id_fk_columnsto"
     },
@@ -150794,7 +150794,7 @@
       "file_type": "code",
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L397",
-      "community": 79,
+      "community": 292,
       "norm_label": "ondelete",
       "id": "meta_0006_snapshot_campaign_migrations_campaign_id_campaigns_id_fk_ondelete"
     },
@@ -150803,7 +150803,7 @@
       "file_type": "code",
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L398",
-      "community": 79,
+      "community": 292,
       "norm_label": "onupdate",
       "id": "meta_0006_snapshot_campaign_migrations_campaign_id_campaigns_id_fk_onupdate"
     },
@@ -151046,7 +151046,7 @@
       "file_type": "code",
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L460",
-      "community": 300,
+      "community": 455,
       "norm_label": "campaign_source_overrides_campaign_id_source_id_pk",
       "id": "meta_0006_snapshot_compositeprimarykeys_campaign_source_overrides_campaign_id_source_id_pk"
     },
@@ -151055,7 +151055,7 @@
       "file_type": "code",
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L461",
-      "community": 300,
+      "community": 455,
       "norm_label": "columns",
       "id": "meta_0006_snapshot_campaign_source_overrides_campaign_id_source_id_pk_columns"
     },
@@ -151064,7 +151064,7 @@
       "file_type": "code",
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L465",
-      "community": 300,
+      "community": 455,
       "norm_label": "name",
       "id": "meta_0006_snapshot_campaign_source_overrides_campaign_id_source_id_pk_name"
     },
@@ -151802,7 +151802,7 @@
       "file_type": "code",
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L653",
-      "community": 501,
+      "community": 42,
       "norm_label": "player_user_id",
       "id": "meta_0006_snapshot_columns_player_user_id"
     },
@@ -151811,7 +151811,7 @@
       "file_type": "code",
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L654",
-      "community": 501,
+      "community": 42,
       "norm_label": "name",
       "id": "meta_0006_snapshot_player_user_id_name"
     },
@@ -151820,7 +151820,7 @@
       "file_type": "code",
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L655",
-      "community": 501,
+      "community": 42,
       "norm_label": "type",
       "id": "meta_0006_snapshot_player_user_id_type"
     },
@@ -151829,7 +151829,7 @@
       "file_type": "code",
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L656",
-      "community": 501,
+      "community": 42,
       "norm_label": "primarykey",
       "id": "meta_0006_snapshot_player_user_id_primarykey"
     },
@@ -151838,7 +151838,7 @@
       "file_type": "code",
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L657",
-      "community": 501,
+      "community": 42,
       "norm_label": "notnull",
       "id": "meta_0006_snapshot_player_user_id_notnull"
     },
@@ -151847,7 +151847,7 @@
       "file_type": "code",
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L660",
-      "community": 803,
+      "community": 42,
       "norm_label": "player_name",
       "id": "meta_0006_snapshot_columns_player_name"
     },
@@ -151856,7 +151856,7 @@
       "file_type": "code",
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L661",
-      "community": 803,
+      "community": 42,
       "norm_label": "name",
       "id": "meta_0006_snapshot_player_name_name"
     },
@@ -151865,7 +151865,7 @@
       "file_type": "code",
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L662",
-      "community": 803,
+      "community": 42,
       "norm_label": "type",
       "id": "meta_0006_snapshot_player_name_type"
     },
@@ -151874,7 +151874,7 @@
       "file_type": "code",
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L663",
-      "community": 803,
+      "community": 42,
       "norm_label": "primarykey",
       "id": "meta_0006_snapshot_player_name_primarykey"
     },
@@ -151883,7 +151883,7 @@
       "file_type": "code",
       "source_file": "apps/server/drizzle/meta/0006_snapshot.json",
       "source_location": "L664",
-      "community": 803,
+      "community": 42,
       "norm_label": "notnull",
       "id": "meta_0006_snapshot_player_name_notnull"
     },
@@ -332817,146 +332817,6 @@
       "relation": "imports_from",
       "context": "import",
       "confidence": "EXTRACTED",
-      "source_file": "apps/web/src/app/campaign/character/builder-steps.ts",
-      "source_location": "L8",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "apps_web_src_app_campaign_character_builder_steps_ts",
-      "target": "apps_web_src_app_campaign_character_spell_pick_list_ts"
-    },
-    {
-      "relation": "imports_from",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "apps/web/src/app/campaign/character/level-up.ts",
-      "source_location": "L26",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "apps_web_src_app_campaign_character_level_up_ts",
-      "target": "apps_web_src_app_campaign_character_spell_pick_list_ts"
-    },
-    {
-      "relation": "imports_from",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "apps/web/src/app/campaign/character/sheet.ts",
-      "source_location": "L40",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "apps_web_src_app_campaign_character_sheet_ts",
-      "target": "apps_web_src_app_campaign_character_spell_pick_list_ts"
-    },
-    {
-      "relation": "imports_from",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "apps/web/src/app/campaign/character/spell-pick-list.spec.ts",
-      "source_location": "L3",
-      "weight": 1.0,
-      "source": "apps_web_src_app_campaign_character_spell_pick_list_spec_ts",
-      "target": "apps_web_src_app_campaign_character_spell_pick_list_ts",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "contains",
-      "confidence": "EXTRACTED",
-      "source_file": "apps/web/src/app/campaign/character/spell-pick-list.ts",
-      "source_location": "L36",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "apps_web_src_app_campaign_character_spell_pick_list_ts",
-      "target": "character_spell_pick_list_spellpicklist"
-    },
-    {
-      "relation": "imports_from",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "apps/web/src/app/campaign/character/tracking-band.ts",
-      "source_location": "L24",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "apps_web_src_app_campaign_character_tracking_band_ts",
-      "target": "apps_web_src_app_campaign_character_spell_pick_list_ts"
-    },
-    {
-      "relation": "imports",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "apps/web/src/app/campaign/character/builder-steps.ts",
-      "source_location": "L8",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "apps_web_src_app_campaign_character_builder_steps_ts",
-      "target": "character_spell_pick_list_spellpicklist"
-    },
-    {
-      "relation": "imports",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "apps/web/src/app/campaign/character/level-up.ts",
-      "source_location": "L26",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "apps_web_src_app_campaign_character_level_up_ts",
-      "target": "character_spell_pick_list_spellpicklist"
-    },
-    {
-      "relation": "imports",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "apps/web/src/app/campaign/character/sheet.ts",
-      "source_location": "L40",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "apps_web_src_app_campaign_character_sheet_ts",
-      "target": "character_spell_pick_list_spellpicklist"
-    },
-    {
-      "relation": "imports",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "apps/web/src/app/campaign/character/spell-pick-list.spec.ts",
-      "source_location": "L3",
-      "weight": 1.0,
-      "source": "apps_web_src_app_campaign_character_spell_pick_list_spec_ts",
-      "target": "character_spell_pick_list_spellpicklist",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "imports",
-      "context": "import",
-      "confidence": "EXTRACTED",
-      "source_file": "apps/web/src/app/campaign/character/tracking-band.ts",
-      "source_location": "L24",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "apps_web_src_app_campaign_character_tracking_band_ts",
-      "target": "character_spell_pick_list_spellpicklist"
-    },
-    {
-      "relation": "method",
-      "confidence": "EXTRACTED",
-      "source_file": "apps/web/src/app/campaign/character/spell-pick-list.ts",
-      "source_location": "L56",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "character_spell_pick_list_spellpicklist",
-      "target": "character_spell_pick_list_spellpicklist_anchor"
-    },
-    {
-      "relation": "method",
-      "confidence": "EXTRACTED",
-      "source_file": "apps/web/src/app/campaign/character/spell-pick-list.ts",
-      "source_location": "L60",
-      "weight": 1.0,
-      "confidence_score": 1.0,
-      "source": "character_spell_pick_list_spellpicklist",
-      "target": "character_spell_pick_list_spellpicklist_toggle"
-    },
-    {
-      "relation": "imports_from",
-      "context": "import",
-      "confidence": "EXTRACTED",
       "source_file": "apps/web/src/app/campaign/character/sheet.spec.ts",
       "source_location": "L11",
       "weight": 1.0,
@@ -334074,6 +333934,17 @@
       "target": "apps_web_src_app_campaign_character_sheet_view_ts"
     },
     {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "apps/web/src/app/campaign/character/builder-steps.ts",
+      "source_location": "L8",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "apps_web_src_app_campaign_character_builder_steps_ts",
+      "target": "apps_web_src_app_campaign_character_spell_pick_list_ts"
+    },
+    {
       "relation": "imports",
       "context": "import",
       "confidence": "EXTRACTED",
@@ -334257,6 +334128,17 @@
       "confidence_score": 1.0,
       "source": "apps_web_src_app_campaign_character_builder_steps_ts",
       "target": "character_sheet_view_optionsdto"
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "apps/web/src/app/campaign/character/builder-steps.ts",
+      "source_location": "L8",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "apps_web_src_app_campaign_character_builder_steps_ts",
+      "target": "character_spell_pick_list_spellpicklist"
     },
     {
       "relation": "imports",
@@ -337618,6 +337500,17 @@
       "target": "apps_web_src_app_campaign_character_sheet_service_ts"
     },
     {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "apps/web/src/app/campaign/character/level-up.ts",
+      "source_location": "L26",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "apps_web_src_app_campaign_character_level_up_ts",
+      "target": "apps_web_src_app_campaign_character_spell_pick_list_ts"
+    },
+    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "apps/web/src/app/campaign/character/level-up.ts",
@@ -337758,6 +337651,17 @@
       "confidence_score": 1.0,
       "source": "apps_web_src_app_campaign_character_level_up_ts",
       "target": "character_sheet_service_stalesheeterror"
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "apps/web/src/app/campaign/character/level-up.ts",
+      "source_location": "L26",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "apps_web_src_app_campaign_character_level_up_ts",
+      "target": "character_spell_pick_list_spellpicklist"
     },
     {
       "relation": "imports",
@@ -338593,6 +338497,17 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "apps/web/src/app/campaign/character/sheet.ts",
+      "source_location": "L40",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "apps_web_src_app_campaign_character_sheet_ts",
+      "target": "apps_web_src_app_campaign_character_spell_pick_list_ts"
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "apps/web/src/app/campaign/character/sheet.ts",
       "source_location": "L14",
       "weight": 1.0,
       "confidence_score": 1.0,
@@ -338755,6 +338670,17 @@
       "confidence_score": 1.0,
       "source": "apps_web_src_app_campaign_character_sheet_ts",
       "target": "character_sheet_view_spellgateof"
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "apps/web/src/app/campaign/character/sheet.ts",
+      "source_location": "L40",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "apps_web_src_app_campaign_character_sheet_ts",
+      "target": "character_spell_pick_list_spellpicklist"
     },
     {
       "relation": "imports",
@@ -340001,6 +339927,17 @@
       "target": "character_sheet_service_contentdispositionname"
     },
     {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "apps/web/src/app/campaign/character/tracking-band.ts",
+      "source_location": "L24",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "apps_web_src_app_campaign_character_tracking_band_ts",
+      "target": "apps_web_src_app_campaign_character_spell_pick_list_ts"
+    },
+    {
       "relation": "imports",
       "context": "import",
       "confidence": "EXTRACTED",
@@ -340032,6 +339969,17 @@
       "confidence_score": 1.0,
       "source": "apps_web_src_app_campaign_character_tracking_band_ts",
       "target": "character_sheet_view_storedpreparedof"
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "apps/web/src/app/campaign/character/tracking-band.ts",
+      "source_location": "L24",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "apps_web_src_app_campaign_character_tracking_band_ts",
+      "target": "character_spell_pick_list_spellpicklist"
     },
     {
       "relation": "contains",
@@ -340645,14 +340593,25 @@
       "target": "character_tracking_band_trackingband_sendspend"
     },
     {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "apps/web/src/app/campaign/character/spell-pick-list.spec.ts",
+      "source_location": "L3",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "apps_web_src_app_campaign_character_spell_pick_list_spec_ts",
+      "target": "apps_web_src_app_campaign_character_spell_pick_list_ts"
+    },
+    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "apps/web/src/app/campaign/character/spell-pick-list.spec.ts",
       "source_location": "L24",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "apps_web_src_app_campaign_character_spell_pick_list_spec_ts",
-      "target": "character_spell_pick_list_spec_boxes",
-      "confidence_score": 1.0
+      "target": "character_spell_pick_list_spec_boxes"
     },
     {
       "relation": "contains",
@@ -340660,9 +340619,9 @@
       "source_file": "apps/web/src/app/campaign/character/spell-pick-list.spec.ts",
       "source_location": "L11",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "apps_web_src_app_campaign_character_spell_pick_list_spec_ts",
-      "target": "character_spell_pick_list_spec_mount",
-      "confidence_score": 1.0
+      "target": "character_spell_pick_list_spec_mount"
     },
     {
       "relation": "contains",
@@ -340670,9 +340629,50 @@
       "source_file": "apps/web/src/app/campaign/character/spell-pick-list.spec.ts",
       "source_location": "L5",
       "weight": 1.0,
+      "confidence_score": 1.0,
       "source": "apps_web_src_app_campaign_character_spell_pick_list_spec_ts",
-      "target": "character_spell_pick_list_spec_options",
-      "confidence_score": 1.0
+      "target": "character_spell_pick_list_spec_options"
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "apps/web/src/app/campaign/character/spell-pick-list.spec.ts",
+      "source_location": "L3",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "apps_web_src_app_campaign_character_spell_pick_list_spec_ts",
+      "target": "character_spell_pick_list_spellpicklist"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "apps/web/src/app/campaign/character/spell-pick-list.ts",
+      "source_location": "L36",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "apps_web_src_app_campaign_character_spell_pick_list_ts",
+      "target": "character_spell_pick_list_spellpicklist"
+    },
+    {
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "apps/web/src/app/campaign/character/spell-pick-list.ts",
+      "source_location": "L56",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "character_spell_pick_list_spellpicklist",
+      "target": "character_spell_pick_list_spellpicklist_anchor"
+    },
+    {
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "apps/web/src/app/campaign/character/spell-pick-list.ts",
+      "source_location": "L60",
+      "weight": 1.0,
+      "confidence_score": 1.0,
+      "source": "character_spell_pick_list_spellpicklist",
+      "target": "character_spell_pick_list_spellpicklist_toggle"
     },
     {
       "relation": "imports_from",
@@ -440469,5 +440469,5 @@
       "source_file": "docs/design/page-history.md"
     }
   ],
-  "built_at_commit": "bcdce6623fb4bf0f4516cdaef5f69377b2616dad"
+  "built_at_commit": "ccb2ac7ba53697aa904193e01288256cc1768640"
 }
