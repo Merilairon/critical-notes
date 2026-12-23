@@ -23,6 +23,7 @@ import {
   type WizardStep,
 } from './level-up-view';
 import { castingRows, storedPreparedByClassOf, type OptionsDto, type SheetDto } from './sheet-view';
+import { SpellPickList } from './spell-pick-list';
 
 const DRAFT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
@@ -43,7 +44,7 @@ const draftKeyOf = (pageId: string): string => `cn-lvl-${pageId}`;
  */
 @Component({
   selector: 'cn-level-up',
-  imports: [A11yModule],
+  imports: [A11yModule, SpellPickList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="fixed inset-0 z-60 flex items-start justify-center overflow-y-auto bg-black/40 p-3 sm:pt-[8vh]">
@@ -228,33 +229,32 @@ const draftKeyOf = (pageId: string): string => `cn-lvl-${pageId}`;
               }
             }
             @case ('spells') {
+              <!-- 1.6.3 (C8.6): the count-driven pick grids fold onto the shared SpellPickList (the
+                   1.6.2 backlog flag) — the same options filter (minLevel/maxLevel over the plan's
+                   list), the same cap (the shared disable-at-count replaces the handler guard), the
+                   same draft write path through patch(); the counter rides the shared legend. The
+                   wholesale editor, the swap selects and the invocations offers are not pick-lists
+                   and stay as they are. -->
               @if (cantripNeed() > 0) {
-                <fieldset class="mt-2">
-                  <legend class="text-sm text-muted">Cantrips — pick {{ cantripNeed() }} (no slot filter)</legend>
-                  <div class="mt-1 grid gap-0 sm:grid-cols-2">
-                    @for (s of spellOptions(0); track s.uid) {
-                      <label class="flex min-h-[44px] items-center gap-2 text-sm">
-                        <input type="checkbox" [checked]="choices().cantrips.includes(s.uid)" (change)="togglePick('cantrips', s.uid, cantripNeed(), $any($event.target).checked)" />
-                        {{ s.name }}
-                      </label>
-                    }
-                  </div>
-                  <p class="mt-1 text-sm text-muted">{{ choices().cantrips.length }} of {{ cantripNeed() }} picked</p>
-                </fieldset>
+                <cn-spell-pick-list
+                  [legend]="'Cantrips — pick ' + cantripNeed() + ' (no slot filter)'"
+                  [options]="p.spells.list"
+                  [chosen]="choices().cantrips"
+                  [count]="cantripNeed()"
+                  [minLevel]="0"
+                  [maxLevel]="0"
+                  (changed)="patch({ cantrips: $event })"
+                />
               }
               @if (knownNeed() > 0) {
-                <fieldset class="mt-2">
-                  <legend class="text-sm text-muted">Spells known — pick {{ knownNeed() }} (up to {{ maxSlot() }}{{ ordinal(maxSlot()) }} level)</legend>
-                  <div class="mt-1 grid gap-0 sm:grid-cols-2">
-                    @for (s of spellOptions(99); track s.uid) {
-                      <label class="flex min-h-[44px] items-center gap-2 text-sm">
-                        <input type="checkbox" [checked]="choices().knownAdds.includes(s.uid)" (change)="togglePick('knownAdds', s.uid, knownNeed(), $any($event.target).checked)" />
-                        {{ s.name }}
-                      </label>
-                    }
-                  </div>
-                  <p class="mt-1 text-sm text-muted">{{ choices().knownAdds.length }} of {{ knownNeed() }} picked</p>
-                </fieldset>
+                <cn-spell-pick-list
+                  [legend]="'Spells known — pick ' + knownNeed() + ' (up to ' + maxSlot() + ordinal(maxSlot()) + ' level)'"
+                  [options]="p.spells.list"
+                  [chosen]="choices().knownAdds"
+                  [count]="knownNeed()"
+                  [maxLevel]="maxSlot()"
+                  (changed)="patch({ knownAdds: $event })"
+                />
               }
               @if (knownReplaceOffered()) {
                 <!-- 1.6.2 (C7.6, D39): the optional "Replace one" sub-step — pick one known spell, then its
@@ -351,18 +351,14 @@ const draftKeyOf = (pageId: string): string => `cn-lvl-${pageId}`;
                   <p class="mt-1 text-sm text-muted">{{ preparedWhole()!.length }} of {{ preparedTotal() }} prepared</p>
                 </fieldset>
               } @else if (preparedNeed() > 0) {
-                <fieldset class="mt-2">
-                  <legend class="text-sm text-muted">Prepared spells — pick {{ preparedNeed() }} more (up to {{ maxSlot() }}{{ ordinal(maxSlot()) }} level)</legend>
-                  <div class="mt-1 grid gap-0 sm:grid-cols-2">
-                    @for (s of spellOptions(99); track s.uid) {
-                      <label class="flex min-h-[44px] items-center gap-2 text-sm">
-                        <input type="checkbox" [checked]="choices().preparedAdds.includes(s.uid)" (change)="togglePick('preparedAdds', s.uid, preparedNeed(), $any($event.target).checked)" />
-                        {{ s.name }}
-                      </label>
-                    }
-                  </div>
-                  <p class="mt-1 text-sm text-muted">{{ choices().preparedAdds.length }} of {{ preparedNeed() }} picked</p>
-                </fieldset>
+                <cn-spell-pick-list
+                  [legend]="'Prepared spells — pick ' + preparedNeed() + ' more (up to ' + maxSlot() + ordinal(maxSlot()) + ' level)'"
+                  [options]="p.spells.list"
+                  [chosen]="choices().preparedAdds"
+                  [count]="preparedNeed()"
+                  [maxLevel]="maxSlot()"
+                  (changed)="patch({ preparedAdds: $event })"
+                />
               }
             }
             @case ('invocations') {
@@ -729,7 +725,9 @@ export class LevelUp {
     this.scheduleDraft();
   }
 
-  protected togglePick(field: 'cantrips' | 'knownAdds' | 'preparedAdds' | 'invocations', uid: string, need: number, on: boolean) {
+  /** The invocations offers grid (not a spell pick-list — no levels to filter by, so it stays a plain
+   * checkbox list); the spell pick grids folded onto SpellPickList in C8.6 write through patch(). */
+  protected togglePick(field: 'invocations', uid: string, need: number, on: boolean) {
     this.choices.update((c) => {
       const current = c[field];
       if (on && !current.includes(uid) && current.length < need) return { ...c, [field]: [...current, uid] };
