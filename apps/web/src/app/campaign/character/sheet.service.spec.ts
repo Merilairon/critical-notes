@@ -92,6 +92,33 @@ describe('SheetService', () => {
       .flush({ error: 'This page was changed by someone else', details: { current: pageShaped } }, { status: 409, statusText: 'Conflict' });
     await expect(done).rejects.toSatisfy((err: unknown) => err instanceof StaleSheetError && err.current === null);
   });
+
+  it('classSpells shares one cached request per campaign+class and retries after a failure (1.6.3, C8.6)', async () => {
+    const { api, http } = setup();
+    // Two consumers asking at once share the one in-flight request (the dedup's point)
+    const first = api.classSpells('c1', 'class:bard|phb');
+    const second = api.classSpells('c1', 'class:bard|phb');
+    const req = http.expectOne((r) => r.url.includes('/options?classUid='));
+    expect(decodeURIComponent(req.request.url)).toContain('classUid=class:bard|phb');
+    req.flush({ classSpells: [{ uid: 'spell:a|phb', name: 'Alpha', level: 1 }] });
+    const list = await first;
+    expect(list).toEqual([{ uid: 'spell:a|phb', name: 'Alpha', level: 1 }]);
+    expect(await second).toEqual(list);
+    // A later ask for the same campaign+class reads the cache: no second request
+    expect(await api.classSpells('c1', 'class:bard|phb')).toEqual(list);
+    http.expectNone((r) => r.url.includes('/options'));
+    // A different class is its own cache entry
+    const other = api.classSpells('c1', 'class:wizard|phb');
+    http.expectOne((r) => r.url.includes('/options?classUid=')).flush({ classSpells: [] });
+    expect(await other).toEqual([]);
+    // A failure evicts the entry: the next ask retries instead of caching the error
+    const failing = api.classSpells('c1', 'class:cleric|phb');
+    http.expectOne((r) => r.url.includes('/options?classUid=')).flush({ error: 'boom' }, { status: 500, statusText: 'Server Error' });
+    await expect(failing).rejects.toThrow();
+    const retried = api.classSpells('c1', 'class:cleric|phb');
+    http.expectOne((r) => r.url.includes('/options?classUid=')).flush({ classSpells: [{ uid: 'spell:b|phb', name: 'Beta', level: 0 }] });
+    expect(await retried).toEqual([{ uid: 'spell:b|phb', name: 'Beta', level: 0 }]);
+  });
 });
 
 describe('contentDispositionName', () => {

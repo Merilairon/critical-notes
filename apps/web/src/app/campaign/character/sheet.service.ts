@@ -59,6 +59,23 @@ export class SheetService {
     return firstValueFrom(this.http.get<OptionsDto>(`${this.base(campaignId)}/options${query}`));
   }
 
+  /** 1.6.3 (C8.6): one class's own spell list with levels (C7.2's `classSpells`) — the single fetch home
+   * for every consumer (the sheet's re-prepare editor, the tracking band's re-prepare and cantrip-swap
+   * flows) instead of each component keeping its own cache. Cached per campaign+class, in-flight
+   * promises included, so two consumers asking at once share one request; a failure evicts the entry
+   * so the next ask retries, exactly like the per-component caches behaved. */
+  private readonly classSpellsCache = new Map<string, Promise<readonly { uid: string; name: string; level: number }[]>>();
+
+  async classSpells(campaignId: string, classUid: string): Promise<readonly { uid: string; name: string; level: number }[]> {
+    const key = `${campaignId}\n${classUid}`;
+    const cached = this.classSpellsCache.get(key);
+    if (cached) return cached;
+    const pending = this.options(campaignId, classUid).then((res) => res.classSpells ?? []);
+    this.classSpellsCache.set(key, pending);
+    pending.catch(() => this.classSpellsCache.delete(key));
+    return pending;
+  }
+
   /**
    * A tracking edit: optimistic nothing (tracker D6) — the caller shows a busy state and re-renders from the
    * answer. A stale revision is a 409 whose body carries the current sheet; it is thrown as `StaleSheetError`

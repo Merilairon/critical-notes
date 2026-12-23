@@ -425,7 +425,6 @@ export class CharacterSheet {
   protected readonly reprepareSaving = signal(false);
   protected readonly classSpellsByClass = signal<Record<string, readonly { uid: string; name: string; level: number }[]>>({});
   protected readonly classSpellsLoading = signal(false);
-  private readonly classSpellsCache = new Map<string, readonly { uid: string; name: string; level: number }[]>();
   /** The builder is open over this legacy page ("Build this character", task C3.2). */
   protected readonly building = signal(false);
   protected readonly gmSaved = signal(false);
@@ -716,19 +715,14 @@ export class CharacterSheet {
   }
 
   /** The editable classes' own spell lists with levels (C7.2), stored per class uid — each class's pick-list
-   * offers its own list (D41). Cached per campaign+class like the builder's. */
+   * offers its own list (D41). 1.6.3 (C8.6): the fetch itself lives in SheetService.classSpells (one cache
+   * per campaign+class, shared with the tracking band); only the by-class assembly remains here. */
   private async loadSheetClassSpells(campaignId: string, uids: readonly string[]) {
     this.classSpellsLoading.set(true);
     const lists = await Promise.all(
       uids.map(async (uid) => {
-        const key = `${campaignId}\n${uid}`;
-        const cached = this.classSpellsCache.get(key);
-        if (cached) return cached;
         try {
-          const res = await this.api.options(campaignId, uid);
-          const list = res.classSpells ?? [];
-          this.classSpellsCache.set(key, list);
-          return list;
+          return await this.api.classSpells(campaignId, uid);
         } catch {
           return [] as readonly { uid: string; name: string; level: number }[];
         }

@@ -445,7 +445,6 @@ export class TrackingBand {
   protected readonly reprepareDrafts = signal<Record<string, string[]>>({});
   protected readonly classSpellsByClass = signal<Record<string, readonly { uid: string; name: string; level: number }[]>>({});
   protected readonly classSpellsLoading = signal(false);
-  private readonly classSpellsCache = new Map<string, readonly { uid: string; name: string; level: number }[]>();
   private readonly castingRowsOf = computed(() => castingRows(this.sheet().derived));
   /** The prepared-casting rows and the ones whose own gate allows a re-prepare with this rest (D41) —
    * the engine's per-class gate, the same one the server applies per sent key. */
@@ -721,16 +720,12 @@ export class TrackingBand {
     const campaignId = this.campaignId();
     if (!campaignId || !uids.length) return;
     this.classSpellsLoading.set(true);
+    // 1.6.3 (C8.6): the fetch itself lives in SheetService.classSpells (one cache per campaign+class,
+    // shared with the sheet's re-prepare editor); only the by-class assembly remains here.
     const lists = await Promise.all(
       uids.map(async (uid) => {
-        const key = `${campaignId}\n${uid}`;
-        const cached = this.classSpellsCache.get(key);
-        if (cached) return cached;
         try {
-          const res = await this.api.options(campaignId, uid);
-          const list = res.classSpells ?? [];
-          this.classSpellsCache.set(key, list);
-          return list;
+          return await this.api.classSpells(campaignId, uid);
         } catch {
           return [] as readonly { uid: string; name: string; level: number }[];
         }
