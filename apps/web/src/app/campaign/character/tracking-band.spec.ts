@@ -564,3 +564,109 @@ describe('TrackingBand long-rest re-prepare (1.6.3, C8.4, D41)', () => {
     http.verify();
   });
 });
+
+describe('TrackingBand long-rest cantrip swap (1.6.3, C8.5, D45 — review-round coverage)', () => {
+  const STORED = ['spell:gust|tst', 'spell:spark|tst'];
+  const CLASS_SPELLS = [
+    { uid: 'spell:gust|tst', name: 'Gust', level: 0 },
+    { uid: 'spell:spark|tst', name: 'Spark', level: 0 },
+    { uid: 'spell:mist|tst', name: 'Mist Veil', level: 0 },
+    { uid: 'spell:bolt|tst', name: 'Bolt', level: 1 }, // the level-0 filter keeps this out of the grid
+  ];
+  const REST = { slots: { max: [2], spent: [1] }, pact: null, hitDice: [], resources: [] };
+  const swapRow = (over: Record<string, unknown> = {}) => ({
+    classUid: 'class:longform|tst',
+    ability: 'int',
+    saveDC: 13,
+    attackBonus: 5,
+    prepared: 4,
+    preparedChange: 'restLong',
+    preparedUids: [],
+    known: null,
+    knownFixed: null,
+    cantrips: 2,
+    cantripSwap: { trigger: 'longRest', featureName: 'Cantrip Formulas', featureLevel: 3 },
+    ...over,
+  });
+  const swapSheet = (rows: unknown[] = [swapRow()], level = 3) =>
+    sheet({
+      build: { classes: [{ classUid: 'class:longform|tst', level }], spells: { cantrips: [...STORED] } },
+      derived: { spellcasting: rows, slots: [2] },
+      rest: REST,
+    });
+  const offerButton = (el: HTMLElement) => [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Long rest + replace a cantrip') ?? null;
+  const region = (el: HTMLElement) => el.querySelector<HTMLElement>('[role="group"][aria-label^="Replace a cantrip with the long rest"]');
+  const openSection = async (fixture: ReturnType<typeof TestBed.createComponent<TrackingBand>>, el: HTMLElement, http: HttpTestingController) => {
+    offerButton(el)!.click();
+    fixture.detectChanges();
+    const optReq = http.expectOne((req) => req.url.includes('/options?classUid='));
+    expect(decodeURIComponent(optReq.request.url)).toContain('classUid=class:longform|tst');
+    optReq.flush({ classSpells: CLASS_SPELLS });
+    await settle();
+    fixture.detectChanges();
+  };
+
+  it('offers the combined flow to an editor whose row carries the long-rest marker at a sufficient level', () => {
+    const { el } = mount(true, swapSheet());
+    expect(offerButton(el)).not.toBeNull();
+  });
+
+  it('withholds the offer from a viewer, an asi-trigger row, a below-feature-level build and a non-caster', () => {
+    expect(offerButton(mount(false, swapSheet()).el)).toBeNull(); // viewer
+    TestBed.resetTestingModule();
+    expect(offerButton(mount(true, swapSheet([swapRow({ cantripSwap: { trigger: 'asi', featureName: 'Bardic Versatility', featureLevel: 4 } })])).el)).toBeNull(); // not a long-rest trigger
+    TestBed.resetTestingModule();
+    expect(offerButton(mount(true, swapSheet([swapRow()], 2)).el)).toBeNull(); // level 2 below the feature's 3
+    TestBed.resetTestingModule();
+    expect(offerButton(mount(true, sheet({ rest: REST })).el)).toBeNull(); // no casting rows
+  });
+
+  it('opens the section with the stored cantrips as the draft, fetching the class list lazily', async () => {
+    const { fixture, el, http } = mount(true, swapSheet());
+    http.expectNone((req) => req.url.includes('/options')); // lazy: nothing before the offer is clicked
+    await openSection(fixture, el, http);
+    const section = region(el)!;
+    expect(section).not.toBeNull();
+    expect(section.textContent).toContain('Cantrip Formulas');
+    const pickList = section.querySelector('cn-spell-pick-list')!;
+    expect(pickList.textContent).toContain('Cantrips — pick 2');
+    expect(pickList.textContent).toContain('2 of 2 picked'); // the stored list fills the count
+    expect(pickList.querySelectorAll('input[type=checkbox]').length).toBe(3); // the level-1 Bolt is filtered out
+    // Focus moved into the opened section, never left on the removed offer button
+    expect(document.activeElement?.id).toContain('-cantrip-swap');
+  });
+
+  it('submits exactly today\'s body when the draft is unchanged', async () => {
+    const { fixture, el, http } = mount(true, swapSheet());
+    await openSection(fixture, el, http);
+    [...region(el)!.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Long rest')!.click();
+    fixture.detectChanges();
+    const req = http.expectOne({ method: 'POST', url: '/api/campaigns/c1/pages/p1/rest' });
+    expect(req.request.body).toEqual({ type: 'long', revision: 3 }); // no cantrips key
+    req.flush({ sheet: swapSheet() });
+    await settle();
+  });
+
+  it('submits the wholesale cantrips list when the draft changed and returns focus to the offer', async () => {
+    const { fixture, el, http } = mount(true, swapSheet());
+    const saved: { sheet: SheetDto; sentence: string }[] = [];
+    fixture.componentInstance.saved.subscribe((e) => saved.push(e));
+    await openSection(fixture, el, http);
+    // Uncheck Gust (the first box): the draft loses one uid
+    const boxes = [...region(el)!.querySelectorAll('input[type=checkbox]')] as HTMLInputElement[];
+    boxes[0]!.click();
+    fixture.detectChanges();
+    expect(region(el)!.querySelector('cn-spell-pick-list')!.textContent).toContain('1 of 2 picked');
+    [...region(el)!.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Long rest')!.click();
+    fixture.detectChanges();
+    const req = http.expectOne({ method: 'POST', url: '/api/campaigns/c1/pages/p1/rest' });
+    expect(req.request.body).toEqual({ type: 'long', revision: 3, cantrips: ['spell:spark|tst'] });
+    req.flush({ sheet: swapSheet() });
+    await settle();
+    fixture.detectChanges();
+    expect(saved[0]!.sentence).toContain('Wren took a long rest and replaced a cantrip.');
+    expect(region(el)).toBeNull(); // the section closed on success
+    // Focus returned to the re-created offer button, never to body
+    expect(document.activeElement?.id).toContain('-cantrip-swap-open');
+  });
+});

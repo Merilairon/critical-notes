@@ -271,11 +271,16 @@ describe.skipIf(!hasData)('the build validator against the real clone', () => {
       expect(plan.spellChoice.knownReplace).toBe(true);
     });
 
-    it('the plan withholds the swap when the known count does not grow (bard 11→12: 15 → 15)', () => {
+    it('D47 (review-round major): at a no-growth ASI level the known swap is offered on the surveyed marker (bard 11→12: 15 → 15, ASI at 12)', () => {
       const plan = planLevelUp(sheetOf(bardBuild(11)), 'class:bard|phb', content, RULESET_2014);
       expect(plan.errors).toEqual([]);
+      expect(plan.asiChoice).toBe(true); // the real ASI row at 12
       expect(plan.spellChoice.known).toBe(15); // the real progression row is flat here
-      expect(plan.spellChoice.knownReplace).toBe(false);
+      expect(plan.spellChoice.knownReplace).toBe(true); // via Bardic Versatility's known alternative, not growth
+      expect(plan.spellChoice.cantripReplace).toBe(true);
+      expect(plan.spellChoice.cantripReplaceKnownAlternative).toBe(true);
+      // The control that isolates the marker path: bard 19→20 is flat (22 → 22) and NOT an ASI level
+      expect(planLevelUp(sheetOf(bardBuild(19)), 'class:bard|phb', content, RULESET_2014).spellChoice.knownReplace).toBe(false);
     });
 
     it('the plan withholds the swap outside 2014 and for casters without a known progression', () => {
@@ -372,9 +377,18 @@ describe.skipIf(!hasData)('the build validator against the real clone', () => {
         RULESET_2014,
       );
       expect(refused(wizard)).toBe(true);
-      // 2014 bard at a no-growth level (11→12)
-      const flat = applyLevelUp(sheetOf(bardBuild(11)), { classUid: 'class:bard|phb', hp: { method: 'average' }, spellsKnownRemove: ['spell:sleep|phb'] }, content, RULESET_2014);
+      // 2014 bard at a level where NEITHER path fires (19→20: flat 22 → 22, no ASI) — refused
+      const flat = applyLevelUp(sheetOf(bardBuild(19)), { classUid: 'class:bard|phb', hp: { method: 'average' }, spellsKnownRemove: ['spell:sleep|phb'] }, content, RULESET_2014);
       expect(refused(flat)).toBe(true);
+      // 2014 bard at a no-growth ASI level (11→12): the D47 marker offers the swap, so the gate accepts it
+      const marked = applyLevelUp(
+        sheetOf(bardBuild(11)),
+        { classUid: 'class:bard|phb', hp: { method: 'average' }, asi: [{ ability: 'cha', amount: 2 }], spellsKnownRemove: ['spell:sleep|phb'], spellsKnown: ['spell:detect magic|phb'] },
+        content,
+        RULESET_2014,
+      );
+      expect(marked.errors, JSON.stringify(marked.errors)).toEqual([]);
+      expect(knownOf(marked.sheet)).toEqual(['spell:charm person|phb', 'spell:healing word|phb', 'spell:thunderwave|phb', 'spell:detect magic|phb']);
     });
   });
 
@@ -385,13 +399,15 @@ describe.skipIf(!hasData)('the build validator against the real clone', () => {
     };
 
     it('the surveyed granting classes carry their exact markers', () => {
-      expect(markerOf('class:bard|phb')).toEqual({ trigger: 'asi', alternatives: ['cantrip', 'known'], featureName: 'Bardic Versatility', featureLevel: 4 });
-      expect(markerOf('class:cleric|phb')).toEqual({ trigger: 'asi', alternatives: ['cantrip'], featureName: 'Cantrip Versatility', featureLevel: 4 });
-      expect(markerOf('class:druid|phb')).toEqual({ trigger: 'asi', alternatives: ['cantrip'], featureName: 'Cantrip Versatility', featureLevel: 4 });
-      expect(markerOf('class:sorcerer|phb')).toEqual({ trigger: 'asi', alternatives: ['cantrip', 'known'], featureName: 'Sorcerous Versatility', featureLevel: 4 });
-      expect(markerOf('class:warlock|phb')).toEqual({ trigger: 'asi', alternatives: ['cantrip', 'known'], featureName: 'Eldritch Versatility', featureLevel: 4 });
-      expect(markerOf('class:wizard|phb')).toEqual({ trigger: 'longRest', alternatives: ['cantrip'], featureName: 'Cantrip Formulas', featureLevel: 3 });
-      expect(markerOf('class:artificer|tce')).toEqual({ trigger: 'every', alternatives: ['cantrip'], featureName: 'Spellcasting', featureLevel: 1 });
+      expect(markerOf('class:bard|phb')).toEqual({ trigger: 'asi', alternatives: ['cantrip', 'known'], featureName: 'Bardic Versatility', featureLevel: 4, optional: true });
+      expect(markerOf('class:cleric|phb')).toEqual({ trigger: 'asi', alternatives: ['cantrip'], featureName: 'Cantrip Versatility', featureLevel: 4, optional: true });
+      expect(markerOf('class:druid|phb')).toEqual({ trigger: 'asi', alternatives: ['cantrip'], featureName: 'Cantrip Versatility', featureLevel: 4, optional: true });
+      expect(markerOf('class:sorcerer|phb')).toEqual({ trigger: 'asi', alternatives: ['cantrip', 'known'], featureName: 'Sorcerous Versatility', featureLevel: 4, optional: true });
+      expect(markerOf('class:warlock|phb')).toEqual({ trigger: 'asi', alternatives: ['cantrip', 'known'], featureName: 'Eldritch Versatility', featureLevel: 4, optional: true });
+      expect(markerOf('class:wizard|phb')).toEqual({ trigger: 'longRest', alternatives: ['cantrip'], featureName: 'Cantrip Formulas', featureLevel: 3, optional: true });
+      // The Artificer's replacement lives in its CORE Spellcasting feature — not an optional add-on,
+      // so the marker carries optional: false and no D46 optional-feature warning is owed (review round).
+      expect(markerOf('class:artificer|tce')).toEqual({ trigger: 'every', alternatives: ['cantrip'], featureName: 'Spellcasting', featureLevel: 1, optional: false });
     });
 
     it('Martial Versatility classes are not marked (a different feature — fighting styles)', () => {
@@ -443,6 +459,36 @@ describe.skipIf(!hasData)('the build validator against the real clone', () => {
       expect(plan.errors).toEqual([]);
       expect(plan.spellChoice.cantripReplace).toBe(false);
       expect(plan.warnings.some((w) => w.code === 'spell-cantrip-swap-optional')).toBe(false);
+    });
+
+    it('the Artificer offer carries no D46 optional-feature warning (core Spellcasting, not an optional add-on — review round)', () => {
+      const artificer = sheetOf({
+        abilityMethod: 'standard',
+        abilities: { str: 10, dex: 14, con: 14, int: 16, wis: 12, cha: 8 },
+        speciesUid: 'race:human|phb',
+        backgroundUid: 'background:acolyte|phb',
+        classes: [{ classUid: 'class:artificer|tce', level: 1 }],
+        skills: ['arcana', 'history'],
+        languages: ['common'],
+        spells: { cantrips: ['spell:fire bolt|phb'], known: [], prepared: ['spell:magic missile|phb'] },
+      });
+      // 1 → 2: the 'every' trigger fires at every level gained, feature level 1.
+      const plan = planLevelUp(artificer, 'class:artificer|tce', content, RULESET_2014);
+      expect(plan.errors).toEqual([]);
+      expect(plan.spellChoice.cantripReplace).toBe(true);
+      expect(plan.spellChoice.cantripReplaceFeature).toBe('Spellcasting');
+      expect(plan.spellChoice.cantripReplaceOptional).toBe(false);
+      expect(plan.warnings.some((w) => w.code === 'spell-cantrip-swap-optional')).toBe(false);
+      // The applied swap rides no optional-feature warning either.
+      const applied = applyLevelUp(
+        artificer,
+        { classUid: 'class:artificer|tce', hp: { method: 'average' }, spellsCantripsRemove: ['spell:fire bolt|phb'], cantrips: ['spell:light|phb'] },
+        content,
+        RULESET_2014,
+      );
+      expect(applied.errors, JSON.stringify(applied.errors)).toEqual([]);
+      expect(applied.warnings.some((w) => w.code === 'spell-cantrip-swap-optional')).toBe(false);
+      expect(applied.sheet.build.spells!.cantrips).toEqual(['spell:light|phb']);
     });
   });
 });

@@ -47,6 +47,9 @@ export interface LevelUpPlanDto {
     readonly cantripReplaceKnownAlternative: boolean;
     /** The surveyed feature's name (honest provenance for the D46 wording), null when not offered. */
     readonly cantripReplaceFeature: string | null;
+    /** D46: whether the offered feature is an optional add-on whose taken-state is unrecorded —
+     * false for the Artificer's core Spellcasting, so the legend's wording stays factual. */
+    readonly cantripReplaceOptional: boolean;
   };
   readonly multiclass:
     | {
@@ -133,6 +136,7 @@ export function planOf(raw: unknown): LevelUpPlanDto {  const r = rec(raw);
       cantripReplace: bool(sc['cantripReplace']),
       cantripReplaceKnownAlternative: bool(sc['cantripReplaceKnownAlternative']),
       cantripReplaceFeature: str(sc['cantripReplaceFeature']) || null,
+      cantripReplaceOptional: bool(sc['cantripReplaceOptional']),
     },
     multiclass: Object.keys(mc).length
       ? {
@@ -213,6 +217,17 @@ export function wizardSteps(plan: LevelUpPlanDto, current: SpellCounts): readonl
 export function maxSlotLevel(plan: LevelUpPlanDto): number {
   const slots = plan.spells.newSlots.reduce<number>((max, count, i) => (count > 0 ? Math.max(max, i + 1) : max), 0);
   return Math.max(slots, plan.spells.pact?.slotLevel ?? 0);
+}
+
+/** 1.6.3 C8.5 review round: the cantrip swap is a CLASS feature — the removal select offers only the
+ * leveled class's own cantrips. The build's cantrips list is flat and build-wide (a multiclass build
+ * can carry another class's cantrips, e.g. a feat grant), so the select filters the stored list to
+ * the plan's class-list uids; a cantrip outside the class list is not this feature's to replace. */
+export function ownCantripsOf(buildSpells: unknown, classListUids: readonly string[]): string[] {
+  const owned = new Set(classListUids);
+  return list(rec(buildSpells)['cantrips'])
+    .map(str)
+    .filter((uid) => uid !== '' && owned.has(uid));
 }
 
 /** The wizard's own choices (the draft payload): only the fields the plan asked for are ever filled. */

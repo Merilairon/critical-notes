@@ -694,4 +694,27 @@ describe('the 2014 cantrip replacement routes (1.6.3, C8.5, D42 as amended by D4
     });
     expect(refused.status).toBe(400);
   });
+
+  it('a combined rest write (prepared lists + cantrips) is refused honestly (review round)', async () => {
+    const id = await createLeveled('Longform Combine', uid.longform, longformBuild, 3);
+    const revision = (await gmSheet(id))!.revision as number;
+    // Both spell-list concerns in one POST: refused before either leg runs, nothing persisted.
+    const combined = await dm.post(restPath(id), {
+      type: 'long',
+      revision,
+      preparedByClass: { [uid.longform]: [uid.spell.riverLance] },
+      cantrips: [uid.spell.spark, uid.spell.mistVeil],
+    });
+    expect(combined.status).toBe(400);
+    expect(JSON.stringify(combined.body)).toContain('not both');
+    // The flat prepared leg combined with cantrips is refused the same way.
+    const combinedFlat = await dm.post(restPath(id), { type: 'long', revision, prepared: [uid.spell.riverLance], cantrips: [uid.spell.gust] });
+    expect(combinedFlat.status).toBe(400);
+    // Nothing was written: the stored build is untouched.
+    const stored = (await gmSheet(id))!;
+    expect((stored.build as { spells: { cantrips: string[] } }).spells.cantrips).toEqual([uid.spell.gust, uid.spell.spark]);
+    // Two sequential rests express the intent: the cantrip swap alone still lands.
+    const swap = await dm.post(restPath(id), { type: 'long', revision, cantrips: [uid.spell.spark, uid.spell.mistVeil] });
+    expect(swap.status).toBe(200);
+  });
 });

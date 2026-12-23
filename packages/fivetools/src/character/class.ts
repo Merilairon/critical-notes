@@ -82,11 +82,15 @@ function readCantripSwap(entity: ResolvedEntity, grants: readonly ClassFeatureGr
   for (const grant of grants) {
     const surveyed = CANTRIP_SWAP_FEATURES[key(grant.ref.name)];
     if (surveyed && key(grant.ref.source) === 'tce') {
-      return { ...surveyed, featureName: grant.ref.name, featureLevel: grant.ref.level };
+      // D46: the surveyed versatility/formulas features are TCE optional add-ons whose taken-state
+      // the build does not record — the honest optional-feature warning is owed at every offer.
+      return { ...surveyed, featureName: grant.ref.name, featureLevel: grant.ref.level, optional: true };
     }
   }
   if (key(entity.name) === 'artificer' && key(entity.source) === 'tce') {
-    return { trigger: 'every', alternatives: ['cantrip'], featureName: 'Spellcasting', featureLevel: 1 };
+    // The Artificer's replacement lives in its core Spellcasting feature — not an optional add-on,
+    // so no D46 optional-feature warning is owed (the review round's artificer wording fix).
+    return { trigger: 'every', alternatives: ['cantrip'], featureName: 'Spellcasting', featureLevel: 1, optional: false };
   }
   return null;
 }

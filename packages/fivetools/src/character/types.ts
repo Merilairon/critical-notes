@@ -341,8 +341,7 @@ export interface AdditionalSpells {
   readonly markers: readonly Marker[];
 }
 
-/** The full options model of one class: identity, levels 1–20, proficiencies, equipment, multiclassing. */
-/** 1.6.3 (D42 as amended by D45–D47): a surveyed TCE optional class feature that lets a 2014 character
+/** 1.6.3 (D42 as amended by D45–D47): a surveyed TCE class feature that lets a 2014 character
  * replace one cantrip — the class-data marker of the `knownSpellSwapAtLevel` pattern. Read from the
  * class data's feature refs by the class reader; the ruleset flag (`cantripSwapAtLevel`) gates the
  * edition at use time, this marker scopes the class, the trigger and the D47 alternatives. */
@@ -358,8 +357,13 @@ export interface CantripSwapInfo {
   readonly featureName: string;
   /** The class level the feature is gained at (the offer never precedes it). */
   readonly featureLevel: number;
+  /** Whether the feature is an optional add-on whose taken-state the build does not record (D46 —
+   * the five surveyed TCE optional features: true). The Artificer's Spellcasting is the core class
+   * feature, not an optional add-on (false) — no optional-feature warning is owed there. */
+  readonly optional: boolean;
 }
 
+/** The full options model of one class: identity, levels 1–20, proficiencies, equipment, multiclassing. */
 export interface ClassOptions {
   readonly name: string;
   readonly source: string;

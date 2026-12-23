@@ -827,6 +827,17 @@ export class CharacterService {
       throw badRequest('No prepared lists sent', [{ code: 'invalid-field', field: 'preparedByClass', message: 'empty' }]);
     }
     const hasMapInput = input.preparedByClass != null;
+    // Review round (C8.5): a combined write (prepared lists + cantrips in one rest) is refused
+    // honestly — the two legs would inject their findings into one derived snapshot and the second
+    // leg's fresh validation cannot re-emit the first leg's write-injected warnings (e.g. the
+    // materialisation's spell-prepared-legacy-map), so merging them would either drop or re-emit
+    // stale findings. The web never sends both (two separate flows); two sequential rests express
+    // the intent without ambiguity — the same precedent as the flat-vs-map refusal below.
+    if (input.cantrips != null && (input.prepared !== undefined || hasMapInput)) {
+      throw badRequest('Send either the prepared lists or the cantrips list with this rest, not both', [
+        { code: 'invalid-field', field: 'cantrips', message: 'ambiguous combined rest write — send the prepared lists or the cantrips list, not both' },
+      ]);
+    }
     if (input.prepared !== undefined || hasMapInput) {
       if (input.type !== 'long') {
         throw badRequest('A short rest never changes spell lists; re-prepare on a long rest', [
@@ -889,6 +900,7 @@ export class CharacterService {
       const current = build as unknown as CharacterBuild;
       const entries = Array.isArray(current.classes) ? current.classes : [];
       let featureName: string | null = null;
+      let optional = false;
       for (const entry of entries) {
         const entity = content.classes.find((e) => e.uid === entry.classUid);
         if (!entity) continue;
@@ -896,6 +908,7 @@ export class CharacterService {
         const level = typeof entry.level === 'number' ? entry.level : 0;
         if (swap != null && swap.trigger === 'longRest' && level >= swap.featureLevel) {
           featureName = swap.featureName;
+          optional = swap.optional;
           break;
         }
       }
@@ -911,14 +924,19 @@ export class CharacterService {
       );
       if (validation.errors.length) throw buildErrors(validation.errors);
       // D46: the optional feature's taken-state is unrecorded — the honest warning rides the re-derived
-      // snapshot like every apply-time finding (D11).
+      // snapshot like every apply-time finding (D11). Skipped where the marker is not an optional
+      // add-on (marker.optional — the Artificer's core Spellcasting owes no such warning).
       const rideWarnings = [
         ...validation.warnings,
-        {
-          code: 'spell-cantrip-swap-optional',
-          message: `${featureName} is a TCE optional feature and the build records no taken-state; the swap was applied on the offer's honesty`,
-          field: 'spells.cantrips',
-        },
+        ...(optional
+          ? [
+              {
+                code: 'spell-cantrip-swap-optional',
+                message: `${featureName} is a TCE optional feature and the build records no taken-state; the swap was applied on the offer's honesty`,
+                field: 'spells.cantrips',
+              },
+            ]
+          : []),
       ];
       build = validation.sheet.build as unknown as CharacterSheetPayload['build'];
       derived = { ...validation.sheet.derived, warnings: rideWarnings } as unknown as CharacterSheetPayload['derived'];

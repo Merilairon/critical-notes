@@ -13,6 +13,7 @@ import {
   hpGain,
   maxSlotLevel,
   offerOptions,
+  ownCantripsOf,
   payloadChoices,
   planOf,
   wizardSteps,
@@ -289,14 +290,16 @@ const draftKeyOf = (pageId: string): string => `cn-lvl-${pageId}`;
               }
               @if (cantripReplaceOffered()) {
                 <!-- 1.6.3 (C8.5, D42 as amended by D45–D47): the cantrip replacement sub-step — the
-                     C7.6 two-select pattern. D46: the feature is a TCE optional whose taken-state is
-                     unrecorded, so the offer says so honestly. D47: where the feature's "one of the
-                     following" also lists the known swap, the two sub-steps are presented as one choice. -->
+                     C7.6 two-select pattern. D46: an optional feature's taken-state is unrecorded,
+                     so the offer says so honestly (the legend says "optional" only where the marker
+                     carries it — the Artificer's core Spellcasting is not optional). D47: where the
+                     feature lists the known swap beside the cantrip one, the note says so; the two
+                     sub-steps stay independent writes (no exclusivity is enforced engine-side). -->
                 <fieldset class="mt-2">
-                  <legend class="text-sm text-muted">Replace one cantrip (optional{{ cantripReplaceFeature() ? ' — ' + cantripReplaceFeature() : '' }})</legend>
+                  <legend class="text-sm text-muted">Replace one cantrip{{ cantripReplaceFeature() ? ' — ' + cantripReplaceFeature() : '' }}{{ cantripReplaceOptional() ? ' (optional)' : '' }}</legend>
                   @if (cantripReplaceKnownAlternative()) {
                     <p class="mt-1 text-sm text-muted">
-                      {{ cantripReplaceFeature() ?? 'The feature' }} offers one of the two swaps at this level: a cantrip replacement or a known/pact-spell swap — an optional feature whose taken-state is not recorded (the warning rides the sheet).
+                      {{ cantripReplaceFeature() ?? 'The feature' }} lists both swaps at this level — a cantrip replacement or a known/pact-spell swap; the feature is optional and its taken-state is not recorded (the warning rides the sheet).
                     </p>
                   }
                   <div class="mt-1 flex flex-wrap items-end gap-x-3 gap-y-2">
@@ -577,8 +580,11 @@ export class LevelUp {
   protected readonly cantripReplaceOffered = computed(() => this.plan()?.spells.cantripReplace ?? false);
   protected readonly cantripReplaceKnownAlternative = computed(() => this.plan()?.spells.cantripReplaceKnownAlternative ?? false);
   protected readonly cantripReplaceFeature = computed(() => this.plan()?.spells.cantripReplaceFeature ?? null);
-  /** The stored cantrips — the swap's "cantrip to replace" options (a tolerant read of the build). */
-  protected readonly currentCantrips = computed(() => list(rec(this.build()['spells'])['cantrips']).map(str).filter(Boolean));
+  protected readonly cantripReplaceOptional = computed(() => this.plan()?.spells.cantripReplaceOptional ?? false);
+  /** The stored cantrips of the LEVELED class — the swap's "cantrip to replace" options. The build's
+   * list is flat and build-wide, so the select filters it to the plan's class-list uids (review round:
+   * a multiclass build's other classes' cantrips are not this class feature's to replace). */
+  protected readonly currentCantrips = computed(() => ownCantripsOf(this.build()['spells'], (this.plan()?.spells.list ?? []).map((s) => s.uid)));
   /** The replacement offering: the class list's cantrips (level 0), minus the cantrips already chosen. */
   protected readonly replaceCantripOptions = computed(() => this.spellOptions(0).filter((s) => !this.currentCantrips().includes(s.uid)));
   protected readonly preparedNeed = computed(() => (this.plan()?.spells.prepared ?? 0) - this.currentCounts().prepared);

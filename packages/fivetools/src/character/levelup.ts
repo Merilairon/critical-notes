@@ -93,7 +93,7 @@ const emptyPlan = (errors: readonly BuildError[], warnings: readonly SheetWarnin
   subclassChoice: { required: false, options: [] },
   asiChoice: false,
   featChoice: null,
-  spellChoice: { classUid: null, cantrips: null, known: null, prepared: null, knownFixed: null, newSlots: null, pact: null, invocations: null, timing: null, list: [], preparedSet: false, knownReplace: false, cantripReplace: false, cantripReplaceKnownAlternative: false, cantripReplaceFeature: null },
+  spellChoice: { classUid: null, cantrips: null, known: null, prepared: null, knownFixed: null, newSlots: null, pact: null, invocations: null, timing: null, list: [], preparedSet: false, knownReplace: false, cantripReplace: false, cantripReplaceKnownAlternative: false, cantripReplaceFeature: null, cantripReplaceOptional: false },
   multiclass: null,
   markers: [],
 });
@@ -114,6 +114,18 @@ const cantripSwapOffered = (options: ClassOptions, ruleset: Ruleset, classLevel:
   if (!ruleset.character.cantripSwapAtLevel || swap == null || swap.trigger === 'longRest') return false;
   if (classLevel < swap.featureLevel) return false;
   return swap.trigger === 'every' || asi;
+};
+
+/** The known/pact-swap offer of one class level (1.6.2 D39, widened 1.6.3 D47): the D39 replace-one
+ * swap when the known count grows, OR the surveyed Versatility feature's known/pact-swap alternative
+ * at its triggering level — D47 signs the feature's full "one of the following" (a cantrip
+ * replacement OR a known/pact-spell swap), so the alternative is offered independently of growth.
+ * Shared by the plan's offer and the apply gate so the two can never disagree. */
+const knownSwapOffered = (options: ClassOptions, ruleset: Ruleset, classLevel: number, asi: boolean): boolean => {
+  const info = options.spellcasting;
+  if (ruleset.character.knownSpellSwapAtLevel && info.known != null && knownGrows(info.known, classLevel)) return true;
+  const swap = options.cantripSwap;
+  return swap != null && swap.alternatives.includes('known') && cantripSwapOffered(options, ruleset, classLevel, asi);
 };
 
 /**
@@ -238,7 +250,7 @@ export function planLevelUp(sheet: CharacterSheet, classUid: string, content: Ch
   // optional-feature warning (warn-only, D11).
   const swap = options.cantripSwap;
   const cantripReplaceOffered = cantripSwapOffered(options, ruleset, classLevel, plan.asi);
-  if (cantripReplaceOffered && swap != null) {
+  if (cantripReplaceOffered && swap != null && swap.optional) {
     warnings.push({
       code: 'spell-cantrip-swap-optional',
       message: `${swap.featureName} is a TCE optional feature and the build records no taken-state; the swap is offered honestly and the choice rides by hand`,
@@ -264,13 +276,18 @@ export function planLevelUp(sheet: CharacterSheet, classUid: string, content: Ch
     })),
     // A level-locked prepared list changes wholesale inside the wizard's spell step (spellsPreparedSet)
     preparedSet: timing === 'level' && prepared != null,
-    // The "Replace one" swap (1.6.2, D39/C7.6): a known-progression caster whose known count grows, under a
-    // ruleset that allows the swap — the ruleset constant is the edition rule's home, never an edition string.
-    knownReplace: ruleset.character.knownSpellSwapAtLevel && info.known != null && knownGrows(info.known, classLevel),
+    // The "Replace one" swap (1.6.2, D39/C7.6, widened 1.6.3 D47): a known-progression caster whose
+    // known count grows, OR the surveyed Versatility feature's known/pact-swap alternative at its
+    // triggering level — under a ruleset that allows the swap. The ruleset constant is the edition
+    // rule's home, never an edition string; the shared helper keeps plan and apply gate in agreement.
+    knownReplace: knownSwapOffered(options, ruleset, classLevel, plan.asi),
     // The cantrip replacement (1.6.3, D42 as amended by D45–D47) — computed above with its D46 warning.
     cantripReplace: cantripReplaceOffered,
     cantripReplaceKnownAlternative: cantripReplaceOffered && swap != null && swap.alternatives.includes('known'),
     cantripReplaceFeature: cantripReplaceOffered && swap != null ? swap.featureName : null,
+    // D46: whether the offered feature is an optional add-on whose taken-state is unrecorded — the
+    // wizard's legend says "optional" only where that is true (the Artificer's core Spellcasting is not).
+    cantripReplaceOptional: cantripReplaceOffered && swap != null ? swap.optional : false,
   };
   const featChoice = plan.featOffers.length
     ? { required: true, categories: [...new Set(plan.featOffers.flatMap((o) => o.categories))] }
@@ -377,9 +394,10 @@ export function applyLevelUp(sheet: CharacterSheet, choices: LevelUpChoices, con
   if (raw.spellsPreparedSet != null && preparedChangeOf(options.spellcasting, ruleset.character) !== 'level') {
     errors.push({ code: 'invalid-field', message: `${options.name}'s prepared list changes on a long rest; a level-up can only add to it`, field: 'choices.spellsPreparedSet' });
   }
-  // The "Replace one" removal (1.6.2, D39/C7.6): gated on the same offer the plan makes — a write that
-  // answers a sub-step the plan never offered is refused, exactly like spellsPreparedSet above.
-  if (raw.spellsKnownRemove != null && !(ruleset.character.knownSpellSwapAtLevel && knownGrows(options.spellcasting.known, classLevel))) {
+  // The "Replace one" removal (1.6.2, D39/C7.6, widened 1.6.3 D47): gated on the same offer the plan
+  // makes — a write that answers a sub-step the plan never offered is refused, exactly like
+  // spellsPreparedSet above. The shared helper covers both the growth rule and the D47 alternative.
+  if (raw.spellsKnownRemove != null && !knownSwapOffered(options, ruleset, classLevel, options.levels[classLevel - 1]?.asi ?? false)) {
     errors.push({ code: 'invalid-field', message: `${options.name}'s known list has no replace-one swap at this level; a level-up can only add to it`, field: 'choices.spellsKnownRemove' });
   }
   // The cantrip replacement (1.6.3, D42 as amended by D45–D47): gated on the same offer the plan makes —
@@ -437,7 +455,7 @@ export function applyLevelUp(sheet: CharacterSheet, choices: LevelUpChoices, con
     }
     spells.cantrips = current.filter((u) => !remove.includes(u));
     const applied = options.cantripSwap;
-    if (applied != null) {
+    if (applied != null && applied.optional) {
       warnings.push({
         code: 'spell-cantrip-swap-optional',
         message: `${applied.featureName} is a TCE optional feature and the build records no taken-state; the swap was applied on the offer's honesty`,

@@ -215,10 +215,13 @@ const subFeatures = (className: string, subShort: string, entries: [string, numb
   }));
 
 /**
- * 1.6.3 (C8.5): a known-spells caster carrying the surveyed D47 versatility feature — ASI at 4,
+ * 1.6.3 (C8.5): a known-spells caster carrying the surveyed D47 versatility feature — ASI at 4 and 8,
  * cantrips + a known progression, and the 'Bardic Versatility' ref with its TCE source (the surveyed
  * detection key of the class reader's CANTRIP_SWAP_FEATURES table; a feature name, not rules text —
  * the §4 data rule carries names and numbers only). Trigger 'asi', alternatives cantrip + known.
+ * The known progression plateaus at levels 7–9 (10, 10, 10): 7 → 8 is an ASI level with NO known
+ * growth (the D47 marker path offers the known swap independently of growth — the review round's
+ * major fix), 8 → 9 is neither (the control that isolates the marker path).
  */
 const verselist = {
   name: 'Verselist', source: 'TST', edition: 'classic',
@@ -228,9 +231,9 @@ const verselist = {
   casterProgression: 'full',
   spellcastingAbility: 'cha',
   cantripProgression: CANTRIPS,
-  spellsKnownProgression: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 22],
+  spellsKnownProgression: [4, 5, 6, 7, 8, 9, 10, 10, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21],
   classTableGroups: [{ title: 'Slots', rowsSpellProgression: FULL_SLOTS }],
-  classFeatures: [...refs('Verselist', [['Verselist Casting', 1], ['Ability Score Improvement', 4]]), 'Bardic Versatility|Verselist|TST|4|TCE'],
+  classFeatures: [...refs('Verselist', [['Verselist Casting', 1], ['Ability Score Improvement', 4], ['Ability Score Improvement', 8]]), 'Bardic Versatility|Verselist|TST|4|TCE'],
   startingProficiencies: {
     skills: [{ any: 2 }],
     weapons: ['simple'],
@@ -304,7 +307,7 @@ export const engineFiles: RawDataFile[] = [
         ...features('Tidecaller', tidecallerFeatures),
         ...features('Emberwright', [['Ember Bolt', 1]]),
         ...features('Scriptorium', [['Scriptorium Casting', 1], ['Ability Score Improvement', 4]]),
-        ...features('Verselist', [['Verselist Casting', 1], ['Ability Score Improvement', 4]]),
+        ...features('Verselist', [['Verselist Casting', 1], ['Ability Score Improvement', 4], ['Ability Score Improvement', 8]]),
         { name: 'Bardic Versatility', className: 'Verselist', classSource: 'TST', level: 4, source: 'TCE' },
         ...features('Longform', [['Longform Casting', 1], ['Ability Score Improvement', 4]]),
         { name: 'Cantrip Formulas', className: 'Longform', classSource: 'TST', level: 3, source: 'TCE' },

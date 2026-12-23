@@ -5,6 +5,7 @@ import {
   hpGain,
   maxSlotLevel,
   offerOptions,
+  ownCantripsOf,
   payloadChoices,
   planOf,
   wizardSteps,
@@ -245,5 +246,35 @@ describe('the "Replace one" swap (1.6.2, C7.6, D39)', () => {
     const orphan = payloadChoices({ ...emptyWizardChoices('class:bard|phb'), knownReplaceWith: 'spell:c|phb' });
     expect(orphan['spellsKnownRemove']).toBeUndefined();
     expect(orphan['spellsKnown']).toBeUndefined();
+  });
+});
+
+describe('the cantrip replacement plan reading (1.6.3, C8.5 review round)', () => {
+  it('planOf reads the D46 optional flag tolerantly (absent reads as false)', () => {
+    const offered = planOf(
+      plan({
+        spellChoice: {
+          ...plan()['spellChoice'] as object,
+          cantripReplace: true,
+          cantripReplaceFeature: 'Spellcasting',
+          cantripReplaceOptional: false,
+        },
+      }),
+    );
+    expect(offered.spells.cantripReplaceOptional).toBe(false);
+    expect(planOf(plan()).spells.cantripReplaceOptional).toBe(false); // the fixture carries no key
+    const optional = planOf(plan({ spellChoice: { ...plan()['spellChoice'] as object, cantripReplaceOptional: true } }));
+    expect(optional.spells.cantripReplaceOptional).toBe(true);
+  });
+
+  it('ownCantripsOf keeps only the leveled class\'s own cantrips from the flat build list', () => {
+    // A multiclass build's flat cantrips list can carry another class's cantrips (a feat grant);
+    // the class feature replaces one of ITS OWN cantrips, so the select filters to the plan's list.
+    const spells = { cantrips: ['spell:gust|tst', 'spell:other-class|tst', 'spell:spark|tst'] };
+    expect(ownCantripsOf(spells, ['spell:gust|tst', 'spell:spark|tst', 'spell:mist|tst'])).toEqual(['spell:gust|tst', 'spell:spark|tst']);
+    // Tolerant reads: a missing list, non-string entries and an empty class list read as empty.
+    expect(ownCantripsOf({}, ['spell:gust|tst'])).toEqual([]);
+    expect(ownCantripsOf({ cantrips: ['spell:gust|tst', 42, null] }, ['spell:gust|tst'])).toEqual(['spell:gust|tst']);
+    expect(ownCantripsOf(spells, [])).toEqual([]);
   });
 });

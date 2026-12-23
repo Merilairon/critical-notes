@@ -467,8 +467,10 @@ export interface LevelUpPlan {
     readonly list: readonly { uid: string; name: string; level: number }[];
     /** True for a level-locked prepared list: the wizard's spell step sends the WHOLE new list (`spellsPreparedSet`). */
     readonly preparedSet: boolean;
-    /** True when the "Replace one" swap sub-step is offered (1.6.2, D39/C7.6): a known-progression caster
-     * whose known count grows, under a ruleset that allows the swap — the wizard sends `spellsKnownRemove`. */
+    /** True when the "Replace one" swap sub-step is offered (1.6.2, D39/C7.6, widened 1.6.3 D47): a
+     * known-progression caster whose known count grows, OR the surveyed Versatility feature's
+     * known/pact-swap alternative at its triggering level, under a ruleset that allows the swap —
+     * the wizard sends `spellsKnownRemove`. */
     readonly knownReplace: boolean;
     /** True when the cantrip replacement is offered (1.6.3, D42 as amended by D45–D47): the class data
      * marks a surveyed TCE optional feature whose trigger fires at this class level, under a ruleset
@@ -481,6 +483,9 @@ export interface LevelUpPlan {
     /** The surveyed feature's name (honest provenance for the D46 optional-feature wording), null when
      * no cantrip replacement is offered. */
     readonly cantripReplaceFeature: string | null;
+    /** D46: whether the offered feature is an optional add-on whose taken-state the build does not
+     * record — false for the Artificer's core Spellcasting, so the wizard's wording stays factual. */
+    readonly cantripReplaceOptional: boolean;
   };
   /** Multiclass entry: the prerequisite check result and the proficiencies-gained preview. */
   readonly multiclass: {

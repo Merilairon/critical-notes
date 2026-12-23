@@ -767,7 +767,7 @@ describe('the 2014 cantrip replacement (1.6.3, C8.5, D42 as amended by D45–D47
   const planFor = (build: CharacterBuild, classUid: string, ruleset: Ruleset = RULESET_2014) =>
     planLevelUp(V(build, ruleset).sheet, classUid, content, ruleset);
 
-  it('the reader marks the surveyed features: trigger, alternatives, feature level', () => {
+  it('the reader marks the surveyed features: trigger, alternatives, feature level, the D46 optional flag', () => {
     const verselist = content.classes.find((c) => c.uid === uid.verselist)!;
     const longform = content.classes.find((c) => c.uid === uid.longform)!;
     const bladeslinger = content.classes.find((c) => c.uid === uid.bladeslinger)!;
@@ -776,12 +776,14 @@ describe('the 2014 cantrip replacement (1.6.3, C8.5, D42 as amended by D45–D47
       alternatives: ['cantrip', 'known'],
       featureName: 'Bardic Versatility',
       featureLevel: 4,
+      optional: true,
     });
     expect(readClass(longform, content, RULESET_2014).cantripSwap).toEqual({
       trigger: 'longRest',
       alternatives: ['cantrip'],
       featureName: 'Cantrip Formulas',
       featureLevel: 3,
+      optional: true,
     });
     expect(readClass(bladeslinger, content, RULESET_2014).cantripSwap).toBeNull();
   });
@@ -801,6 +803,37 @@ describe('the 2014 cantrip replacement (1.6.3, C8.5, D42 as amended by D45–D47
     expect(planFor(verselistAt(4), uid.verselist).spellChoice.cantripReplace).toBe(false); // 4 → 5: not an ASI level
     expect(planFor(verselistAt(3), uid.verselist, RULESET_2024).spellChoice.cantripReplace).toBe(false); // the edition flag
     expect(planFor(leveledBuild(3), uid.bladeslinger).spellChoice.cantripReplace).toBe(false); // an ASI level, no surveyed feature
+  });
+
+  it('D47 at a no-growth ASI level: the known swap is offered on the marker, independent of growth (review-round major)', () => {
+    // 7 → 8: an ASI level (ASI at 8) where the known count is flat (10 → 10) — the D39 growth path
+    // alone would withhold the swap; the surveyed feature's known alternative offers it (D47).
+    const plan = planFor(verselistAt(7), uid.verselist);
+    expect(plan.asiChoice).toBe(true);
+    expect(plan.spellChoice.known).toBe(10); // the plateau row
+    expect(plan.spellChoice.knownReplace).toBe(true); // via the D47 marker, not growth
+    expect(plan.spellChoice.cantripReplace).toBe(true);
+    expect(plan.spellChoice.cantripReplaceKnownAlternative).toBe(true);
+    // The apply gate agrees with the plan: the removal is accepted at the no-growth ASI level.
+    const applied = applyLevelUp(
+      V(verselistAt(7)).sheet,
+      { classUid: uid.verselist, hp: { method: 'average' }, asi: [{ ability: 'cha', amount: 2 }], spellsKnownRemove: [uid.spell.riverLance], spellsKnown: [uid.spell.mistVeil] },
+      content,
+      RULESET_2014,
+    );
+    expect(applied.errors).toEqual([]);
+    expect(applied.sheet.build.spells!.known).toEqual([uid.spell.flare, uid.spell.mistVeil]);
+    // 8 → 9: neither an ASI level nor growth — the marker path is isolated and the swap is withheld.
+    const control = planFor(verselistAt(8), uid.verselist);
+    expect(control.asiChoice).toBe(false);
+    expect(control.spellChoice.knownReplace).toBe(false);
+    const refused = applyLevelUp(
+      V(verselistAt(8)).sheet,
+      { classUid: uid.verselist, hp: { method: 'average' }, spellsKnownRemove: [uid.spell.riverLance] },
+      content,
+      RULESET_2014,
+    );
+    expect(refused.errors.some((e) => e.code === 'invalid-field' && e.field === 'choices.spellsKnownRemove')).toBe(true);
   });
 
   it('the long-rest trigger is never a level-up offer (D45)', () => {
