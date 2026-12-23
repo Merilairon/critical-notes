@@ -39,6 +39,7 @@ let modernBrakkId = '';
 let clericId = '';
 let modernBardId = '';
 let mixedId = '';
+let wizard3Id = '';
 let inviteToken = '';
 let playerContext: BrowserContext | undefined;
 let playerId = '';
@@ -83,6 +84,24 @@ const clericBuild = () => ({
     cantrips: ['spell:guidance|phb', 'spell:spare the dying|phb', 'spell:thaumaturgy|phb'],
     known: [],
     prepared: ['spell:cure wounds|phb', 'spell:bless|phb', 'spell:shield of faith|phb', 'spell:detect magic|phb'],
+  },
+});
+
+/** 1.6.3 (C8.5, D45): a 2014 Wizard at `level` — the surveyed long-rest cantrip replacement (Cantrip
+ * Formulas at class level 3) anchor for the tracking band's offer. Level 1 reads exact (3 cantrips,
+ * prepared 4 = 1 + Int mod 3); level 3 carries honest warn-only count gaps. */
+const wizardBuild = (level: number) => ({
+  abilityMethod: 'standard' as const,
+  abilities: { str: 9, dex: 14, con: 15, int: 16, wis: 13, cha: 11 },
+  speciesUid: 'race:human|phb',
+  backgroundUid: 'background:acolyte|phb',
+  classes: [{ classUid: 'class:wizard|phb', level }],
+  skills: ['arcana', 'history'],
+  languages: ['common'],
+  spells: {
+    cantrips: ['spell:fire bolt|phb', 'spell:mage hand|phb', 'spell:light|phb'],
+    known: [],
+    prepared: ['spell:magic missile|phb', 'spell:shield|phb', 'spell:sleep|phb', 'spell:detect magic|phb'],
   },
 });
 
@@ -159,6 +178,8 @@ test('seed: a campaign with a sheet-backed character, an ownerless one and a leg
   modernBrakkId = (await api<{ page: { id: string } }>(page, 'POST', `/api/campaigns/${modernCid}/characters`, { title: 'Brakk the Modern', build: barbarianBuild() })).page.id;
   // C7.4: a 2014 restLong prepared caster (the re-prepare flow) and a 2024 level-locked caster (the read-only marker)
   clericId = (await api<{ page: { id: string } }>(page, 'POST', `/api/campaigns/${cid}/characters`, { title: 'Cedric the Devout', build: clericBuild() })).page.id;
+  // C8.5 (D45): a level-3 wizard for the long-rest cantrip replacement offer
+  wizard3Id = (await api<{ page: { id: string } }>(page, 'POST', `/api/campaigns/${cid}/characters`, { title: 'Wystan', build: wizardBuild(3) })).page.id;
   modernBardId = (
     await api<{ page: { id: string } }>(page, 'POST', `/api/campaigns/${modernCid}/characters`, {
       title: 'Bardic the Modern',
@@ -785,6 +806,62 @@ test('the re-prepare offer is absent for a level-locked caster, and a short rest
   await expect.poll(readRevision).toBeGreaterThan(before);
   await expect(band.locator('cn-spell-pick-list')).toHaveCount(0);
   await expect(band.getByRole('group', { name: /Re-prepare with the long rest/ })).toHaveCount(0);
+});
+
+test('the wizard replaces a cantrip with a long rest (C8.5, D45)', async () => {
+  const { page } = shared;
+  await page.goto(`/c/${cid}/p/${wizard3Id}`);
+  const sheet = page.locator('cn-character-sheet');
+  const band = sheet.getByLabel('Play tracking');
+  await expect(band).toBeVisible();
+  const readSheet = () =>
+    api<{ sheet: { revision: number; build: { spells: { cantrips: string[] } }; derived: { warnings?: { code?: string }[] } } }>(
+      page,
+      'GET',
+      `/api/campaigns/${cid}/pages/${wizard3Id}/sheet`,
+    ).then((r) => r.sheet);
+  // The offer button is present for the level-3 wizard (Cantrip Formulas at class level 3)
+  const offer = band.getByRole('button', { name: 'Long rest + replace a cantrip' });
+  await expect(offer).toBeVisible();
+  await offer.click();
+  const section = band.getByRole('group', { name: /Replace a cantrip with the long rest of/ });
+  await expect(section).toBeVisible();
+  await expect(section).toContainText('Cantrip Formulas'); // the D46 honest wording
+  const pickList = section.locator('cn-spell-pick-list');
+  await expect(pickList).toContainText('3 of 3 picked'); // the stored cantrips fill the count
+  // Swap one: uncheck first (the grid disables unchecked boxes at the count), then check the replacement
+  await pickList.getByRole('checkbox', { name: 'Light', exact: true }).uncheck();
+  await expect(pickList).toContainText('2 of 3 picked');
+  await pickList.getByRole('checkbox', { name: 'Message', exact: true }).check();
+  await expect(pickList).toContainText('3 of 3 picked');
+  const before = await readSheet();
+  await section.getByRole('button', { name: 'Long rest', exact: true }).click();
+  await expect(section).not.toBeVisible();
+  // One write: the wholesale cantrips list is stored, one revision
+  const after = await readSheet();
+  expect(after.revision).toBe(before.revision + 1);
+  expect(after.build.spells.cantrips).toEqual(['spell:fire bolt|phb', 'spell:mage hand|phb', 'spell:message|phb']);
+  // D46: the optional-feature warning rides the re-derived snapshot
+  expect((after.derived.warnings ?? []).some((w) => w.code === 'spell-cantrip-swap-optional')).toBe(true);
+  // Focus returned to the re-created offer button, never to body
+  await expect.poll(() => page.evaluate(() => document.activeElement?.id ?? '')).toMatch(/-cantrip-swap-open/);
+});
+
+test('the long-rest cantrip offer is absent without the surveyed long-rest feature (C8.5, D45)', async () => {
+  const { page } = shared;
+  // The cleric carries Cantrip Versatility — an ASI-level trigger, never a long-rest one
+  await page.goto(`/c/${cid}/p/${clericId}`);
+  const band = page.locator('cn-character-sheet').getByLabel('Play tracking');
+  await expect(band).toBeVisible();
+  await expect(band.getByRole('button', { name: 'Long rest + replace a cantrip' })).toHaveCount(0);
+  // A wizard below the feature's class level 3: no offer either
+  const id = (
+    await api<{ page: { id: string } }>(page, 'POST', `/api/campaigns/${cid}/characters`, { title: 'Wystan Ap', build: wizardBuild(1) })
+  ).page.id;
+  await page.goto(`/c/${cid}/p/${id}`);
+  const youngBand = page.locator('cn-character-sheet').getByLabel('Play tracking');
+  await expect(youngBand).toBeVisible();
+  await expect(youngBand.getByRole('button', { name: 'Long rest + replace a cantrip' })).toHaveCount(0);
 });
 
 test('the phone long-rest re-prepare lives inside the rest disclosure (C7.5, 1.5.3 preserved)', async ({ browser }) => {

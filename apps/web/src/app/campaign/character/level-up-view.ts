@@ -197,8 +197,10 @@ export function wizardSteps(plan: LevelUpPlanDto, current: SpellCounts): readonl
   const knownNeed = (spells.known ?? 0) - current.known;
   const preparedNeed = (spells.prepared ?? 0) - current.prepared;
   // A level-locked list is EDITED in this step even when the count did not grow (D16); a restLong list
-  // only grows here — a shrinking or unchanged count means no step.
-  if (cantripNeed > 0 || knownNeed > 0 || preparedNeed > 0 || (spells.preparedSet && spells.prepared != null)) ids.push('spells');
+  // only grows here — a shrinking or unchanged count means no step. 1.6.3 (C8.5, D42): the cantrip
+  // replacement is count-unchanged by design, so its offer alone must still open the step — otherwise
+  // the sub-step would be unreachable at a no-growth triggering level.
+  if (cantripNeed > 0 || knownNeed > 0 || preparedNeed > 0 || (spells.preparedSet && spells.prepared != null) || spells.cantripReplace) ids.push('spells');
   if ((spells.invocations ?? 0) > current.invocations) ids.push('invocations');
   if (offerOptions(plan, 'pb').length) ids.push('pact');
   if (offerOptions(plan, 'fs').length && !plan.featChoice?.required) ids.push('fightingStyle');

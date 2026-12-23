@@ -113,6 +113,18 @@ describe('wizardSteps (D13: only the steps this level needs)', () => {
     const same = planOf(plan({ spellChoice: { classUid: 'class:test|phb', cantrips: 3, known: null, prepared: 4, newSlots: [], pact: null, invocations: null, timing: 'restLong', list: [], preparedSet: false } }));
     expect(wizardSteps(same, current).map((s) => s.id)).toEqual(['what', 'subclass', 'fightingStyle', 'hp', 'summary']);
   });
+  it('the cantrip replacement opens the spells step even when no count grew (1.6.3, C8.5)', () => {
+    // A replacement is count-unchanged by design — without this condition the sub-step would be
+    // unreachable at a no-growth triggering level (e.g. a sorcerer 19 → 20).
+    const swap = planOf(
+      plan({
+        subclassChoice: { required: false, options: [] },
+        features: [],
+        spellChoice: { classUid: 'class:test|phb', cantrips: 3, known: null, prepared: null, newSlots: [], pact: null, invocations: null, timing: null, list: [], preparedSet: false, cantripReplace: true, cantripReplaceKnownAlternative: true, cantripReplaceFeature: 'Sorcerous Versatility' },
+      }),
+    );
+    expect(wizardSteps(swap, { ...current, cantrips: 3 }).map((s) => s.id)).toEqual(['what', 'spells', 'hp', 'summary']);
+  });
 });
 
 describe('offers and slots', () => {

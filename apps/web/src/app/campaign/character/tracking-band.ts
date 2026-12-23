@@ -304,6 +304,7 @@ type Busy = 'successes' | 'failures' | 'exhaustion' | 'conditions' | 'concentrat
                   [options]="cantripSwapOptions()"
                   [chosen]="cantripDraft()"
                   [count]="cantripSwapRows()[0]?.cantrips ?? cantripDraft().length"
+                  [minLevel]="0"
                   [maxLevel]="0"
                   (changed)="setCantripDraft($event)"
                 />

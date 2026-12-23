@@ -22,6 +22,7 @@ let emberId = ''; // Wizard 1: the subclass-and-spells level
 let ashId = ''; // Fighter 1: the 409 flow
 let vesId = ''; // Fighter 1: the draft
 let bardId = ''; // Bard 1 (R14-02): the "Replace one" swap
+let swapBardId = ''; // Bard 3: the cantrip replacement at an ASI level (C8.5, D42)
 
 /** A legal 2014 Fighter build (identifiers only; the same shape the engine's real-data tests use). */
 const fighter = (dex: number, level = 1) => ({
@@ -68,6 +69,24 @@ const bard = () => ({
   },
 });
 
+/** A level-3 2014 Bard (the R14-02 shape at its level-3 rows: 2 cantrips, 6 known) — the cantrip
+ * replacement's anchor (1.6.3, C8.5, D42): 3 → 4 is an ASI level carrying Bardic Versatility. */
+const bardAt3 = () => ({
+  ...bard(),
+  classes: [{ classUid: 'class:bard|phb', level: 3 }],
+  spells: {
+    cantrips: ['spell:vicious mockery|phb', 'spell:light|phb'],
+    known: [
+      'spell:charm person|phb',
+      'spell:healing word|phb',
+      'spell:sleep|phb',
+      'spell:thunderwave|phb',
+      'spell:detect magic|phb',
+      'spell:silent image|phb',
+    ],
+  },
+});
+
 const wizardOf = async (page: Page, id: string) => {
   const dialog = page.getByRole('dialog', { name: /Level up/ });
   await page.goto(`/c/${cid}/p/${id}`);
@@ -109,6 +128,7 @@ test('seed: a 2014 campaign with a fighter for every level-up case, a wizard, an
   vesId = await make('Ves', fighter(14));
   emberId = await make('Ember', wizard());
   bardId = await make('Mar', bard());
+  swapBardId = await make('Sorin', bardAt3());
 });
 
 test('the quiet level: a Fighter 1 to 2 walks exactly the three universal steps, and the summary matches the server', async () => {
@@ -620,6 +640,56 @@ test('the 2014 known caster replaces one known spell on the level-up (C7.6, D39)
   await expect(sheet.getByText('Bard 2 · Acolyte · Human')).toBeVisible();
 });
 
+test('the 2014 caster replaces one cantrip at an ASI level (C8.5, D42 as amended by D45–D47)', async () => {
+  const { page } = shared;
+  const dialog = await wizardOf(page, swapBardId);
+  await dialog.getByRole('radio', { name: 'Advance in Bard' }).click();
+  // 3 → 4 is an ASI level: the ability-score step comes before the spells
+  await dialog.getByRole('button', { name: 'Next: Ability scores or feat' }).click();
+  const asi = dialog.getByRole('group', { name: 'Ability score improvement' });
+  await asi.getByRole('radio', { name: '+2 in one ability' }).click();
+  await asi.locator('select').selectOption('cha');
+  await dialog.getByRole('button', { name: 'Next: Spells' }).click();
+  await expect(dialog).toContainText('· Spells');
+  // The cantrip count grows 2 → 3: one grid pick
+  const cantrips = dialog.locator('fieldset', { hasText: 'Cantrips — pick' });
+  await expect(cantrips).toContainText('Cantrips — pick 1');
+  await cantrips.getByRole('checkbox', { name: 'Mage Hand', exact: true }).check();
+  await expect(cantrips).toContainText('1 of 1 picked');
+  // The known count grows 6 → 7: one grid pick (the D39 known sub-step stays untouched in this test)
+  const known = dialog.locator('fieldset', { hasText: 'Spells known' });
+  await known.getByRole('checkbox', { name: 'Disguise Self', exact: true }).check();
+  await expect(known).toContainText('1 of 1 picked');
+  // The cantrip replacement sub-step (D42): offered at the ASI level, count-unchanged by design.
+  // D46/D47: the honest optional-feature wording and the feature's one-of-the-two note ride along.
+  const swap = dialog.locator('fieldset', { hasText: 'Replace one cantrip' });
+  await expect(swap).toBeVisible();
+  await expect(swap).toContainText('Bardic Versatility');
+  await swap.getByLabel('Cantrip to replace').selectOption({ label: 'Light' });
+  await swap.getByLabel('Replacement cantrip').selectOption({ label: 'Message' });
+  await dialog.getByRole('button', { name: 'Next: Hit points' }).click();
+  await dialog.getByRole('radio', { name: /Average/ }).click();
+  await dialog.getByRole('button', { name: 'Next: Summary' }).click();
+  await dialog.getByRole('button', { name: 'Confirm level 4' }).click();
+  await expect(dialog).toHaveCount(0);
+  // The server's sheet: Light is gone, the grid pick and the replacement landed, the count is the level-4 row
+  const after = await api<SheetApi>(page, 'GET', `/api/campaigns/${cid}/pages/${swapBardId}/sheet`);
+  const storedCantrips = (after.sheet.build as { spells: { cantrips: string[] } }).spells.cantrips;
+  expect(storedCantrips).toHaveLength(3);
+  expect(storedCantrips).not.toContain('spell:light|phb');
+  expect(storedCantrips).toContain('spell:mage hand|phb');
+  expect(storedCantrips).toContain('spell:message|phb');
+  // D46: the optional-feature warning rides; no count finding (the swap kept the count honest, D11)
+  const warnings = (after.sheet.derived as { warnings?: { code?: string }[] }).warnings ?? [];
+  expect(warnings.some((w) => w.code === 'spell-cantrip-swap-optional')).toBe(true);
+  expect(warnings.some((w) => w.code === 'cantrip-over')).toBe(false);
+  // The sheet shows the new list (the paragraph that carries the "Cantrips:" label)
+  const sheet = page.locator('cn-character-sheet');
+  await expect(sheet.locator('p', { hasText: 'Cantrips:' })).toContainText('Message');
+  await expect(sheet.locator('p', { hasText: 'Cantrips:' })).not.toContainText('Light');
+  await expect(sheet.getByText('Bard 4 · Acolyte · Human')).toBeVisible();
+});
+
 test('the phone swap sub-step keeps every target 44 px and never scrolls sideways (C7.6)', async ({ browser }) => {
   const context = await browser.newContext({ baseURL: baseUrl(), viewport: { width: 390, height: 844 } });
   const phone = await context.newPage();
@@ -642,6 +712,36 @@ test('the phone swap sub-step keeps every target 44 px and never scrolls sideway
   await expectNoSidewaysScroll(phone, 'level-up swap');
   expect(await smallTargets(phone), 'targets swap').toEqual([]);
   expect(await smallFields(phone), 'fields swap').toEqual([]);
+  await phone.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await context.close();
+});
+
+test('the phone cantrip sub-step keeps every target 44 px and never scrolls sideways (C8.5)', async ({ browser }) => {
+  const context = await browser.newContext({ baseURL: baseUrl(), viewport: { width: 390, height: 844 } });
+  const phone = await context.newPage();
+  // This test's own level-3 bard: the desktop cantrip test above leaves the shared page sitting on Sorin
+  const id = (
+    await api<{ page: { id: string } }>(phone, 'POST', `/api/campaigns/${cid}/characters`, { title: 'Mirabel', build: bardAt3() })
+  ).page.id;
+  await phone.goto(`/c/${cid}/p/${id}`);
+  const sheet = phone.locator('cn-character-sheet');
+  await sheet.locator('details', { hasText: 'Character sheet' }).locator('summary').click();
+  await sheet.getByRole('button', { name: 'Level up' }).click();
+  const dialog = phone.getByRole('dialog', { name: /Level up/ });
+  await dialog.getByRole('radio', { name: 'Advance in Bard' }).click();
+  await dialog.getByRole('button', { name: 'Next: Ability scores or feat' }).click();
+  const asi = dialog.getByRole('group', { name: 'Ability score improvement' });
+  await asi.getByRole('radio', { name: '+2 in one ability' }).click();
+  await asi.locator('select').selectOption('cha');
+  await dialog.getByRole('button', { name: 'Next: Spells' }).click();
+  const swap = dialog.locator('fieldset', { hasText: 'Replace one cantrip' });
+  await expect(swap).toBeVisible();
+  await swap.getByLabel('Cantrip to replace').selectOption({ label: 'Light' });
+  await expect(swap.getByLabel('Replacement cantrip')).toBeVisible();
+  await expectNoSidewaysScroll(phone, 'level-up cantrip swap');
+  expect(await smallTargets(phone), 'targets cantrip swap').toEqual([]);
+  expect(await smallFields(phone), 'fields cantrip swap').toEqual([]);
   await phone.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await context.close();
