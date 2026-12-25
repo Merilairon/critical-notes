@@ -933,12 +933,18 @@ saves, conditions, exhaustion (six levels in 2014, ten in 2024), concentration a
 state. The tracking band's **Short rest** and **Long rest** buttons apply the ruleset's recovery (spell slots,
 pact slots, hit dice and the tracked class resources: rage, ki or focus points, sorcery points, bardic
 inspiration, channel divinity), and the band's spend steppers record what was used; the server derives every
-maximum from the build and the class data and refuses a spend beyond it. A rest-long caster's prepared list
-re-prepares at a long rest: the band offers **Long rest + re-prepare** (the recovery and the new list in one
-write), and the sheet's spells section carries a **Re-prepare** button for the same edit between rests —
-count-validated and warn-only, like every rule finding. Level-locked and known-list casters stay read-only
-with their "changes at level-up" markers, cantrips change only at creation and level-up, and a 2014 known
-caster may replace one known spell when its known count grows at level-up. On a phone (since 1.5.3) the combat
+maximum from the build and the class data and refuses a spend beyond it. Each prepared-casting class owns
+its prepared list and re-prepares on its own timing (since 1.6.3): a rest-long caster's list re-prepares at
+a long rest — the band offers **Long rest + re-prepare** (the recovery and the new lists in one write) —
+and the sheet's spells section carries a per-class **Re-prepare** editor for the same edit between rests,
+count-validated and warn-only, like every rule finding; a multiclass build edits each class's list
+separately. Level-locked and known-list casters stay read-only with their "changes at level-up" markers,
+and a 2014 known caster may replace one known spell when its known count grows at level-up. Cantrips
+change at creation and, since 1.6.3, where the 2014 rules grant a replacement: at ASI-granting levels a
+2014 Bard, Cleric, Druid, Sorcerer or Warlock replaces one cantrip in the level-up spells step (the
+Artificer at every level gained), the Wizard at a long rest (Cantrip Formulas), and the Versatility
+features offer the known/pact-swap alternative — the optional features ride an honest warning that they
+are unrecorded. On a phone (since 1.5.3) the combat
 rows — death saves, conditions, exhaustion, concentration — stay visible and the rest controls sit behind a
 collapsed **Rest and resources** disclosure, so the page editor starts higher on the screen; desktop is
 unchanged. What is not automated: NPC and
@@ -995,7 +1001,7 @@ would be deleted, says whether it can be undone, and tells the assistant to ask 
 entries and property definitions can be restored (the trash and restore tools), so `delete_property` offers
 `restore_property` in its answer.
 
-**Page history for assistants.** The server offers 37 tools (14 that only read, 23 that also change things; a read
+**Page history for assistants.** The server offers 38 tools (14 that only read, 24 that also change things; a read
 only token gets the 14). Two of them work with [page history](#using-it), for a game master's token only:
 `get_page_history` lists the saved versions of a page without their text, or reads one version in full, and marks the
 edits an assistant made; `restore_page_version` brings an earlier version back as a new version (it needs a read and
@@ -1006,8 +1012,10 @@ assistant" with the token's name, so you can compare it and restore the page.
 **Characters for assistants.** `get_character_sheet` reads a character's structured sheet — the build, the derived
 numbers, the level-up log and the play state — with the same projection as the web (a player never receives the GM
 notes), and `level_up_character` applies one level-up through the same validator as the web wizard: it needs the
-sheet's current revision, and a technical error returns the validator's error list and changes nothing. The PDF
-export, the sheet writes and the level-up undo are not tool surfaces.
+sheet's current revision, and a technical error returns the validator's error list and changes nothing. Since
+1.6.3 `reprepare_character` re-prepares a character's per-class prepared lists through the same shared gate as
+the web (the page id plus a wholesale per-class map; warn-only findings ride the sheet). The PDF export and the
+level-up undo are not tool surfaces; of the sheet writes, only the re-prepare is.
 
 ## Development
 

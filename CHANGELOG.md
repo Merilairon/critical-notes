@@ -9,6 +9,61 @@ Before you update, read the entries between your version and the new one, and
 
 ## [Unreleased]
 
+## [1.6.3] - 2026-12-25
+
+Character-spells follow-ups: the spell features learn their long-term model. Prepared lists become per
+class — each prepared-casting class owns its list and its timing, so a mixed-timing multiclass build needs
+no warning compromise; the 2014 cantrip replacement is modelled where the rules grant it; a re-prepare
+write tool joins the assistant toolset; and the pre-existing phone autosave race is fixed. **No database
+migration, no schema change** (`SHEET_VERSION` stays 1; the shared build schema gains one optional key,
+`spells.preparedByClass`, which the bounded catchall already preserved), so updating from a populated 1.6.2
+volume loses nothing; back up first as for any update ([Updating](README.md#updating)) and update as usual.
+
+### Added
+
+- **Per-class prepared lists (owner decision D41).** Each prepared-casting class owns its prepared list
+  (`spells.preparedByClass`, keyed by class uid) with its own change timing; the flat `spells.prepared` is
+  kept as a legacy read — a single prepared-casting class inherits its stored flat list silently, a
+  multiclass flat list maps to the first prepared-casting class with an honest warn-only
+  `spell-prepared-legacy-map` warning. The sheet's Re-prepare editor and the tracking band's long-rest
+  offer edit each class's own list; level-up writes the owning class's list.
+- **The 2014 cantrip replacement where the rules grant it (D42, amended D45–D47).** At ASI-granting levels
+  (4/8/12/16/19) a 2014 Bard, Cleric, Druid, Sorcerer or Warlock may replace one cantrip through the
+  level-up "Replace one" sub-step; the Artificer at every level gained; the Wizard's Cantrip Formulas at a
+  long rest through the same shared gate. The TCE optional features are offered to every 2014 character of
+  a granting class with an honest standing warning that the feature is optional and unrecorded (D46), and
+  the Versatility features offer their full "one of the following" choice — replace a cantrip or swap a
+  known/pact spell (D47). An illegal removal warns, never blocks.
+- **The MCP `reprepare_character` tool (D43, route per D48).** A new write tool taking the character page
+  id and a wholesale per-class prepared map, through the same shared gate as the web (allowed/warned/
+  refused), warn-only findings riding the sheet — the toolset is 38 tools after, AppSec-reviewed. The web
+  editor saves through the new standalone `POST .../pages/:pageId/reprepare` route (no rest side effects).
+- **A seeded level-locked wholesale editor (D50).** The level-up wholesale prepared editor now seeds from
+  the owning class's stored list when the plan marks the list level-locked — it had never been seeded
+  since C4.1, so the editor was unreachable.
+
+### Changed
+
+- **Mixed-timing multiclass prepared edits need no warning compromise** (D41 supersedes D38 for new
+  writes): each class's list follows its own timing, and the standing `spell-timing-mixed` warning retires
+  for new writes (it still fires for flat-only legacy builds).
+- The level-up pick list folds onto the shared `SpellPickList`, the sheet editor's and tracking band's
+  class-spell fetches fold onto one `SheetService` method (cached per campaign+class with a 5-minute TTL,
+  D52), and the e2e grid-filler uses the `nth(0)` pattern — no behavior change intended; the pick grids
+  now disable unchecked boxes at the count instead of silently no-opping an over-cap click.
+- The Magical Secrets `additionalSpells` choose-offers stay a typed by-hand marker (deferred per D49): the
+  `{choose}` filters have no engine foundation yet, so this is engine work for a future release.
+
+### Fixed
+
+- **The pre-existing `characters-builder.spec.ts:464` timing race (D44).** A content-identical PATCH now
+  writes nothing and bumps no revision (an in-transaction post-write hash comparison rolls the transaction
+  back), so a cold page load's debounced autosave can no longer invalidate the builder's cached revision;
+  the stale-write 409 is unchanged. The spec is green deterministically in both e2e configurations (it
+  failed 11/11 in `E2E_NO_ARTIFACTS=1` at 1.6.1).
+- A no-op long rest no longer bumps the revision (same mechanism); a rest that recovers real spends still
+  does.
+
 ## [1.6.2] - 2026-12-22
 
 Character spells: creation selection, sheet management, and the long-rest re-prepare. A caster is created
