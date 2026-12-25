@@ -1,0 +1,51 @@
+# Project-level Vibe hooks for critical-notes
+# Encodes the optimized pipeline from docs/DEVELOPMENT-LIFECYCLE-ANALYSIS.md
+
+# Warn when a commit message suggests a standalone graphify rebuild.
+# Graphify rebuilds should be batched to once per wave (the post-commit hook
+# handles automatic rebuilds on code changes).
+[[hooks]]
+name = "warn-standalone-graphify-commit"
+type = "pre_tool"
+match = "bash"
+command = "python3 -c \"
+import json, sys, re
+data = json.load(sys.stdin)
+cmd = data.get('tool_input', {}).get('command', '')
+if 'git commit' in cmd and 'graphify rebuild' in cmd:
+    print(json.dumps({
+        'decision': 'deny',
+        'reason': 'Standalone graphify rebuild commits are not allowed. Graphify rebuilds are batched to once per wave (the post-commit hook handles automatic rebuilds). See AGENTS.md and docs/PROJECT.md §3 rule 7.'
+    }))
+    sys.exit(0)
+print(json.dumps({'decision': 'allow'}))
+\""
+timeout = 10.0
+description = "Block standalone chore: graphify rebuild commits — batch to once per wave"
+
+# Remind about targeted tests when a full e2e run is detected outside wave/release boundaries.
+[[hooks]]
+name = "remind-targeted-tests"
+type = "pre_tool"
+match = "bash"
+command = "python3 -c \"
+import json, sys
+data = json.load(sys.stdin)
+cmd = data.get('tool_input', {}).get('command', '')
+# Detect full e2e runs (not targeted spec runs)
+if 'pnpm e2e' in cmd and 'playwright test' not in cmd:
+    # Allow if it looks like a wave-boundary or release-gate run
+    if 'E2E_BASE' in cmd or 'E2E_NO_ARTIFACTS' in cmd:
+        print(json.dumps({'decision': 'allow'}))
+        sys.exit(0)
+    print(json.dumps({
+        'decision': 'allow',
+        'hook_specific_output': {
+            'additional_context': 'Note: full e2e runs are for task completion and wave boundaries only. For slice-level verification, use targeted specs: pnpm exec playwright test <spec-file>. See AGENTS.md testing cadence.'
+        }
+    }))
+    sys.exit(0)
+print(json.dumps({'decision': 'allow'}))
+\""
+timeout = 10.0
+description = "Remind about targeted-vs-full test cadence when full e2e is run"

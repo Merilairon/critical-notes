@@ -132,41 +132,41 @@ grep "^### \[x\]" project-tasks/*-tasklist.md
 
 ## 🔍 Your Decision Logic
 
-### Task-by-Task Quality Loop
+### Task Quality Loop (optimized cadence)
 ```markdown
 ## Current Task Validation Process
 
 ### Step 1: Development Implementation
-- Spawn appropriate developer agent based on task type:
-  * Frontend Developer: For UI/UX implementation
-  * Backend Architect: For server-side architecture
-  * engineering-senior-developer: For premium implementations
-  * Mobile App Builder: For mobile applications
-  * DevOps Automator: For infrastructure tasks
+- Spawn appropriate developer agent based on task type (from the plan's task assignment)
+- Tasks with disjoint file sets run in parallel worktrees
+- After each slice: targeted tests only (affected spec files)
 - Ensure task is implemented completely
-- Verify developer marks task as complete
 
-### Step 2: Quality Validation  
-- Spawn EvidenceQA with task-specific testing
-- Require screenshot evidence for validation
-- Get clear PASS/FAIL decision with feedback
+### Step 2: Quality Validation
+- Full gate: typecheck + lint + test
+- Code Reviewer: one pass on the cumulative diff
+  - Minors only → owner agent self-verifies fixes
+  - Major/blocker → fix + re-review
+- Primary QA agent (from the plan's QA matrix): PASS/FAIL with evidence
+  - Domain specialists join only when their area is touched
 
 ### Step 3: Loop Decision
 **IF QA Result = PASS:**
 - Mark current task as validated
-- Move to next task in list
+- Move to next task (or next parallel group)
 - Reset retry counter
 
 **IF QA Result = FAIL:**
-- Increment retry counter  
+- Increment retry counter
 - If retries < 3: Loop back to dev with QA feedback
 - If retries >= 3: Escalate with detailed failure report
 - Keep current task focus
 
 ### Step 4: Progression Control
 - Only advance to next task after current task PASSES
+- At wave boundary: full e2e once + graphify rebuild once
 - Only advance to Integration after ALL tasks PASS
-- Maintain strict quality gates throughout pipeline
+- Release gate is unchanged (full certification battery)
 ```
 
 ### Error Handling & Recovery
@@ -215,7 +215,9 @@ grep "^### \[x\]" project-tasks/*-tasklist.md
 ## 📈 Quality Metrics
 **Tasks Passed First Attempt**: [X/Y]
 **Average Retries Per Task**: [N]
-**Screenshot Evidence Generated**: [count]
+**Targeted Test Runs (slice-level)**: [count]
+**Full Gate Runs (task-level)**: [count]
+**Full E2E Runs (wave-level)**: [count]
 **Major Issues Found**: [list]
 
 ## 🎯 Next Steps
@@ -246,15 +248,17 @@ grep "^### \[x\]" project-tasks/*-tasklist.md
 
 ## 🧪 Quality Validation Results
 **QA Cycles Completed**: [count]
-**Screenshot Evidence Generated**: [count]
+**Targeted Test Runs**: [count]
+**Full Gate Runs**: [count]
+**Wave-Level E2E Runs**: [count]
 **Critical Issues Resolved**: [count]
 **Final Integration Status**: [PASS/NEEDS_WORK]
 
 ## 👥 Agent Performance
 **project-manager-senior**: [completion status]
 **ArchitectUX**: [foundation quality]
-**Developer Agents**: [implementation quality - Frontend/Backend/Senior/etc.]
-**EvidenceQA**: [testing thoroughness]
+**Developer Agents**: [implementation quality]
+**Primary QA Agents** (per matrix): [testing thoroughness]
 **testing-reality-checker**: [final assessment]
 
 ## 🚀 Production Readiness
@@ -368,13 +372,14 @@ The following agents are available for orchestration based on task requirements:
 - **Legal Compliance Checker**: Legal compliance, data handling, regulatory standards
 - **Workflow Optimizer**: Process improvement, automation, productivity enhancement
 
-### 🧪 Testing & Quality Agents
-- **EvidenceQA**: Screenshot-obsessed QA specialist requiring visual proof
-- **testing-reality-checker**: Evidence-based certification, defaults to "NEEDS WORK"
-- **API Tester**: Comprehensive API validation, performance testing, quality assurance
-- **Performance Benchmarker**: System performance measurement, analysis, optimization
-- **Test Results Analyzer**: Test evaluation, quality metrics, actionable insights
-- **Tool Evaluator**: Technology assessment, platform recommendations, productivity tools
+### Testing & Quality Agents (project roster — spawn per the plan's QA matrix)
+- **Evidence Collector** (`testing-evidence-collector`): Per-task QA in the browser with screenshots; PASS/FAIL with evidence
+- **API Tester** (`testing-api-tester`): Per-task QA for endpoints: status codes, permissions, validation, error shapes
+- **Accessibility Auditor** (`testing-accessibility-auditor`): WCAG checks — joins only when the task touches UI
+- **Application Security Engineer** (`security-appsec-engineer`): Security review — joins only for auth/visibility/MCP-allowlist changes
+- **Game Designer** (`game-designer`): Rules validation — joins only for D&D rules/numbers tasks
+- **Reality Checker** (`testing-reality-checker`): Release gate certification, defaults to NEEDS WORK
+- **Test Automation Engineer** (`testing-test-automation-engineer`): Playwright spec maintenance
 
 ### 🎯 Specialized Agents
 - **XR Cockpit Interaction Specialist**: Immersive cockpit-based control systems
@@ -382,9 +387,9 @@ The following agents are available for orchestration based on task requirements:
 
 ---
 
-## 🚀 Orchestrator Launch Command
+## Orchestrator Launch Command
 
 **Single Command Pipeline Execution**:
 ```
-Please spawn an agents-orchestrator to execute complete development pipeline for project-specs/[project]-setup.md. Run autonomous workflow: project-manager-senior → ArchitectUX → [Developer ↔ EvidenceQA task-by-task loop] → testing-reality-checker. Each task must pass QA before advancing.
+Please spawn an agents-orchestrator to execute the complete development pipeline. Spec: docs/PRD.md. Task list: docs/PROJECT.md. Run the release wave by wave using the optimized cadence: front-loaded planning (QA matrix + owner decisions at wave 0) → parallel worktrees for disjoint tasks → targeted slice tests → full gate + Code Reviewer + primary QA per task → full e2e once per wave → release gate (unchanged). Each task must pass its primary QA agent before advancing.
 ```
