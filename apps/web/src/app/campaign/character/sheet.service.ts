@@ -33,6 +33,9 @@ export interface SheetPdfQuery {
   pages: string;
 }
 
+/** 1.6.3 (D52): the classSpells cache entries' lifetime — an entry this old is purged on the next ask. */
+const CLASS_SPELLS_CACHE_TTL_MS = 5 * 60 * 1000;
+
 /**
  * The character API client of the sheet section (task C3.1): the sheet read (`{sheet, drift}`), the tracking
  * writes (one route, one write path — the server owns the permission rule), the builder's options (spell and
@@ -65,18 +68,32 @@ export class SheetService {
    * with its class-switch race handling, is out of C8.6's scope and keeps its own. Cached per
    * campaign+class, in-flight promises included, so two consumers asking at once share one request; a
    * failure evicts the entry so the next ask retries, exactly like the per-component caches behaved.
-   * Review-round residual (recorded in plans/1.6.3.md §7): the service is root-provided, so the cache
-   * lives for the app lifetime — a remount no longer refetches, and a mid-session content change is
-   * served stale until reload (the server stays the write authority, D11). */
-  private readonly classSpellsCache = new Map<string, Promise<readonly { uid: string; name: string; level: number }[]>>();
+   * 1.6.3 (D52, the C8.6 review-round residual): entries carry a 5-minute TTL — every ask purges the
+   * expired entries first (the asked one is evicted and refetched); an entry lives at most one TTL past
+   * its insert and is gone after the next ask, so both the app-lifetime growth and the mid-session
+   * staleness of the root-provided service's map are bounded (the server stays the write authority,
+   * D11). An in-flight entry older than the TTL is purged too: a fetch that slow is pathological, and
+   * the duplicate request is harmless. */
+  private readonly classSpellsCache = new Map<
+    string,
+    { at: number; promise: Promise<readonly { uid: string; name: string; level: number }[]> }
+  >();
 
   async classSpells(campaignId: string, classUid: string): Promise<readonly { uid: string; name: string; level: number }[]> {
     const key = `${campaignId}\n${classUid}`;
+    const now = Date.now();
+    for (const [k, entry] of this.classSpellsCache) {
+      if (now - entry.at >= CLASS_SPELLS_CACHE_TTL_MS) this.classSpellsCache.delete(k);
+    }
     const cached = this.classSpellsCache.get(key);
-    if (cached) return cached;
+    if (cached) return cached.promise;
     const pending = this.options(campaignId, classUid).then((res) => res.classSpells ?? []);
-    this.classSpellsCache.set(key, pending);
-    pending.catch(() => this.classSpellsCache.delete(key));
+    this.classSpellsCache.set(key, { at: now, promise: pending });
+    // Failure eviction — guarded so a late rejection of an entry the TTL sweep already replaced
+    // cannot evict its successor.
+    pending.catch(() => {
+      if (this.classSpellsCache.get(key)?.promise === pending) this.classSpellsCache.delete(key);
+    });
     return pending;
   }
 

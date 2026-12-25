@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { contentDispositionName, SheetService, StaleSheetError } from './sheet.service';
 import type { SheetDto } from './sheet-view';
 
@@ -118,6 +118,70 @@ describe('SheetService', () => {
     const retried = api.classSpells('c1', 'class:cleric|phb');
     http.expectOne((r) => r.url.includes('/options?classUid=')).flush({ classSpells: [{ uid: 'spell:b|phb', name: 'Beta', level: 0 }] });
     expect(await retried).toEqual([{ uid: 'spell:b|phb', name: 'Beta', level: 0 }]);
+  });
+
+  it('classSpells purges entries at the 5-minute TTL on the next ask and refetches (1.6.3, D52)', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(0);
+      const { api, http } = setup();
+      const TTL = 5 * 60 * 1000; // the named constant's value (CLASS_SPELLS_CACHE_TTL_MS)
+      // Two keys cached at t=0
+      const bard = api.classSpells('c1', 'class:bard|phb');
+      http.expectOne((r) => r.url.includes('/options?classUid=')).flush({ classSpells: [{ uid: 'spell:a|phb', name: 'Alpha', level: 1 }] });
+      expect(await bard).toEqual([{ uid: 'spell:a|phb', name: 'Alpha', level: 1 }]);
+      const wizard = api.classSpells('c1', 'class:wizard|phb');
+      http.expectOne((r) => r.url.includes('/options?classUid=')).flush({ classSpells: [{ uid: 'spell:w|phb', name: 'Wazir', level: 0 }] });
+      expect(await wizard).toEqual([{ uid: 'spell:w|phb', name: 'Wazir', level: 0 }]);
+      // One ms before the TTL the cache still answers: no request
+      vi.setSystemTime(TTL - 1);
+      expect(await api.classSpells('c1', 'class:bard|phb')).toEqual([{ uid: 'spell:a|phb', name: 'Alpha', level: 1 }]);
+      http.expectNone((r) => r.url.includes('/options'));
+      // At the TTL the entry is expired: the ask purges it and refetches
+      vi.setSystemTime(TTL);
+      const refetched = api.classSpells('c1', 'class:bard|phb');
+      http.expectOne((r) => r.url.includes('/options?classUid=')).flush({ classSpells: [{ uid: 'spell:b|phb', name: 'Beta', level: 2 }] });
+      expect(await refetched).toEqual([{ uid: 'spell:b|phb', name: 'Beta', level: 2 }]);
+      // The purge is map-wide, and this pins it: after the bard ask's sweep only the fresh bard entry
+      // remains — a per-key-only purge would still hold the stale wizard entry (size 2). The map size
+      // is the only observable that distinguishes the two, so the spec reads the private map.
+      const cacheSize = () => (api as unknown as { classSpellsCache: Map<string, unknown> }).classSpellsCache.size;
+      expect(cacheSize()).toBe(1);
+      // The wizard entry was purged by that sweep, so this ask refetches with fresh data
+      const wizardAgain = api.classSpells('c1', 'class:wizard|phb');
+      http.expectOne((r) => r.url.includes('/options?classUid=')).flush({ classSpells: [{ uid: 'spell:w2|phb', name: 'Wazir II', level: 0 }] });
+      expect(await wizardAgain).toEqual([{ uid: 'spell:w2|phb', name: 'Wazir II', level: 0 }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('classSpells keeps the successor entry when a TTL-evicted in-flight request rejects late (1.6.3, D52)', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(0);
+      const { api, http } = setup();
+      const TTL = 5 * 60 * 1000; // the named constant's value (CLASS_SPELLS_CACHE_TTL_MS)
+      // R1 opens at t=0 and stays in flight past the TTL
+      const first = api.classSpells('c1', 'class:bard|phb');
+      const r1 = http.match((r) => r.url.includes('/options?classUid='))[0]!;
+      // At the TTL the sweep evicts the in-flight entry and the ask opens R2
+      vi.setSystemTime(TTL);
+      const second = api.classSpells('c1', 'class:bard|phb');
+      const r2 = http.match((r) => r.url.includes('/options?classUid=')).find((r) => r !== r1)!;
+      // R1 rejects late: the guarded failure eviction must not delete R2's entry
+      r1.flush({ error: 'boom' }, { status: 500, statusText: 'Server Error' });
+      await expect(first).rejects.toThrow();
+      r2.flush({ classSpells: [{ uid: 'spell:b|phb', name: 'Beta', level: 2 }] });
+      expect(await second).toEqual([{ uid: 'spell:b|phb', name: 'Beta', level: 2 }]);
+      // The successor entry survived the late rejection: this ask hits the cache, no request.
+      // expectNone precedes the await so an unguarded regression fails here, not by timeout.
+      const third = api.classSpells('c1', 'class:bard|phb');
+      http.expectNone((r) => r.url.includes('/options'));
+      expect(await third).toEqual([{ uid: 'spell:b|phb', name: 'Beta', level: 2 }]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
