@@ -499,6 +499,11 @@ describe('the standalone re-prepare route (1.6.3, D41/OD3)', () => {
     // A class the build does not have; an empty input (the schema bounds it); a stale revision.
     expect((await dm.post(repreparePath(id), { revision, preparedByClass: { [uid.tidecaller]: [uid.spell.emberMark] } })).status).toBe(400);
     expect((await dm.post(repreparePath(id), { revision, preparedByClass: {} })).status).toBe(400);
+    // The legacy flat key is declared in the schema so it is seen, never silently stripped: a flat-only
+    // send is refused (preparedByClass is required on this route), and both shapes at once are refused
+    // honestly exactly as the rest route refuses them.
+    expect((await dm.post(repreparePath(id), { revision, prepared: [uid.spell.riverLance] })).status).toBe(400);
+    expect((await dm.post(repreparePath(id), { revision, prepared: [uid.spell.riverLance], preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance] } })).status).toBe(400);
     expect((await dm.post(repreparePath(id), { revision: 999, preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance] } })).status).toBe(409);
     // Permission: the owning player may, another player and an outsider may not.
     const body = { revision, preparedByClass: { [uid.bladeslinger]: [uid.spell.riverLance] } };

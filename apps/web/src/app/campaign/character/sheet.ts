@@ -691,8 +691,8 @@ export class CharacterSheet {
   /** Save through the standalone re-prepare route (1.6.3, D41/D48): every editable class's wholesale list
    * travels in the one write; the server materialises any legacy flat list, applies the shared per-class
    * gate and merges per key — the web never migrates a multiclass flat list silently. The full editable
-   * map is sent even when unchanged, so a stale revision still answers 409 with the current sheet (never
-   * replayed); a content-identical write stores nothing under D44's suppression. */
+   * map is sent even when unchanged; the stale 409 is answered on the revision check before any content
+   * comparison (never replayed), and a content-identical write stores nothing under D44's suppression. */
   protected async saveReprepare() {
     const campaignId = this.store.id();
     const r = this.read();

@@ -762,13 +762,20 @@ export class CharacterService {
     campaignId: string,
     viewer: Viewer,
     pageId: string,
-    input: { revision: number; preparedByClass: Record<string, string[]> },
+    input: { revision: number; preparedByClass: Record<string, string[]>; prepared?: string[] },
     ctx: WriteContext,
     policy: CampaignPolicy,
   ): CharacterSheetDto {
     const page = this.pcPage(campaignId, pageId);
     const row = this.requireSheet(campaignId, pageId);
     if (input.revision !== row.revision) throw conflict('This character was changed by someone else', { current: this.dto(pageId, row, viewer.gm, policy) });
+    if (input.prepared !== undefined) {
+      // Both shapes at once (the flat key rides beside the map): refused exactly as the rest route
+      // refuses it — an honest refusal, never a silent strip of the flat key.
+      throw badRequest('Send either the legacy flat prepared list or the per-class lists, not both', [
+        { code: 'invalid-field', field: 'preparedByClass', message: 'ambiguous prepared input' },
+      ]);
+    }
     if (!Object.keys(input.preparedByClass).length) {
       throw badRequest('No prepared lists sent', [{ code: 'invalid-field', field: 'preparedByClass', message: 'empty' }]);
     }

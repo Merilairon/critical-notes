@@ -31,7 +31,8 @@ volume loses nothing; back up first as for any update ([Updating](README.md#upda
   (4/8/12/16/19) a 2014 Bard, Cleric, Druid, Sorcerer or Warlock may replace one cantrip through the
   level-up "Replace one" sub-step; the Artificer at every level gained; the Wizard's Cantrip Formulas at a
   long rest through the same shared gate. The TCE optional features are offered to every 2014 character of
-  a granting class with an honest standing warning that the feature is optional and unrecorded (D46), and
+  a granting class with an honest warning that the feature is optional and unrecorded (D46) — the warning
+  rides the offer, apply and rest answers, not a standing sheet emission (emission timing per D51) — and
   the Versatility features offer their full "one of the following" choice — replace a cantrip or swap a
   known/pact spell (D47). An illegal removal warns, never blocks.
 - **The MCP `reprepare_character` tool (D43, route per D48).** A new write tool taking the character page

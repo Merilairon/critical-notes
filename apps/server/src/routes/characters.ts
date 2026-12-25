@@ -194,6 +194,9 @@ const restInput = z.object({
  *  lists (a character has at most twenty classes), each bounded like the build schema's lists. */
 const reprepareInput = z.object({
   revision: z.number().int().min(1),
+  /** The legacy flat key, declared so a client sending it is SEEN and refused honestly in the service
+   *  (the rest route's both-shapes 400) — never silently stripped by the validator. */
+  prepared: z.array(z.string().max(300)).max(100).optional(),
   preparedByClass: z
     .record(z.string().max(300), z.array(z.string().max(300)).max(100))
     .refine((r) => Object.keys(r).length >= 1 && Object.keys(r).length <= 20, 'one to twenty class lists'),
@@ -320,7 +323,7 @@ export function characterRoutes(deps: { campaigns: CampaignService; characters: 
   // endregion
 
   // region Re-prepare (1.6.3, D41/OD3): the standalone per-class write path — no rest taken. The MCP
-  // reprepare_character tool's route; the web's standalone editor keeps saving through PATCH .../sheet.
+  // reprepare_character tool's route; the web's standalone editor saves through this route too (C8.4).
 
   app.post('/:campaignId/pages/:pageId/reprepare', sheetBodyLimit, validate('json', reprepareInput), (c) => {
     const ctx = member(c);
