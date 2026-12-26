@@ -53,7 +53,7 @@ export interface BuildResult {
 }
 
 /** Top-level props that are not entities but are consumed by the builder. */
-const AUX_PROPS = new Set(['monsterTemplate', 'legendaryGroupTemplate', '_meta']);
+const AUX_PROPS = new Set(['monsterTemplate', 'legendaryGroupTemplate', '_meta', 'bookData', 'adventureData']);
 const FILE_SKIP = /(^|\/)(foundry[^/]*|makebrew[^/]*|makecards|renderdemo|converter|changelog|life|names|msbcr|monsterfeatures|encounterbuilder)\.json$/;
 
 export interface RawCollection {
@@ -77,7 +77,7 @@ export function collectRaw(files: RawDataFile[]): RawCollection {
   let count = 0;
   for (const file of files) {
     if (FILE_SKIP.test(file.path)) continue;
-    if (/^(adventure|book|generated)\//.test(file.path)) continue;
+    if (/^generated\//.test(file.path)) continue;
     count++;
     if (file.path === 'spells/sources.json') {
       spellSources = file.json;
@@ -93,7 +93,10 @@ export function collectRaw(files: RawDataFile[]): RawCollection {
       const list = byProp.get(prop) ?? [];
       for (const ent of arr) {
         if (!isObject(ent)) continue;
-        if (typeof ent.name === 'string' || typeof ent.abbreviation === 'string') list.push({ ent, file: file.path });
+        // bookData/adventureData entries carry `id`/`source`/`data` (no `name`); accept `id` as the identity field.
+        const hasIdentity = typeof ent.name === 'string' || typeof ent.abbreviation === 'string' ||
+          ((prop === 'bookData' || prop === 'adventureData') && typeof ent.id === 'string');
+        if (hasIdentity) list.push({ ent, file: file.path });
       }
       byProp.set(prop, list);
     }
@@ -283,6 +286,35 @@ export function buildFromCollection(raw: RawCollection, opts: BuildOptions = {})
             ? entityUid('item', `${normalizeKey(String(it.genericVariant.name))}|${normalizeKey(String(it.genericVariant.source))}`)
             : null;
           emit('item', prop, it, rawEnt, generatedFrom);
+        }
+        break;
+      }
+      case 'book':
+      case 'adventure': {
+        // Books/adventures merge metadata (books.json/adventures.json) with full content
+        // (book/*.json bookData / adventure/*.json adventureData) by source id.
+        const contentProp = def.kind === 'book' ? 'bookData' : 'adventureData';
+        const contentBySource = new Map<string, JsonObject>();
+        for (const { ent } of raw.byProp.get(contentProp) ?? []) {
+          const src = normalizeKey(String(ent.source ?? ent.id ?? ''));
+          if (src && !contentBySource.has(src)) contentBySource.set(src, ent);
+        }
+        for (const { data, raw: r } of resolveAll(def.props[0]!)) {
+          const src = normalizeKey(String(data.source ?? data.id ?? ''));
+          const content = contentBySource.get(src);
+          let merged = data;
+          if (content && Array.isArray(content.data)) {
+            merged = { ...data, sections: content.data };
+          }
+          // Map cover to a synthetic top-level `images` array so the indexer's
+          // firstImagePath(data) picks it up for image_path.
+          if (isObject(data.cover) && data.cover.type === 'internal' && typeof data.cover.path === 'string') {
+            merged = {
+              ...merged,
+              images: [{ href: { type: 'internal', path: data.cover.path } }],
+            };
+          }
+          emit(def.kind, def.props[0]!, merged, r, null);
         }
         break;
       }

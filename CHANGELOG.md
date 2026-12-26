@@ -9,6 +9,37 @@ Before you update, read the entries between your version and the new one, and
 
 ## [Unreleased]
 
+## [1.7.0-pre] - 2026-12-26
+
+Books in the reference: books, source books and adventure books join the reference as new browsable
+kinds. **No database migration** — the app schema is unchanged; the reference index (`index.sqlite`)
+rebuilds on first start (`INDEXER_VERSION` 6→7), which is expected and loses nothing. Back up first as
+for any update ([Updating](README.md#updating)).
+
+### Added
+
+- **`book` and `adventure` reference kinds.** 66 books from `books.json` and 101 adventures from
+  `adventures.json` are now browsable, searchable reference entities alongside the existing 31 kinds.
+  Each entity merges catalog metadata (name, source, group, cover, published, author, table of
+  contents) with the full section tree from the `book/` and `adventure/` data directories — the
+  complete text of every rulebook and adventure is readable in the reference detail view.
+- **Cover images.** Book and adventure covers serve through the existing `/img/` route from the
+  5etools image set, shown on the detail page.
+- **Adventure spoiler policy (DM-only).** Adventure entities are visible only to the DM and co-DMs
+  in a campaign context. Players and preview-mode (no campaign) callers cannot see adventures at
+  all — the kind is omitted from the kinds panel, list/search results are filtered, and detail
+  requests return 404. Books remain visible to all campaign members per the normal source/edition
+  policy.
+- **List filters.** Books filter by group and author; adventures filter by group, storyline, and
+  level range.
+
+### Notes
+
+- Full-text search indexes book/adventure metadata and table-of-contents headings, not the complete
+  section text (the indexer's per-entity text limit). Full-content FTS is a recorded follow-up.
+- `{@book}` and `{@adventure}` inline tags in entity text are unchanged — they remain navigation
+  tags (section links), not entity links.
+
 ## [1.6.3] - 2026-12-25
 
 Character-spells follow-ups: the spell features learn their long-term model. Prepared lists become per

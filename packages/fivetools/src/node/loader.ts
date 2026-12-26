@@ -17,9 +17,9 @@ export interface DataFileInfo {
   mtimeMs: number;
 }
 
-const SKIP_DIRS = new Set(['adventure', 'book']);
+const SKIP_DIRS = new Set<string>();
 
-/** Lists JSON files under `<srcPath>/data` (adventure/book content excluded; their metadata files are kept). */
+/** Lists JSON files under `<srcPath>/data` (all directories included; `generated/` is filtered at build time). */
 export async function listDataFiles(srcPath: string): Promise<DataFileInfo[]> {
   const root = join(srcPath, 'data');
   const out: DataFileInfo[] = [];

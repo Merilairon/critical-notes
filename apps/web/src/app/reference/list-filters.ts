@@ -66,6 +66,25 @@ export const KIND_FILTERS: Record<string, FilterDef[]> = {
   feat: [{ key: 'category', label: 'Category', values: (i) => arr(i.summary['category']) }],
   optionalfeature: [{ key: 'type', label: 'Type', values: (i) => arr(i.summary['featureType']) }],
   deity: [{ key: 'pantheon', label: 'Pantheon', values: (i) => arr(i.summary['pantheon']) }],
+  book: [
+    { key: 'group', label: 'Group', values: (i) => arr(i.summary['group']) },
+    { key: 'author', label: 'Author', values: (i) => arr(i.summary['author']) },
+  ],
+  adventure: [
+    { key: 'group', label: 'Group', values: (i) => arr(i.summary['group']) },
+    { key: 'storyline', label: 'Storyline', values: (i) => arr(i.summary['storyline']) },
+    {
+      key: 'level',
+      label: 'Level',
+      values: (i) => {
+        const start = i.summary['levelStart'];
+        const end = i.summary['levelEnd'];
+        if (typeof start === 'number' && typeof end === 'number') return [`${start}-${end}`];
+        if (typeof start === 'number') return [`${start}`];
+        return [];
+      },
+    },
+  ],
 };
 
 export function filtersFor(kind: string): FilterDef[] {

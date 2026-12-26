@@ -225,6 +225,7 @@ export class CampaignService {
       crossEdition: campaign.crossEdition,
       sourceOverrides: this.overrides(campaignId),
       homebrewSources: this.homebrewSourceIds(campaignId).filter((id) => id.toLowerCase() !== own),
+      includeDmOnly: isGameMaster(role),
     });
   }
 

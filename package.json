@@ -1,6 +1,6 @@
 {
   "name": "critical-notes",
-  "version": "1.6.3",
+  "version": "1.7.0-pre",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",

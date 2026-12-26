@@ -50,6 +50,7 @@
     @case ('item') { <cn-item-block [entity]="entity()" [showName]="false" /> }
     @case ('class') { <cn-class-view [entity]="entity()" [showName]="false" /> }
     @case ('option') { <cn-character-option-block [entity]="entity()" [showName]="false" /> }
+    @case ('book') { <cn-book-block [entity]="entity()" /> }
     @default { <cn-generic-block [entity]="entity()" [showName]="false" /> }
   }
 

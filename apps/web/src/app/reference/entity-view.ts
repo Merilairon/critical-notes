@@ -9,6 +9,7 @@ import { Entries } from './render/entries';
 import { RENDER_EDITION } from './render/entry';
 import { EntityLink } from './render/entity-link';
 import { CharacterOptionBlock } from './statblocks/character-option-block';
+import { BookBlock } from './statblocks/book-block';
 import { ClassView } from './statblocks/class-view';
 import { GenericBlock } from './statblocks/generic-block';
 import { ItemBlock } from './statblocks/item-block';
@@ -20,7 +21,7 @@ const CHARACTER_OPTION_KINDS = new Set(['race', 'background', 'feat', 'optionalf
 /** Full rendering of a reference entity: header, edition/reprint info, statblock, lore and images. */
 @Component({
   selector: 'cn-entity-view',
-  imports: [RouterLink, Entries, EntityLink, MonsterStatblock, SpellBlock, ItemBlock, CharacterOptionBlock, ClassView, GenericBlock],
+  imports: [RouterLink, Entries, EntityLink, MonsterStatblock, SpellBlock, ItemBlock, CharacterOptionBlock, ClassView, GenericBlock, BookBlock],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [{ provide: RENDER_EDITION, useFactory: () => signal<string>('') }],
   templateUrl: './entity-view.html',
@@ -49,6 +50,7 @@ export class EntityView {
     if (kind === 'spell') return 'spell';
     if (kind === 'item') return 'item';
     if (kind === 'class' || kind === 'subclass') return 'class';
+    if (kind === 'book' || kind === 'adventure') return 'book';
     if (CHARACTER_OPTION_KINDS.has(kind)) return 'option';
     return 'generic';
   });
@@ -60,7 +62,12 @@ export class EntityView {
   });
 
   protected readonly image = computed(() => imgUrl(this.entity().tokenPath) ?? null);
-  protected readonly art = computed(() => imgUrl(this.entity().imagePath) ?? null);
+  // Book/adventure covers are rendered inside BookBlock; suppress the generic art display to avoid duplication.
+  protected readonly art = computed(() => {
+    const kind = this.entity().kind;
+    if (kind === 'book' || kind === 'adventure') return null;
+    return imgUrl(this.entity().imagePath) ?? null;
+  });
   protected readonly fluffEntries = computed(() => {
     const f = this.entity().fluff;
     return f && Array.isArray(f['entries']) ? (f['entries'] as unknown[]) : [];

@@ -104,6 +104,24 @@ export function buildSummary(kind: EntityKind, ent: JsonObject): EntitySummary {
       return { trapHazType: typeof ent.trapHazType === 'string' ? ent.trapHazType : null };
     case 'vehicle':
       return { vehicleType: typeof ent.vehicleType === 'string' ? ent.vehicleType : null };
+    case 'book':
+      return {
+        group: typeof ent.group === 'string' ? ent.group : null,
+        published: typeof ent.published === 'string' ? ent.published : null,
+        author: typeof ent.author === 'string' ? ent.author : null,
+        contentsCount: Array.isArray(ent.contents) ? ent.contents.length : null,
+      };
+    case 'adventure': {
+      const level = isObject(ent.level) ? ent.level : null;
+      return {
+        group: typeof ent.group === 'string' ? ent.group : null,
+        published: typeof ent.published === 'string' ? ent.published : null,
+        author: typeof ent.author === 'string' ? ent.author : null,
+        storyline: typeof ent.storyline === 'string' ? ent.storyline : null,
+        levelStart: level && typeof level.start === 'number' ? level.start : null,
+        levelEnd: level && typeof level.end === 'number' ? level.end : null,
+      };
+    }
     default:
       return {};
   }

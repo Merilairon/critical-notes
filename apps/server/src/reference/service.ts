@@ -119,6 +119,10 @@ export class ReferenceService {
       parts.push(`${alias}.edition IN (?, 'any')`);
       params.push(rulesetEdition(policy.ruleset));
     }
+    // DM-only kinds (adventures) are hidden from players and preview mode.
+    if (!policy.includeDmOnly) {
+      parts.push(`${alias}.kind != 'adventure'`);
+    }
     return { sql: parts.join(' AND '), params };
   }
 
@@ -184,6 +188,8 @@ export class ReferenceService {
     const row = this.db.prepare('SELECT * FROM entity WHERE uid = ?').get(uid) as EntityFullRow | undefined;
     if (!row) return null;
     if (row.origin === 'homebrew' && !policy.homebrewSources.has(row.source)) return null;
+    // DM-only kinds (adventures) are not served at all to non-GM callers — not even with visible: false.
+    if (row.kind === 'adventure' && !policy.includeDmOnly) return null;
     const sourceInfo = this.sources.get(row.source) ?? null;
     const sourceMap = new Map([...this.sources].map(([k, v]) => [k, v]));
     const visible = isEntityVisible({ source: row.source, edition: row.edition }, policy, sourceMap);
@@ -339,6 +345,8 @@ export class ReferenceService {
     const counts = new Map(rows.map((r) => [r.kind, r.n]));
     return Object.values(KINDS)
       .filter((k) => k.browsable)
+      // DM-only kinds are omitted entirely (not shown with count 0) for non-GM callers.
+      .filter((k) => policy.includeDmOnly || k.kind !== 'adventure')
       .map((k) => ({ kind: k.kind, label: k.label, count: counts.get(k.kind) ?? 0 }));
   }
 

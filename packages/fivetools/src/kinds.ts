@@ -44,7 +44,9 @@ export type EntityKind =
   | 'itemProperty'
   | 'itemType'
   | 'itemMastery'
-  | 'crochetPattern';
+  | 'crochetPattern'
+  | 'book'
+  | 'adventure';
 
 export interface KindDef {
   kind: EntityKind;
@@ -201,6 +203,20 @@ export const KINDS: Record<EntityKind, KindDef> = {
     defaultSource: 'CaBoMP',
     browsable: false,
   },
+  book: {
+    kind: 'book',
+    label: 'Book',
+    props: ['book'],
+    defaultSource: 'PHB',
+    browsable: true,
+  },
+  adventure: {
+    kind: 'adventure',
+    label: 'Adventure',
+    props: ['adventure'],
+    defaultSource: 'LMoP',
+    browsable: true,
+  },
 };
 
 export const ALL_KINDS = Object.keys(KINDS) as EntityKind[];
@@ -257,6 +273,14 @@ export function identityKey(prop: string, ent: Record<string, unknown>): string 
       return [ent.name, ent.source ?? (ent.inherits as Record<string, unknown> | undefined)?.source].map(s).join('|');
     case 'subrace':
       return [`${String(ent.name ?? '')} (${String(ent.raceName ?? '')})`, ent.source].map(s).join('|');
+    case 'book':
+    case 'adventure':
+      // Books/adventures carry a stable `id` (the source abbreviation); prefer it over the display name.
+      return [ent.id ?? ent.name, ent.source].map(s).join('|');
+    case 'bookData':
+    case 'adventureData':
+      // Content wrapper entries carry `id`/`source`/`data` (no `name`).
+      return [ent.id ?? ent.source, ent.source].map(s).join('|');
     default:
       return [ent.name, ent.source].map(s).join('|');
   }

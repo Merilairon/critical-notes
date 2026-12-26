@@ -71,7 +71,7 @@ export default defineConfig({
           { name: 'phone-setup', testMatch: /auth\.setup\.ts/, use: { baseURL: PHONE_BASE_URL }, metadata: { state: PHONE_DM_STATE } },
           {
             name: 'phone',
-            testMatch: /(players|combat|characters)\.spec\.ts/,
+            testMatch: /(players|combat|characters|reference-books)\.spec\.ts/,
             dependencies: ['phone-setup'],
             metadata: { phone: true },
             use: { ...PHONE_DEVICE, baseURL: PHONE_BASE_URL, storageState: PHONE_DM_STATE },

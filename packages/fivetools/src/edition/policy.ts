@@ -43,17 +43,20 @@ export interface CampaignPolicy {
   sourceOverrides: ReadonlyMap<string, boolean>;
   /** Homebrew sources (lower-cased json ids) this campaign may use. Other homebrew is never visible. */
   homebrewSources: ReadonlySet<string>;
+  /** Whether DM-only content (adventure entities) is visible. True for GMs, false for players and preview mode. */
+  includeDmOnly: boolean;
 }
 
 export function makePolicy(
   ruleset: RulesetId,
-  opts: { crossEdition?: boolean; sourceOverrides?: Iterable<[string, boolean]>; homebrewSources?: Iterable<string> } = {},
+  opts: { crossEdition?: boolean; sourceOverrides?: Iterable<[string, boolean]>; homebrewSources?: Iterable<string>; includeDmOnly?: boolean } = {},
 ): CampaignPolicy {
   return {
     ruleset,
     crossEdition: !!opts.crossEdition,
     sourceOverrides: new Map([...(opts.sourceOverrides ?? [])].map(([k, v]) => [normalizeKey(k), v])),
     homebrewSources: new Set([...(opts.homebrewSources ?? [])].map(normalizeKey)),
+    includeDmOnly: !!opts.includeDmOnly,
   };
 }
 

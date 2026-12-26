@@ -6,6 +6,7 @@ const TEXT_KEYS = new Set([
   'entries', 'entry', 'items', 'headerEntries', 'footerEntries', 'rows', 'caption', 'colLabels',
   'trait', 'action', 'bonus', 'reaction', 'legendary', 'mythic', 'spellcasting', 'variant', 'lairActions', 'regionalEffects',
   'additionalEntries', 'entriesHigherLevel', 'by', 'text',
+  'contents', 'headers',
 ]);
 
 const MAX_TEXT = 40_000;

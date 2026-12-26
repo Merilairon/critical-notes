@@ -31,7 +31,7 @@ Every item of the definition of done with its evidence. Logs are mirrored to `/h
 ## Not done (owned by the owner)
 
 - **Push and tag.** Per the plan's ground rules, nothing is tagged without the owner's go-ahead. On go-ahead: push `main`, confirm CI green, push the annotated tag `v1.6.3` (it must equal the root `package.json` version 1.6.3; push `main` **first** — the workflow refuses tags whose commit is not on `origin/main`), watch the release workflow (verify → gate → publish), verify the image `ghcr.io/merilairon/critical-notes:1.6.3` and the GitHub Release, and record the shipment in `docs/STATUS.md` and `docs/PROJECT.md` as a docs commit afterwards.
-- **The plan's §7 backlog flags** (not scheduled here): the per-owner prepared membership ruling; the `__proto__`-key hardening; the Magical Secrets choose-offers (deferred per D49); the resumed-draft multiclass flat-read warning gap; the materialisation caster-source asymmetry (recorded at the G8.1 review); the `knownSwapOffered` marker leg; the XPHB raw-uid chip name; the 1.7a commission (books in the reference) runs as a separate release before 1.7.
+- **The plan's §7 backlog flags** (not scheduled here): the per-owner prepared membership ruling; the `__proto__`-key hardening; the Magical Secrets choose-offers (deferred per D49); the resumed-draft multiclass flat-read warning gap; the materialisation caster-source asymmetry (recorded at the G8.1 review); the `knownSwapOffered` marker leg; the XPHB raw-uid chip name; the 1.7-pre commission (books in the reference) runs as a separate release before 1.7.
 
 ## Shipment record (appended after the owner's go-ahead)
 

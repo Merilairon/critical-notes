@@ -42,7 +42,7 @@ import { join } from 'node:path';
 import { getMeta, setMeta, type IndexDb } from './index-db';
 
 /** Bump when indexing logic changes in a way that alters derived rows. */
-export const INDEXER_VERSION = 6;
+export const INDEXER_VERSION = 7;
 
 export interface IndexerOptions {
   srcPath: string;
