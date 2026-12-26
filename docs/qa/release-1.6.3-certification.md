@@ -30,9 +30,9 @@ Every item of the definition of done with its evidence. Logs are mirrored to `/h
 
 ## Not done (owned by the owner)
 
-- **Push and tag.** Per the plan's ground rules, nothing is tagged without the owner's go-ahead. On go-ahead: push `main`, confirm CI green, push the annotated tag `v1.6.3` (it must equal the root `package.json` version 1.6.3; push `main` **first** — the workflow refuses tags whose commit is not on `origin/main`), watch the release workflow (verify → gate → publish), verify the image `ghcr.io/merilairon/critical-notes:1.6.3` and the GitHub Release, and record the shipment in `docs/STATUS.md` and `docs/PROJECT.md` as a docs commit afterwards.
+- **Push and tag — done 2026-12-26** (see the shipment record below); the shipment is recorded in `docs/STATUS.md` and `docs/PROJECT.md`.
 - **The plan's §7 backlog flags** (not scheduled here): the per-owner prepared membership ruling; the `__proto__`-key hardening; the Magical Secrets choose-offers (deferred per D49); the resumed-draft multiclass flat-read warning gap; the materialisation caster-source asymmetry (recorded at the G8.1 review); the `knownSwapOffered` marker leg; the XPHB raw-uid chip name; the 1.7-pre commission (books in the reference) runs as a separate release before 1.7.
 
 ## Shipment record (appended after the owner's go-ahead)
 
-<!-- appended after the tag -->
+- **2026-12-26:** main pushed (through `2bcb450`), annotated tag `v1.6.3` pushed (on `2b0457a`). Release workflow run `51869724815` green (verify → gate → publish, 7m42s; all three jobs success). GitHub Release `Critical Notes 1.6.3` published 2026-12-26T00:25:03Z. Image `ghcr.io/merilairon/critical-notes:1.6.3` multi-arch (`linux/amd64`, `linux/arm64`, index digest `sha256:1ca4367b…`) pulled without credentials and healthy (`{"ok":true,"version":"1.6.3"}`); `latest` and `1.6` point at the same digest. Shipment recorded in `docs/STATUS.md` and `docs/PROJECT.md`.
