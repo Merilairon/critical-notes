@@ -4,11 +4,12 @@ import { Router, RouterLink } from '@angular/router';
 import { PAGE_TYPE_ICONS, PAGE_TYPE_LABELS, type PageType } from '@cn/shared';
 import { ContextService } from '../../core/context.service';
 import { pageTitle } from '../../core/page-title';
+import { ActivityFeedComponent } from '../activity-feed';
 import { CampaignStore } from '../campaign.store';
 
 @Component({
   selector: 'cn-campaign-overview',
-  imports: [RouterLink],
+  imports: [RouterLink, ActivityFeedComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div class="mx-auto w-full max-w-5xl p-4 sm:p-6">
     <h1 class="font-display text-3xl font-bold">{{ store.campaign()?.name }}</h1>
@@ -56,6 +57,8 @@ import { CampaignStore } from '../campaign.store';
         <li class="px-3 py-3 text-sm text-muted">Nothing yet — create a page to get started.</li>
       }
     </ul>
+
+    <cn-activity-feed />
   </div>`,
 })
 export class CampaignOverview {
