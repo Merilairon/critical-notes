@@ -78,6 +78,13 @@
       "when": 1797767670236,
       "tag": "0010_striped_roughhouse",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1798389940583,
+      "tag": "0011_bored_bloodstorm",
+      "breakpoints": true
     }
   ]
 }

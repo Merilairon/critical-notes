@@ -1169,6 +1169,42 @@ describe('sentinel crawl: the event stream', () => {
   }, 20_000);
 });
 
+describe('sentinel crawl: the activity feed (N2.2)', () => {
+  it('player feed: only visible pages, titles included; a DM-only page and its edits never appear', async () => {
+    // Fresh plants, so the leg is self-contained whatever earlier describes left visible.
+    const hidden = (await dm.post(`${base()}/pages`, { title: 'SENTINEL feed hidden', visibility: 'dm', body: doc(para('SENTINEL feed hidden body')) })).body;
+    const open = (await dm.post(`${base()}/pages`, { title: 'Feed handout', visibility: 'all', body: doc(para('hello')) })).body;
+    const page = (await dm.get(`${base()}/pages/${hidden.id}`)).body;
+    expect((await dm.patch(`${base()}/pages/${hidden.id}`, { revision: page.revision, title: 'SENTINEL feed hidden retitled' })).status).toBe(200);
+
+    const res = await player.get(`${base()}/activity`);
+    expect(res.status).toBe(200);
+    const wire = JSON.stringify(res.body.entries);
+    expect(wire).toContain(open.id); // positive control: a visible page IS in the feed
+    expect(wire).not.toContain(hidden.id);
+    expect(wire).not.toContain('SENTINEL feed hidden'); // neither title of the DM-only page (substring covers the retitle)
+    if (ids['trashed']) expect(wire).not.toContain(ids['trashed']);
+  });
+
+  it('DM feed: trashed pages absent; MCP writes labelled with the token name; players never see the GM-only MCP page', async () => {
+    const doomed = (await dm.post(`${base()}/pages`, { title: 'Feed doomed', visibility: 'all' })).body;
+    expect((await dm.delete(`${base()}/pages/${doomed.id}`)).status).toBe(200);
+
+    const mcp = await mcpClient(app, await makeToken(dm, 'write', 'Scribe'));
+    const created = await callTool(mcp, 'create_page', { campaignId, title: 'Feed scribe page', markdown: 'Hi' });
+    expect(created.isError).toBe(false);
+
+    const res = await dm.get(`${base()}/activity`);
+    expect(res.status).toBe(200);
+    const wire = JSON.stringify(res.body.entries);
+    expect(wire).not.toContain(doomed.id); // its create was the newest row before the trash: absent, not just old
+    expect(res.body.entries[0]).toMatchObject({ pageId: created.data.id, source: 'mcp', tokenName: 'Scribe', cause: 'create' });
+
+    const playerWire = JSON.stringify((await player.get(`${base()}/activity`)).body.entries);
+    expect(playerWire).not.toContain(created.data.id); // GM-only unless visibility is set
+  });
+});
+
 describe('invites and members', () => {
   it('refuses used up, expired and withdrawn invites, and only the owner invites co-DMs', async () => {
     const once = await invite('player', { maxUses: 1 });

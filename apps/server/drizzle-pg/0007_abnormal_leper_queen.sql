@@ -1,0 +1,1 @@
+ALTER TABLE "campaign_members" ADD COLUMN "last_seen_at" bigint;

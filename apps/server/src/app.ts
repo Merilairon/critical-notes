@@ -14,6 +14,7 @@ import { HomebrewIndex } from './reference/homebrew-index';
 import type { IndexDb } from './reference/index-db';
 import { ReferenceService } from './reference/service';
 import { authRoutes } from './routes/auth';
+import { activityRoutes } from './routes/activity';
 import { campaignRoutes } from './routes/campaigns';
 import { characterRoutes } from './routes/characters';
 import { imageRoutes } from './routes/images';
@@ -50,6 +51,7 @@ import { backupRoutes } from './routes/backups';
 import { BackupScheduler } from './services/backup-scheduler';
 import { HistoryPruner } from './services/history-pruner';
 import { PageHistoryService } from './services/page-history';
+import { ActivityService } from './services/activity';
 import { TrashPurger } from './services/trash-purger';
 import { BackupService } from './services/backups';
 import { UserAdminService } from './services/users';
@@ -120,7 +122,8 @@ export function createServices({ indexDb, db, config }: AppDeps) {
   const trashPurger = new TrashPurger({ pages, templates, properties, backups, config });
   const historyPruner = new HistoryPruner({ db, backups, config });
   const pageHistory = new PageHistoryService(db, pages, properties);
-  return { eventBus, eventStreams, pageHistory, backups, backupScheduler, trashPurger, historyPruner, userAdmin, apiTokens, visibility, transfer, migration, reference, homebrewIndex, campaigns, characters, pages, homebrew, homebrewTransfer, properties, pageSearch, uploads, templates, encounters, trackers, inventory };
+  const activity = new ActivityService(db);
+  return { eventBus, eventStreams, pageHistory, activity, backups, backupScheduler, trashPurger, historyPruner, userAdmin, apiTokens, visibility, transfer, migration, reference, homebrewIndex, campaigns, characters, pages, homebrew, homebrewTransfer, properties, pageSearch, uploads, templates, encounters, trackers, inventory };
 }
 
 export type Services = ReturnType<typeof createServices>;
@@ -182,6 +185,7 @@ export function createApp(deps: AppDeps, services: Services = createServices(dep
   app.use('/api/homebrew/*', requireUser);
   app.route('/api/homebrew', homebrewRoutes(services, services.homebrewTransfer));
   app.route('/api/campaigns', campaignRoutes(services));
+  app.route('/api/campaigns', activityRoutes(services));
   app.route('/api/campaigns', playRoutes(services));
   app.route('/api/campaigns', eventRoutes(services));
   app.route('/api/campaigns', characterRoutes({ campaigns: services.campaigns, characters: services.characters, visibility: services.visibility }));

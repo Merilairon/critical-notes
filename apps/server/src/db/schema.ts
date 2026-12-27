@@ -71,6 +71,8 @@ export const campaignMembers = sqliteTable(
     /** 'dm' | 'player' */
     role: text('role').notNull(),
     joinedAt: createdAt(),
+    /** D54 (release 1.7): the member's "what's new" marker, epoch ms; null when the player feed was never read. */
+    lastSeenAt: integer('last_seen_at', { mode: 'number' }),
   },
   (t) => [primaryKey({ columns: [t.campaignId, t.userId] }), index('members_user').on(t.userId)],
 );

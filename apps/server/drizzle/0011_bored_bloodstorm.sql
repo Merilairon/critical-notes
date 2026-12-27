@@ -1,0 +1,1 @@
+ALTER TABLE `campaign_members` ADD `last_seen_at` integer;
