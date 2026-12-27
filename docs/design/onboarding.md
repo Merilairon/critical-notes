@@ -24,7 +24,7 @@ Each step is a link into the flow that already exists — the checklist adds no 
 
 ## 3. Empty states
 
-Each view's empty state names the one action that fills it (copy drafts below — UX Researcher reviews at the wave-1 review):
+Each view's empty state names the one action that fills it (copy confirmed by the owner at the wave-1 review 2026-12-26, D61):
 
 | View | Empty-state copy (draft) | Action link |
 |---|---|---|
