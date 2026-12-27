@@ -7,7 +7,7 @@ import Database from 'better-sqlite3';
 export type IndexDb = Database.Database;
 
 /** Bump when the index schema or derived columns change; forces a full rebuild. */
-export const INDEX_SCHEMA_VERSION = 5;
+export const INDEX_SCHEMA_VERSION = 6;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -96,9 +96,13 @@ CREATE TABLE IF NOT EXISTS page_search (
   title TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS page_search_campaign ON page_search(campaign_id);
+-- page_fts is content-FULL, not contentless: snippet() returns NULL on a contentless table (verified
+-- empirically 2026-12-26 — the old DDL made every snippet null, DM mode included, 1.7 I5.1). The stored
+-- text costs index space; the database is derived, excluded from backups and rebuilt on start.
+-- entity_fts stays contentless: reference-search snippets are equally dead there — flagged in
+-- docs/plans/1.7.md §7, out of I5.1's scope.
 CREATE VIRTUAL TABLE IF NOT EXISTS page_fts USING fts5(
   title, text_dm, text_player,
-  content='', contentless_delete=1,
   tokenize='unicode61 remove_diacritics 2',
   prefix='2 3'
 );

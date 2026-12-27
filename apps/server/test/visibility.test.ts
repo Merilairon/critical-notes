@@ -362,6 +362,36 @@ describe('sentinel crawl: nothing DM-only reaches a player', () => {
     expect(bodies.length).toBeGreaterThan(40);
   });
 
+  it('gives players snippets from the text they can see, and never from what they cannot (1.7 I5.1, D57)', async () => {
+    // The route stopped nulling player snippets (routes/campaigns.ts): hits carry the snippet computed from
+    // text_player — the projection docText(body, 'player') builds, which skips DM-only and unrevealed-secret
+    // subtrees (extract.ts nodeText + project.ts isHiddenFromPlayers). The town page carries public text
+    // ('Welcome to town.', the revealed secret 'The mayor is kind', the link label 'a door', 'Visible tip')
+    // beside planted markers in every hidden shape.
+    const asPages = (body: unknown) => (body as { pages: { pageId: string; title: string; snippet: string | null }[] }).pages;
+    const welcome = await player.get(`${base()}/search?q=${encodeURIComponent('Welcome')}`);
+    expect(welcome.status).toBe(200);
+    const townHit = asPages(welcome.body).find((h) => h.pageId === ids['town']);
+    expect(townHit).toBeDefined();
+    expect(townHit!.snippet).toBeTruthy();
+    expect(townHit!.snippet).toMatch(/welcome/i);
+    // A revealed secret is player-visible on the page, so its text may appear in a player snippet
+    const mayor = await player.get(`${base()}/search?q=${encodeURIComponent('mayor')}`);
+    expect(asPages(mayor.body).find((h) => h.pageId === ids['town'])?.snippet).toMatch(/mayor/i);
+    // Every hidden shape stays out of player snippets: the marker queries return no Town hit and no marker
+    // in any snippet (the crawl above asserts the same over every response body)
+    for (const q of ['SENTINEL', 'unrevealed', 'nested']) {
+      const res = await player.get(`${base()}/search?q=${encodeURIComponent(q)}`);
+      expect(res.status).toBe(200);
+      const pages = asPages(res.body);
+      expect(pages.find((h) => h.pageId === ids['town'])).toBeUndefined();
+      for (const h of pages) expect(h.snippet ?? '').not.toMatch(SENTINEL);
+    }
+    // The DM branch is unchanged: the same marker query still finds the hidden pages for the GM
+    const dmHits = await dm.get(`${base()}/search?q=${encodeURIComponent('SENTINEL')}`);
+    expect(asPages(dmHits.body).map((h) => h.title).join(' ')).toMatch(SENTINEL);
+  });
+
   it('exports the sheet as a PDF with no marker in the bytes (C5.3)', async () => {
     // The byte check is real: the request carries no Accept-Encoding, so the compress middleware hands
     // the PDF through uncompressed, and the pages are decoded through the embedded fonts' ToUnicode maps —

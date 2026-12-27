@@ -368,7 +368,10 @@ export function campaignRoutes(deps: {
     const hits = pageSearch
       .search(campaignId, q, { mode: 'player', limit: limit * 3 })
       .filter((h) => visible.has(h.pageId));
-    return c.json({ pages: hits.slice(0, limit).map((h) => ({ ...h, snippet: null })) });
+    // 1.7 I5.1 (D57): player hits carry the snippet computed from text_player — the player-projected text
+    // (DM-only and unrevealed-secret subtrees excluded by construction, packages/blocks/src/extract.ts).
+    // AppSec verified the projection before this nulling came out (docs/plans/notes/I5.1.md).
+    return c.json({ pages: hits.slice(0, limit) });
   });
 
   // region Custom properties
