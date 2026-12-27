@@ -25,9 +25,10 @@ The survey scripts walk every JSON file under `data/` except `adventure/`, `book
 | Rules | `actions.json`, `variantrules.json`, `senses.json`, `skills.json`, `languages.json`, `tables.json` | `action`, `variantrule`, `sense`, `skill`, `language`, `table`, `tableGroup` |
 | Other entities | `trapshazards.json`, `objects.json`, `vehicles.json`, `deities.json`, `rewards.json`, `cultsboons.json`, `decks.json`, `bastions.json`, `recipes.json`, `homecrafts.json`, `charcreationoptions.json`, `psionics.json` | `trap`/`hazard`, `object`, `vehicle`, `deity`, `reward`, `cult`/`boon`, `deck`/`card`, `facility`, `recipe`, `crochetPattern`, `charoption`, `psionic` |
 | Loot tables | `loot.json` | `individual`, `hoard`, `gems`, `artObjects`, `magicItems`, `dragon`, … |
+| Name tables | `names.json` | `name` (race tables with option rows and d100 min/max/result) — indexed as the `nametable` kind from 1.7 (D58); previously listed under "Not relevant to us" |
 | Books / adventures | `books.json` (66) / `adventures.json` (101) metadata + `book/book-<id>.json`, `adventure/adventure-<id>.json` content (`data: [entries…]`) | `book`, `adventure` |
 | Derived | `generated/gendata-*.json` (tag redirects, spell sources, subclass lookup, tables, maps) | n/a |
-| Not relevant to us | `foundry*.json` (VTT data), `makebrew-creature.json`, `makecards.json`, `renderdemo.json`, `converter.json`, `encounterbuilder.json` (encounter shapes), `life.json`, `names.json`, `msbcr.json` | |
+| Not relevant to us | `foundry*.json` (VTT data), `makebrew-creature.json`, `makecards.json`, `renderdemo.json`, `converter.json`, `encounterbuilder.json` (encounter shapes), `life.json`, `msbcr.json` | |
 
 `homebrew/index.json` and `prerelease/index.json` are empty loaders (`toImport: []`). No homebrew content ships with the repo.
 
