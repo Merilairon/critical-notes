@@ -54,7 +54,8 @@ export interface BuildResult {
 
 /** Top-level props that are not entities but are consumed by the builder. */
 const AUX_PROPS = new Set(['monsterTemplate', 'legendaryGroupTemplate', '_meta', 'bookData', 'adventureData']);
-const FILE_SKIP = /(^|\/)(foundry[^/]*|makebrew[^/]*|makecards|renderdemo|converter|changelog|life|names|msbcr|monsterfeatures|encounterbuilder)\.json$/;
+// names.json is no longer skipped: its `name` tables are indexed as the nametable kind (1.7 N4.2).
+const FILE_SKIP = /(^|\/)(foundry[^/]*|makebrew[^/]*|makecards|renderdemo|converter|changelog|life|msbcr|monsterfeatures|encounterbuilder)\.json$/;
 
 export interface RawCollection {
   byProp: Map<string, { ent: JsonObject; file: string }[]>;

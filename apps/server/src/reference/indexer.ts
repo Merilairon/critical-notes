@@ -42,7 +42,7 @@ import { join } from 'node:path';
 import { getMeta, setMeta, type IndexDb } from './index-db';
 
 /** Bump when indexing logic changes in a way that alters derived rows. */
-export const INDEXER_VERSION = 7;
+export const INDEXER_VERSION = 8;
 
 export interface IndexerOptions {
   srcPath: string;
@@ -143,7 +143,7 @@ export function entityToRow(
     reprint_generation: reprint.generation,
     reprinted_as: reprintedAs.length ? JSON.stringify(reprintedAs) : null,
     generated_from: e.generatedFrom,
-    summary: JSON.stringify(buildSummary(e.kind, data)),
+    summary: JSON.stringify(buildSummary(e.kind, data, e.prop)),
     data: JSON.stringify(data),
     raw: e.raw ? JSON.stringify(e.raw) : null,
     fluff: e.fluff ? JSON.stringify(e.fluff) : null,

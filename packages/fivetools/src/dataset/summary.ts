@@ -35,7 +35,7 @@ function rarity(ent: JsonObject): string | null {
   return typeof ent.rarity === 'string' ? ent.rarity : null;
 }
 
-export function buildSummary(kind: EntityKind, ent: JsonObject): EntitySummary {
+export function buildSummary(kind: EntityKind, ent: JsonObject, prop?: string): EntitySummary {
   switch (kind) {
     case 'monster': {
       const cr = crString(ent.cr);
@@ -122,6 +122,19 @@ export function buildSummary(kind: EntityKind, ent: JsonObject): EntitySummary {
         levelEnd: level && typeof level.end === 'number' ? level.end : null,
       };
     }
+    case 'loottable':
+      return {
+        family: typeof prop === 'string' ? prop : null,
+        crMin: typeof ent.crMin === 'number' ? ent.crMin : null,
+        crMax: typeof ent.crMax === 'number' ? ent.crMax : null,
+        type: typeof ent.type === 'number' || typeof ent.type === 'string' ? ent.type : null,
+      };
+    case 'nametable':
+      return {
+        options: asArray(ent.tables as JsonObject[])
+          .map((t) => (isObject(t) && typeof t.option === 'string' ? t.option : null))
+          .filter((o): o is string => o !== null),
+      };
     default:
       return {};
   }

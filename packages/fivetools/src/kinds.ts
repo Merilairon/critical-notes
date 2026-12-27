@@ -46,7 +46,9 @@ export type EntityKind =
   | 'itemMastery'
   | 'crochetPattern'
   | 'book'
-  | 'adventure';
+  | 'adventure'
+  | 'loottable'
+  | 'nametable';
 
 export interface KindDef {
   kind: EntityKind;
@@ -217,6 +219,16 @@ export const KINDS: Record<EntityKind, KindDef> = {
     defaultSource: 'LMoP',
     browsable: true,
   },
+  loottable: {
+    kind: 'loottable',
+    label: 'Loot Table',
+    // dragonMundaneItems is deliberately absent: its rows are anonymous {min,max,item} objects with no
+    // name/source, so they cannot carry an honest entity identity (1.7 N4.2 notes).
+    props: ['individual', 'hoard', 'dragon', 'gems', 'artObjects', 'magicItems'],
+    defaultSource: 'DMG',
+    browsable: true,
+  },
+  nametable: { kind: 'nametable', label: 'Name Table', props: ['name'], defaultSource: 'XGE', browsable: true },
 };
 
 export const ALL_KINDS = Object.keys(KINDS) as EntityKind[];
@@ -281,6 +293,17 @@ export function identityKey(prop: string, ent: Record<string, unknown>): string 
     case 'adventureData':
       // Content wrapper entries carry `id`/`source`/`data` (no `name`).
       return [ent.id ?? ent.source, ent.source].map(s).join('|');
+    case 'individual':
+    case 'hoard':
+    case 'dragon':
+    case 'gems':
+    case 'artObjects':
+    case 'magicItems':
+    case 'name':
+      // Loot families share name+source across props (individual and hoard both carry "Challenge 0-4"
+      // from DMG and XDMG), so the prop (the table family) is part of the identity. Name tables are one
+      // per race; the prop is constant there but kept for uniformity.
+      return [prop, ent.name, ent.source].map(s).join('|');
     default:
       return [ent.name, ent.source].map(s).join('|');
   }
