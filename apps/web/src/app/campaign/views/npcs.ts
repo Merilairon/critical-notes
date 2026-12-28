@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { CampaignStore } from '../campaign.store';
+import { EmptyState } from './empty-state';
 import { facetStr, typedPages, type TypedPage } from './typed-pages';
 
 @Component({
   selector: 'cn-npc-list',
-  imports: [RouterLink],
+  imports: [RouterLink, EmptyState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div class="mx-auto w-full max-w-6xl p-4 sm:p-6">
     <div class="flex flex-wrap items-center gap-2">
@@ -35,7 +36,7 @@ import { facetStr, typedPages, type TypedPage } from './typed-pages';
               </td>
             </tr>
           } @empty {
-            <tr><td colspan="7" class="px-3 py-4 text-muted">No NPCs yet.</td></tr>
+            <tr><td colspan="7" class="p-3"><cn-empty-state copy="No NPCs yet. Add the innkeeper, the quest giver, the rival." actionLabel="Create an NPC" (action)="create()" /></td></tr>
           }
         </tbody>
       </table>

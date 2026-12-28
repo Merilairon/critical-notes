@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { CampaignStore } from '../campaign.store';
+import { EmptyState } from './empty-state';
 import { facetStr, typedPages, type TypedPage } from './typed-pages';
 
 const KIND_ICON: Record<string, string> = { world: '🌍', region: '🗺️', settlement: '🏘️', site: '📍', room: '🚪', other: '•' };
@@ -38,7 +39,7 @@ export class LocationNode {
 
 @Component({
   selector: 'cn-location-list',
-  imports: [LocationNode],
+  imports: [LocationNode, EmptyState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div class="mx-auto w-full max-w-4xl p-4 sm:p-6">
     <div class="flex items-center gap-2">
@@ -52,7 +53,7 @@ export class LocationNode {
       @if (data.items().length) {
         <cn-location-node [all]="data.items()" [parentId]="null" />
       } @else {
-        <p class="text-sm text-muted">No locations yet.</p>
+        <cn-empty-state copy="No locations yet. Pin down where the story happens." actionLabel="Create a location" (action)="create()" />
       }
     </div>
   </div>`,

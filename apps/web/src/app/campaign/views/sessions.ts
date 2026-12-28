@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { CampaignStore } from '../campaign.store';
+import { EmptyState } from './empty-state';
 import { facetStr, typedPages, type TypedPage } from './typed-pages';
 
 @Component({
   selector: 'cn-session-log',
-  imports: [RouterLink],
+  imports: [RouterLink, EmptyState],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div class="mx-auto w-full max-w-4xl p-4 sm:p-6">
     <div class="flex items-center gap-2">
@@ -28,7 +29,7 @@ import { facetStr, typedPages, type TypedPage } from './typed-pages';
           }
         </li>
       } @empty {
-        <li class="text-sm text-muted">No sessions yet.</li>
+        <li class="p-3"><cn-empty-state copy="No sessions yet. A session page holds the night's notes and recaps." actionLabel="Create a session" (action)="create()" /></li>
       }
     </ol>
   </div>`,

@@ -6,10 +6,12 @@ import { ContextService } from '../../core/context.service';
 import { pageTitle } from '../../core/page-title';
 import { ActivityFeedComponent } from '../activity-feed';
 import { CampaignStore } from '../campaign.store';
+import { EmptyState } from './empty-state';
+import { OnboardingChecklist } from './onboarding-checklist';
 
 @Component({
   selector: 'cn-campaign-overview',
-  imports: [RouterLink, ActivityFeedComponent],
+  imports: [RouterLink, ActivityFeedComponent, EmptyState, OnboardingChecklist],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div class="mx-auto w-full max-w-5xl p-4 sm:p-6">
     <h1 class="font-display text-3xl font-bold">{{ store.campaign()?.name }}</h1>
@@ -17,6 +19,8 @@ import { CampaignStore } from '../campaign.store';
       <p class="mt-1 text-muted">{{ store.campaign()?.description }}</p>
     }
     <p class="mt-1 text-sm text-muted">{{ context.ruleset().label }}</p>
+
+    <cn-onboarding-checklist />
 
     <div class="mt-5 grid grid-cols-[repeat(auto-fill,minmax(min(100%,7rem),1fr))] gap-2 sm:grid-cols-4">
       @for (c of counts(); track c.type) {
@@ -54,7 +58,7 @@ import { CampaignStore } from '../campaign.store';
           </a>
         </li>
       } @empty {
-        <li class="px-3 py-3 text-sm text-muted">Nothing yet — create a page to get started.</li>
+        <li class="p-3"><cn-empty-state copy="This campaign is empty. Start with a session page for your next game night." actionLabel="Create a session" (action)="create('session')" /></li>
       }
     </ul>
 

@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal, viewChild, type ElementRef } from '@angular/core';
 import { Router } from '@angular/router';
 import type { CreatedInviteDto, InviteDto, MemberDto } from '@cn/shared';
 import { firstValueFrom } from 'rxjs';
@@ -36,8 +36,14 @@ const ROLE_LABELS = { dm: 'DM (owner)', codm: 'Co-DM', player: 'Player' } as con
     </ul>
 
     @if (store.isGm()) {
+      @if (members().length < 2) {
+        <div class="mt-4 flex flex-wrap items-center gap-2 rounded-md border border-line bg-panel px-3 py-2 text-sm" data-empty-members>
+          <p class="text-muted">You're the only one here. Invite a player to share the table.</p>
+          <button type="button" class="rounded-md border border-line px-2 py-1 text-sm hover:border-accent touch:min-h-[44px]" (click)="focusInvite()">Invite a player</button>
+        </div>
+      }
       <h3 class="mt-4 mb-1 text-sm font-semibold">Invite links</h3>
-      <form class="flex flex-wrap items-end gap-2 text-sm" (submit)="$event.preventDefault(); create(role.value, days.value, uses.value)">
+      <form #inviteForm class="flex flex-wrap items-end gap-2 text-sm" data-invite-form (submit)="$event.preventDefault(); create(role.value, days.value, uses.value)">
         <label class="flex flex-col gap-1"><span class="text-xs text-muted">As</span>
           <select #role class="cn-prop-input"><option value="player">Player</option>@if (store.isOwner()) {<option value="codm">Co-DM</option>}</select>
         </label>
@@ -76,6 +82,9 @@ export class MembersPanel {
   protected readonly store = inject(CampaignStore);
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
+  /** The invite form, for the solo-DM empty state's action. A viewChild (not an ElementRef inject) so the
+   * panel also constructs without rendering (the confirm-guards spec news it up): the query stays unset. */
+  private readonly inviteForm = viewChild<ElementRef<HTMLElement>>('inviteForm');
   protected readonly members = this.store.members;
   protected readonly invites = signal<InviteDto[]>([]);
   protected readonly link = signal<string | null>(null);
@@ -101,6 +110,11 @@ export class MembersPanel {
 
   protected roleLabel(m: MemberDto) {
     return ROLE_LABELS[m.role];
+  }
+
+  /** The solo-DM empty state's action: put the cursor in the invite form below. */
+  protected focusInvite() {
+    this.inviteForm()?.nativeElement.querySelector<HTMLElement>('select')?.focus();
   }
   protected characterNames(m: MemberDto) {
     return m.characters.map((c) => c.title).join(', ');
