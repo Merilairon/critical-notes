@@ -59,4 +59,4 @@ All legs done 2026-12-28 on the final tree (gate, e2e ×3, Docker e2e, restore d
 
 ## Shipment record
 
-- **2026-12-28:** certified tree committed on `main`; annotated tag `v1.7.0` on that commit; `main` and the tag pushed. CI/CodeQL/release-workflow/GitHub Release/image evidence appended below as it completed.
+- **2026-12-28:** certified tree `39d2766` committed on `main`; annotated tag `v1.7.0` on `39d2766`; both pushed (`main` ec82400..39d2766 — all of release 1.7's work; tag new). CI run `52403090131` success (4m25s), CodeQL run `52403086572` success (2m42s). Release workflow run `52403092728` success (8m7s; jobs: Check tag/version/changelog, Typecheck/lint/test/build, Publish image and release — all success). GitHub Release **Critical Notes 1.7.0** published 2026-12-28T23:01:05Z (not draft, not prerelease). Image `ghcr.io/merilairon/critical-notes:1.7.0` multi-arch (`linux/amd64`, `linux/arm64`; index digest `sha256:b93d59e7…`) pulled without credentials and healthy (`{"ok":true,"version":"1.7.0"}`); `latest` moved to the same digest `sha256:b93d59e7…` (the full release took `latest`, unlike the pre-release). Shipment recorded in `docs/STATUS.md`.
