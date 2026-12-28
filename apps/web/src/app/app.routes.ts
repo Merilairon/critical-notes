@@ -63,6 +63,7 @@ export const routes: Routes = [
           { path: 'encounters/:encounterId', loadComponent: () => import('./play/encounter-builder').then((m) => m.EncounterBuilder), title: 'Encounter', canActivate: [gmGuard] },
           { path: 'trackers/:trackerId', loadComponent: () => import('./play/tracker-page').then((m) => m.TrackerPage), title: 'Combat', canActivate: [gmGuard] },
           { path: 'inventory', loadComponent: () => import('./play/inventory-page').then((m) => m.InventoryPage), title: 'Inventory' },
+          { path: 'generators', loadComponent: () => import('./play/generators').then((m) => m.GeneratorsPage), title: 'Generators', canActivate: [gmGuard] },
           { path: 'settings', loadComponent: () => import('./campaign/settings').then((m) => m.CampaignSettings), title: 'Settings' },
           { path: 'p/:pageId', loadComponent: () => import('./campaign/page-editor').then((m) => m.PageEditor) },
           // The character builder (task C3.2): a GM's "New character", and a player's own while the campaign allows it (D9)

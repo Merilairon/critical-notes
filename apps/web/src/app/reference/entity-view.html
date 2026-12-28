@@ -51,6 +51,7 @@
     @case ('class') { <cn-class-view [entity]="entity()" [showName]="false" /> }
     @case ('option') { <cn-character-option-block [entity]="entity()" [showName]="false" /> }
     @case ('book') { <cn-book-block [entity]="entity()" /> }
+    @case ('rollable-table') { <cn-table-roller [entity]="entity()" /> }
     @default { <cn-generic-block [entity]="entity()" [showName]="false" /> }
   }
 

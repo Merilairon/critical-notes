@@ -48,3 +48,30 @@ describe('reference list filters', () => {
     expect(sortItems(spells, 'name', -1)[0]!.name).toBe('Light');
   });
 });
+
+describe('loot and name table filters (N4.3)', () => {
+  const loot = [
+    item('Challenge 0-4', 'DMG', { family: 'hoard', crMin: 0, crMax: 4 }),
+    item('Challenge 5-10', 'DMG', { family: 'hoard', crMin: 5, crMax: 10 }),
+    item('10 gp Gemstones', 'DMG', { family: 'gems', type: 10 }),
+    item('Magic Item Table A', 'DMG', { family: 'magicItems', type: 'A' }),
+    item('Challenge 17+', 'DMG', { family: 'hoard', crMin: 17 }),
+  ];
+  const names = [item('Dragonborn', 'XGE', { options: ['Female', 'Male'] }), item('Dwarf', 'XGE', { options: [''] })];
+
+  it('filters loot tables by family, CR band and type with honest labels', () => {
+    const defs = filtersFor('loottable');
+    expect(applyFilters(loot, defs, parseFilterParams({ family: 'hoard' }, defs), '').map((i) => i.name)).toEqual(['Challenge 0-4', 'Challenge 5-10', 'Challenge 17+']);
+    expect(applyFilters(loot, defs, parseFilterParams({ cr: '5-10' }, defs), '').map((i) => i.name)).toEqual(['Challenge 5-10']);
+    expect(applyFilters(loot, defs, parseFilterParams({ type: 'a' }, defs), '').map((i) => i.name)).toEqual(['Magic Item Table A']);
+    const cr = defs.find((d) => d.key === 'cr')!;
+    expect(filterOptions(loot, cr).map((o) => o.label)).toEqual(['CR 0-4', 'CR 5-10', 'CR 17+']);
+    const type = defs.find((d) => d.key === 'type')!;
+    expect(filterOptions(loot, type).map((o) => o.label)).toEqual(['10 gp', 'Table A']);
+  });
+
+  it('filters name tables by option', () => {
+    const defs = filtersFor('nametable');
+    expect(applyFilters(names, defs, parseFilterParams({ option: 'female' }, defs), '').map((i) => i.name)).toEqual(['Dragonborn']);
+  });
+});

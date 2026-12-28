@@ -8,6 +8,7 @@ import { imgUrl } from '../core/urls';
 import { Entries } from './render/entries';
 import { RENDER_EDITION } from './render/entry';
 import { EntityLink } from './render/entity-link';
+import { TableRoller } from '../play/generators/table-roller';
 import { CharacterOptionBlock } from './statblocks/character-option-block';
 import { BookBlock } from './statblocks/book-block';
 import { ClassView } from './statblocks/class-view';
@@ -21,7 +22,7 @@ const CHARACTER_OPTION_KINDS = new Set(['race', 'background', 'feat', 'optionalf
 /** Full rendering of a reference entity: header, edition/reprint info, statblock, lore and images. */
 @Component({
   selector: 'cn-entity-view',
-  imports: [RouterLink, Entries, EntityLink, MonsterStatblock, SpellBlock, ItemBlock, CharacterOptionBlock, ClassView, GenericBlock, BookBlock],
+  imports: [RouterLink, Entries, EntityLink, MonsterStatblock, SpellBlock, ItemBlock, CharacterOptionBlock, ClassView, GenericBlock, BookBlock, TableRoller],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [{ provide: RENDER_EDITION, useFactory: () => signal<string>('') }],
   templateUrl: './entity-view.html',
@@ -52,6 +53,7 @@ export class EntityView {
     if (kind === 'class' || kind === 'subclass') return 'class';
     if (kind === 'book' || kind === 'adventure') return 'book';
     if (CHARACTER_OPTION_KINDS.has(kind)) return 'option';
+    if (kind === 'loottable' || kind === 'nametable') return 'rollable-table';
     return 'generic';
   });
 

@@ -38,6 +38,15 @@ const RARITY_ORDER = ['none', 'common', 'uncommon', 'rare', 'very rare', 'legend
 
 export const SOURCE_FILTER: FilterDef = { key: 'source', label: 'Source', values: (i) => [lower(i.source)], format: (v) => v.toUpperCase() };
 
+const LOOT_FAMILY_LABEL: Record<string, string> = {
+  individual: 'Individual',
+  hoard: 'Hoard',
+  dragon: 'Dragon hoard',
+  gems: 'Gems',
+  artobjects: 'Art objects',
+  magicitems: 'Magic items',
+};
+
 export const KIND_FILTERS: Record<string, FilterDef[]> = {
   monster: [
     { key: 'cr', label: 'CR', values: (i) => arr(i.summary['cr']), sort: (a, b) => crSortValue(a.value) - crSortValue(b.value) },
@@ -85,6 +94,31 @@ export const KIND_FILTERS: Record<string, FilterDef[]> = {
       },
     },
   ],
+  loottable: [
+    { key: 'family', label: 'Treasure', values: (i) => arr(i.summary['family']), format: (v) => LOOT_FAMILY_LABEL[v] ?? v },
+    {
+      key: 'cr',
+      label: 'CR band',
+      values: (i) => {
+        const min = i.summary['crMin'];
+        const max = i.summary['crMax'];
+        if (typeof min !== 'number') return [];
+        return [`${min}-${typeof max === 'number' ? max : ''}`];
+      },
+      sort: (a, b) => Number(a.value.split('-')[0]) - Number(b.value.split('-')[0]),
+      format: (v) => {
+        const [min, max] = v.split('-');
+        return max ? `CR ${min}-${max}` : `CR ${min}+`;
+      },
+    },
+    {
+      key: 'type',
+      label: 'Type',
+      values: (i) => arr(i.summary['type']),
+      format: (v) => (/^\d+$/.test(v) ? `${v} gp` : `Table ${v.toUpperCase()}`),
+    },
+  ],
+  nametable: [{ key: 'option', label: 'Option', values: (i) => arr(i.summary['options']) }],
 };
 
 export function filtersFor(kind: string): FilterDef[] {
