@@ -110,7 +110,11 @@ export interface PreState {
   updatedAt: number;
 }
 
-/** Folds into the newest row only when it is the same person's, source's and kind of save, within the window (design 4.2). */
+/**
+ * Folds into the newest row only when it is the same person's, source's and kind of save, within the window (design 4.2).
+ * The window measures from the newest row's stored `createdAt`, which since the G10.1 review fix carries the latest
+ * save's time — so the window is sliding (each save within the window of the previous one keeps the run alive).
+ */
 function mayFold(newest: RevisionRow, ctx: WriteContext, now: number, windowMs: number, sameOperation: boolean): boolean {
   if (newest.authorUserId !== ctx.userId || newest.source !== ctx.source || (newest.tokenId ?? null) !== (ctx.tokenId ?? null)) return false;
   if (sameOperation && (newest.cause === 'create' || newest.cause === 'import')) return true;
@@ -169,10 +173,15 @@ export function recordRevision(
 
   if (newest && newest.contentHash === postHash) return;
 
-  let createdAt = a.now;
+  const createdAt = a.now;
   let cause: RevisionCause = a.ctx.cause;
   if (newest && a.pre && newest.contentHash === a.pre.hash && mayFold(newest, a.ctx, a.now, a.settings.coalesceMinutes * 60_000, a.sameOperation)) {
-    createdAt = newest.createdAt; // a run is one entry starting when it began
+    // G10.1 review fix (owner decision 2026-12-28): the folded row keeps the LATEST save's time, not the run's
+    // first — a save that folds into an older run must still satisfy the activity feed's `createdAt > marker`
+    // filter, or it never appears in a player's "what's new". Consequence, accepted by the owner: the fold
+    // window in mayFold now measures from the latest save (sliding), so a continuous typing session folds
+    // into one row; the design comments read that way ("saves within this many minutes fold", C0.4 §5 "ten
+    // ticks leave one row"). page-history.test.ts carries the updated semantics.
     if (a.sameOperation && (newest.cause === 'create' || newest.cause === 'import')) cause = newest.cause as RevisionCause;
     tx.delete(pageRevisions).where(and(eq(pageRevisions.pageId, a.pageId), eq(pageRevisions.revision, newest.revision))).run();
   }

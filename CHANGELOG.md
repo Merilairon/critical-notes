@@ -71,6 +71,9 @@ nothing.
   buttons' accessible names carry the block name (an axe Label-in-Name finding, fixed).
 - Role changes take effect on open event streams immediately (the hub re-resolves the member's role per
   event) — pre-existing behavior, now reachable because regular edits emit.
+- **Folded history entries carry the latest save's time** (pre-push review fix): a save that folds into an
+  older run now satisfies the activity feed's "new since" filter. The fold window slides with it — a
+  continuous typing session folds into one entry.
 
 ### Fixed
 
@@ -80,6 +83,14 @@ nothing.
 - **False conflicts between disjoint editors** (found in I4.2, pre-existing since F1.2): the rebase diff
   read the server's `textAlign: null` normalization as an edit on every block. Null-valued attrs are now
   dropped from the comparison.
+- **The player activity feed could show a page's DM-era titles after a share** (found at the pre-push
+  review): the feed filtered on the page's current visibility, but a visibility flip records no revision
+  row. Player entries now carry the page's live title; the DM feed keeps historical titles.
+- **A same-level block reorder could be silently lost by the conflict auto-rebase** (found at the pre-push
+  review): the rebase matches blocks by id and records no position. A reorder now parks under the banner
+  with an honest message instead of saving over it.
+- **The loot roller silently dropped some magic-item rows** (found at the pre-push review): rows that
+  choose from a group (`fromGeneric`/`fromGroup`/`fromItems`) now produce an honest note instead of no item.
 
 ### Notes
 

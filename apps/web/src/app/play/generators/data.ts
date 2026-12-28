@@ -27,8 +27,13 @@ export class GeneratorData {
   private readonly dice = inject(DiceService);
   readonly rng = inject(GEN_RNG);
 
-  /** Every dice expression roll goes through DiceService: the per-browser log keeps them all. */
-  readonly roller: Roller = (expr, label) => this.dice.roll(expr, label)?.roll.total ?? 0;
+  /** Every dice expression roll goes through DiceService: the per-browser log keeps them all. An expression
+   *  that fails to parse rolls 0 — warned, not silent (G10.1 review). */
+  readonly roller: Roller = (expr, label) => {
+    const total = this.dice.roll(expr, label)?.roll.total;
+    if (total === undefined) console.warn(`[generators] dice expression failed to parse: "${expr}" (${label ?? 'no label'}) — rolling 0`);
+    return total ?? 0;
+  };
 
   private key = '';
   private entities = new Map<string, Promise<EntityDto>>();

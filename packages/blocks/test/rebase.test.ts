@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyPlayerDiff, blockLabel, diffBlocksById, findConflicts, type BlockDocument, type BlockNode } from '../src/index';
+import { applyPlayerDiff, blockLabel, diffBlocksById, findConflicts, hasSameLevelReorder, type BlockDocument, type BlockNode } from '../src/index';
 
 /** A paragraph with a stable id, as the server returns it (visibility/revealed are server-owned). */
 const p = (id: string, text: string, attrs: Record<string, unknown> = {}) => ({
@@ -254,5 +254,39 @@ describe('blockLabel', () => {
   it('truncates long text and falls back to the type name', () => {
     expect(blockLabel(p('a', 'x'.repeat(100)))).toHaveLength(61);
     expect(blockLabel({ type: 'horizontalRule', attrs: { id: 'h' } })).toBe('horizontalRule');
+  });
+});
+
+describe('hasSameLevelReorder (G10.1 review: a reorder must never be silently dropped by the rebase)', () => {
+  it('detects a pure same-level reorder that diffBlocksById reads as an empty diff', () => {
+    const base = doc(p('a', 'One'), p('b', 'Two'), p('c', 'Three'));
+    const edited = doc(ep('c', 'Three'), ep('a', 'One'), ep('b', 'Two'));
+    expect([...diffBlocksById(base, edited).changed.keys()]).toEqual([]); // the hole this guard closes
+    expect(hasSameLevelReorder(base, edited)).toBe(true);
+  });
+
+  it('is false for an unchanged order and for pure text edits', () => {
+    const base = doc(p('a', 'One'), p('b', 'Two'));
+    expect(hasSameLevelReorder(base, doc(ep('a', 'One'), ep('b', 'Two')))).toBe(false);
+    expect(hasSameLevelReorder(base, doc(ep('a', 'One edited'), ep('b', 'Two')))).toBe(false);
+  });
+
+  it('detects a reorder interleaved with an addition', () => {
+    const base = doc(p('a', 'One'), p('b', 'Two'));
+    const edited = doc(ep('b', 'Two'), ep(null, 'Inserted'), ep('a', 'One'));
+    expect(hasSameLevelReorder(base, edited)).toBe(true);
+  });
+
+  it('detects a reorder inside a container paired by id', () => {
+    const base = doc(quote('q', p('a', 'One'), p('b', 'Two')));
+    const edited = doc(equote('q', ep('b', 'Two'), ep('a', 'One')));
+    expect(hasSameLevelReorder(base, edited)).toBe(true);
+  });
+
+  it('is false for a cross-level move (removal + addition preserves it) and for a removal', () => {
+    const base = doc(p('a', 'One'), quote('q', p('b', 'Moved')));
+    const moved = doc(ep('a', 'One'), ep('b', 'Moved'), equote('q'));
+    expect(hasSameLevelReorder(base, moved)).toBe(false);
+    expect(hasSameLevelReorder(base, doc(ep('a', 'One'), equote('q', ep('b', 'Moved'))))).toBe(false);
   });
 });

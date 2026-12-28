@@ -16,7 +16,7 @@ import {
   type UpdatePageInput,
 } from '@cn/shared';
 import { firstValueFrom } from 'rxjs';
-import { applyPlayerDiff, blockLabel, diffBlocksById, findConflicts, type BlockDocument, type BlockNode, type PlayerDiff } from '@cn/blocks';
+import { applyPlayerDiff, blockLabel, diffBlocksById, findConflicts, hasSameLevelReorder, type BlockDocument, type BlockNode, type PlayerDiff } from '@cn/blocks';
 import { BlockView } from '../blocks/block-view';
 import { errorMessage } from '../core/http.interceptor';
 import { LayoutService } from '../core/layout.service';
@@ -72,6 +72,9 @@ export class PageEditor implements OnDestroy {
   protected readonly conflictChoices = signal<Record<string, ConflictChoice>>({});
   /** An honest note in the banner, e.g. when a choice cannot be applied automatically. */
   protected readonly conflictNote = signal('');
+  /** Set when the rebase parked for a reason with no per-block view (a same-level reorder, G10.1 review):
+   *  the banner shows this text and Reload takes the other side's version deliberately. */
+  protected readonly parkedReason = signal('');
   /** The banner's per-block yours/theirs view (I4.3, D56): both versions' text, the word diff marking what changed. */
   protected readonly conflictBlocks = computed(() => {
     const ids = this.conflictIds();
@@ -289,6 +292,19 @@ export class PageEditor implements OnDestroy {
           this.store.patchSummary(server);
           return;
         }
+        if (hasSameLevelReorder(base as BlockDocument, edited as BlockDocument)) {
+          // G10.1 review (major): diffBlocksById matches by id and records no position, so a same-level
+          // reorder yields an empty diff and applyPlayerDiff would silently drop it while reporting
+          // 'saved'. Park instead: the typing stays on screen and Reload deliberately takes the other
+          // side's version (D55's unmergeable-conflict shape — there is no per-block choice for an order).
+          restore(edited);
+          this.conflictIds.set([]);
+          this.parkedReason.set(
+            'Your block order cannot be merged with the other side’s changes automatically. Your text is still on screen — Reload page takes the other side’s version; re-apply your order after it loads.',
+          );
+          this.status.set('conflict');
+          return;
+        }
         const player = diffBlocksById(base as BlockDocument, edited as BlockDocument);
         const theirs: PlayerDiff = theirsBase
           ? diffBlocksById(theirsBase as BlockDocument, server.body as BlockDocument)
@@ -362,8 +378,11 @@ export class PageEditor implements OnDestroy {
         base = edited;
       }
       // Repeated misses (someone saves continuously): put everything back and show the banner — only while the
-      // page this rebase started on is still the loaded one; a late failure belongs to the old page, not the new
+      // page this rebase started on is still the loaded one; a late failure belongs to the old page, not the new.
+      // The banner state is cleared first (G10.1 review): stale conflict ids would make Reload take the
+      // discard branch and drop the re-pended typing instead of re-attempting the merge.
       if (this.page()?.id === id) {
+        this.clearConflict();
         restore(this.page()?.body);
         this.status.set('conflict');
       }
@@ -398,12 +417,13 @@ export class PageEditor implements OnDestroy {
     }
   }
 
-  /** Clears the banner's conflict state: the ids, the theirs document, the choices and the note. */
+  /** Clears the banner's conflict state: the ids, the theirs document, the choices, the note and any parked reason. */
   private clearConflict() {
     this.conflictIds.set([]);
     this.conflictTheirs.set(null);
     this.conflictChoices.set({});
     this.conflictNote.set('');
+    this.parkedReason.set('');
   }
 
   /**
@@ -459,6 +479,7 @@ export class PageEditor implements OnDestroy {
     clearTimeout(this.timer);
     if (this.rebasing()) return false; // the rebase owns the save while it runs (F1.2 QA)
     if (this.saving) await this.saving;
+    if (this.rebasing()) return false; // G10.1 review: a rebase may have started while this flush waited
     const p = this.page();
     if (!p || !Object.keys(this.pending).length) return false;
     if (this.pendingPageId !== p.id) {
@@ -476,10 +497,12 @@ export class PageEditor implements OnDestroy {
       try {
         const saved = await firstValueFrom(this.http.patch<PageDto>(`/api/campaigns/${this.store.id()}/pages/${p.id}`, { ...change, revision: p.revision }));
         this.store.patchSummary(saved);
+        // The editor may show another page by now: a late answer for the old one must not overwrite it —
+        // including its rebase baseline (G10.1 review, major: a poisoned baseline made the next page's
+        // rebase read every block as an addition and duplicate them into the saved document)
+        if (this.page()?.id !== p.id) return;
         this.baselineDoc.set(saved.body);
         this.clearConflict();
-        // The editor may show another page by now: a late answer for the old one must not overwrite it
-        if (this.page()?.id !== p.id) return;
         // Keep local unsaved edits (e.g. typing during the request) and adopt the server's state otherwise
         this.page.set({ ...saved, body: this.page()?.body ?? saved.body });
         this.status.set('saved');
@@ -730,10 +753,12 @@ export class PageEditor implements OnDestroy {
   /**
    * The banner's Reload page button. A mergeable conflict (a plain 409) rebases: the pending edits are merged onto the
    * newer revision instead of being discarded (F1.2). An unmergeable one (the banner names the blocks and offered
-   * copy) discards deliberately, as the old button did.
+   * copy, or parked with a reason such as a same-level reorder) discards deliberately, as the old button did.
    */
   protected async reloadAfterConflict() {
-    if (this.conflictIds().length) {
+    // A per-block conflict or a parked reorder: Reload deliberately takes the other side's version.
+    // A plain mergeable 409 rebases instead (F1.2).
+    if (this.conflictIds().length || this.parkedReason()) {
       this.clearConflict();
       this.pending = {};
       this.pendingPageId = null;

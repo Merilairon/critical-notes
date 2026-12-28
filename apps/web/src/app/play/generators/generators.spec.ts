@@ -108,6 +108,26 @@ describe('rollLoot (N4.3)', () => {
     expect(out.notes.join(' ')).toContain('mundane items are not available');
   });
 
+  it('states an unresolvable choose row (fromGeneric/fromGroup/fromItems) instead of dropping it silently (G10.1 review)', () => {
+    const sources: LootSources = {
+      ...SOURCES,
+      magicItems: [...SOURCES.magicItems, { type: 'G', source: 'DMG', table: [{ min: 1, max: 100, choose: { fromGeneric: { group: 'major' } } }] }],
+    };
+    const entry: LootEntryData = {
+      name: 'Challenge 5-10',
+      source: 'DMG',
+      crMin: 5,
+      crMax: 10,
+      table: [{ min: 1, max: 100, magicItems: [{ type: 'G', amount: '1d4' }] }],
+    };
+    const roller = rollerFrom({ 'Challenge 5-10 treasure row': 50, 'Challenge 5-10 magic items': 1, 'Magic item table G': 42 });
+    const out = rollLoot(entry, sources, roller, () => 0);
+    expect(out.magicItems).toEqual([]);
+    expect(out.rarityPicks).toEqual([]);
+    expect(out.notes.join(' ')).toContain('fromGeneric');
+    expect(out.notes.join(' ')).toContain('cannot resolve');
+  });
+
   it('notes when a family table is missing from the campaign sources', () => {
     const roller = rollerFrom({ 'Challenge 5-10 treasure row': 30, 'Challenge 5-10 artObjects': 1 });
     const out = rollLoot(DMG_HOARD_5_10, { ...SOURCES, artObjects: [] }, roller, () => 0);

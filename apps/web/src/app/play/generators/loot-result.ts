@@ -15,7 +15,7 @@ import type { LootResult } from './loot';
     <div class="rounded-lg border border-line bg-panel p-3" role="status" aria-label="Treasure roll result">
       @if (title()) {<p class="text-sm font-medium">{{ title() }}</p>}
       @if (result().coins.length) {
-        <p class="mt-1 text-sm">Coins: @for (c of result().coins; track c.denomination) {<span>{{ c.amount }} {{ c.denomination }}</span>@if (!$last) {, }}</p>
+        <p class="mt-1 text-sm">Coins: @for (c of result().coins; track $index) {<span>{{ c.amount }} {{ c.denomination }}</span>@if (!$last) {, }}</p>
       }
       @for (g of result().gems; track $index) {
         <p class="mt-1 text-sm">{{ g.gp }} gp gems ({{ g.items.length }}): @for (i of g.items; track $index) {<cn-inline [text]="i" />@if (!$last) {, }}</p>
@@ -26,7 +26,7 @@ import type { LootResult } from './loot';
       @for (m of result().magicItems; track $index) {
         <p class="mt-1 text-sm">Magic item (table {{ m.table }}): <cn-inline [text]="m.ref" />@if (m.spellLevel != null) {<span class="text-muted"> — spell level {{ m.spellLevel }}</span>}</p>
       }
-      @for (p of result().rarityPicks; track p.uid) {
+      @for (p of result().rarityPicks; track $index) {
         <p class="mt-1 text-sm">Magic item ({{ p.rarity }}): <cn-entity-link [uid]="p.uid" kind="item">{{ p.name }}</cn-entity-link></p>
       }
       @for (n of result().notes; track $index) {<p class="mt-1 text-sm text-muted">{{ n }}</p>}

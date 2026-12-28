@@ -14,6 +14,10 @@
  * (the old character-service emitter stayed silent for those; D62's "every committed page write" covers them).
  * This service replaces the character service's sheet-only emitter, so exactly one publisher owns the event
  * and a character write still emits exactly once per flush.
+ *
+ * Honest limit (G10.1 review): trash, restore and move writes do not pass through the pages commit hook, so
+ * they emit no `page-updated` (pre-existing no-event behavior — the activity feed still records them, only
+ * live arrival is silent). "Every committed page write" covers the create/update paths that run through the hook.
  */
 import { eq } from 'drizzle-orm';
 import { campaignMembers } from '../db/schema';

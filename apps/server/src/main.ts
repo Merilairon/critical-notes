@@ -13,7 +13,7 @@ import { ensureDataDirs, loadConfig } from './config';
 import { openAppDb } from './db';
 import { refuseWhileRestoring } from './lib/restore-marker';
 import { createShutdown, installSignalHandlers } from './lib/shutdown';
-import { openIndexDb } from './reference/index-db';
+import { getMeta, openIndexDb, setMeta } from './reference/index-db';
 import { runIndexer } from './reference/indexer';
 import { assertBackupDirWritable, BackupError, validateBackupDir } from './services/backups';
 import { purgeOldResets } from './services/users';
@@ -63,9 +63,17 @@ const sync = services.homebrew.syncIndex();
 console.log(`Homebrew indexed: ${sync.indexed} entities${sync.warnings.length ? ` (${sync.warnings.length} warnings)` : ''}`);
 const builtins = services.templates.upsertBuiltins();
 if (builtins.created || builtins.updated) console.log(`Built-in templates: ${builtins.created} added, ${builtins.updated} updated`);
-if (services.pageSearch.count() === 0) {
+// G10.1 review: gate the rebuild on a pending flag, not the row count — a rebuild that crashed midway left
+// count > 0 and every later boot skipped it forever (a permanently partial index). The flag lives in the
+// derived index DB (no app-schema migration); reindexAll upserts per page, so a retry is idempotent.
+const PAGE_REBUILD_KEY = 'page_search_rebuild_pending';
+if (getMeta(indexDb, PAGE_REBUILD_KEY) === '1' || services.pageSearch.count() === 0) {
+  // Set before the rebuild and cleared only after it succeeds: a crash midway leaves the flag set, so the
+  // next boot retries (reindexAll upserts per page, so a retry is idempotent).
+  setMeta(indexDb, PAGE_REBUILD_KEY, '1');
   const n = services.pages.reindexAll();
   if (n) console.log(`Page index rebuilt for ${n} pages`);
+  setMeta(indexDb, PAGE_REBUILD_KEY, '0');
 }
 
 const { app } = createApp({ config, indexDb, db }, services);

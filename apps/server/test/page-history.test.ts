@@ -80,14 +80,12 @@ describe('recording', () => {
     expect(newest.properties).toEqual({});
   });
 
-  it('folds saves of the same author and source inside the window into one row that keeps its first time', async () => {
+  it('folds saves of the same author and source inside the window into one row that carries the latest save time (sliding window, G10.1 review)', async () => {
     const p = await newPage();
     const t0 = Date.now();
     const now = vi.spyOn(Date, 'now');
     now.mockReturnValue(t0);
     await edit(p.id, { body: doc(para('one')) });
-    const first = rows(p.id).at(-1)!;
-    expect(first.cause).toBe('edit');
     now.mockReturnValue(t0 + 60_000);
     await edit(p.id, { body: doc(para('two')) });
     now.mockReturnValue(t0 + 119_000);
@@ -95,10 +93,13 @@ describe('recording', () => {
     expect(causes(p.id)).toEqual(['create', 'edit']); // revision 1, then ONE edit row for revisions 2 to 4
     const run = rows(p.id).at(-1)!;
     expect(run.revision).toBe(4);
-    expect(run.createdAt).toBe(first.createdAt);
+    expect(run.createdAt).toBe(t0 + 119_000); // the latest save's time, so the feed's marker filter sees the run
     expect(JSON.stringify(run.body)).toContain('three');
-    now.mockReturnValue(t0 + 3 * 60_000);
-    await edit(p.id, { body: doc(para('four')) }); // window passed (measured from the first save of the run)
+    now.mockReturnValue(t0 + 180_000);
+    await edit(p.id, { body: doc(para('four')) }); // still inside the window: it slides (61 s since the last save)
+    expect(causes(p.id)).toEqual(['create', 'edit']);
+    now.mockReturnValue(t0 + 301_000);
+    await edit(p.id, { body: doc(para('five')) }); // window passed (121 s since the last save at t0+180 s)
     expect(causes(p.id)).toEqual(['create', 'edit', 'edit']);
   });
 

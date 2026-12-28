@@ -108,6 +108,9 @@ function who(e: ActivityEntry): string {
             {{ loadingMore() ? 'Loading…' : 'Older activity' }}
           </button>
         }
+        @if (moreError()) {
+          <p class="mt-1 text-sm text-muted" role="alert">Could not load older activity. {{ moreError() }}</p>
+        }
         <p class="mt-2 text-xs text-muted">Quick successive saves appear as one entry, and the feed reaches only as far back as the page history keeps.</p>
       }
     </section>
@@ -123,6 +126,8 @@ export class ActivityFeedComponent {
   protected readonly loading = signal(true);
   protected readonly loadingMore = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** A pagination failure, shown beside the button — never replacing the loaded feed (G10.1 review). */
+  protected readonly moreError = signal<string | null>(null);
 
   protected readonly key = key;
   protected readonly who = who;
@@ -175,8 +180,10 @@ export class ActivityFeedComponent {
   private async load(id: string) {
     this.loading.set(true);
     this.error.set(null);
+    this.moreError.set(null);
     try {
       const feed = await firstValueFrom(this.http.get<ActivityFeed>(this.url(id, `?limit=${PAGE_SIZE}`)));
+      if (this.store.id() !== id) return; // G10.1 review: a slow answer for campaign A must not land on B
       this.entries.set(feed.entries);
       this.nextCursor.set(feed.nextCursor);
       this.loaded = true;
@@ -198,6 +205,7 @@ export class ActivityFeedComponent {
     this.refreshing = true;
     try {
       const feed = await firstValueFrom(this.http.get<ActivityFeed>(this.url(id, `?limit=${PAGE_SIZE}`)));
+      if (this.store.id() !== id) return; // G10.1 review: campaign switched mid-flight
       const held = new Set(this.entries().map(key));
       const fresh = feed.entries.filter((e) => !held.has(key(e)));
       if (fresh.length) this.entries.set([...fresh, ...this.entries()].slice(0, MAX_HELD));
@@ -218,13 +226,15 @@ export class ActivityFeedComponent {
     const before = this.nextCursor();
     if (!id || !before || this.loadingMore()) return;
     this.loadingMore.set(true);
+    this.moreError.set(null);
     try {
       const feed = await firstValueFrom(this.http.get<ActivityFeed>(this.url(id, `?limit=${PAGE_SIZE}&before=${encodeURIComponent(before)}`)));
+      if (this.store.id() !== id) return; // G10.1 review: campaign switched mid-flight
       const held = new Set(this.entries().map(key));
       this.entries.set([...this.entries(), ...feed.entries.filter((e) => !held.has(key(e)))]);
       this.nextCursor.set(feed.nextCursor);
     } catch (e) {
-      this.error.set(errorMessage(e));
+      this.moreError.set(errorMessage(e)); // G10.1 review: a pagination failure must not replace the loaded feed
     } finally {
       this.loadingMore.set(false);
     }

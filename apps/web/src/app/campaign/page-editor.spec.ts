@@ -358,6 +358,39 @@ describe('PageEditor save and reload (live toast)', () => {
     expect(JSON.stringify(editor.page()!.body)).toContain('Player version');
   });
 
+  it('a same-level reorder parks under the banner instead of being silently dropped (G10.1 review)', async () => {
+    const a = para('a', 'One');
+    const b = para('b', 'Two');
+    const { fixture, el } = await mount(false, docWith(a, b));
+    const http = TestBed.inject(HttpTestingController);
+    const editor = fixture.componentInstance as unknown as {
+      onBody(d: object): void;
+      flush(): Promise<boolean>;
+      status(): string;
+      conflictIds(): string[];
+      parkedReason(): string;
+      page(): { body: object } | null;
+    };
+    // The user reorders the two blocks (same ids, new order) — diffBlocksById reads this as an empty diff
+    editor.onBody(docWith(para('b', 'Two'), para('a', 'One')));
+    const flushing = editor.flush();
+    await settle();
+    http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' }).flush('', { status: 409, statusText: 'Conflict' });
+    await settle();
+    // The rebase refetches; someone else saved meanwhile, so a merge is genuinely needed
+    http.expectOne({ method: 'GET', url: '/api/campaigns/c1/pages/p1' }).flush(pageDto(2, docWith(a, b, para('dm1', 'DM block'))));
+    expect(await flushing).toBe(true);
+    await settle();
+    fixture.detectChanges();
+    // No save is sent: an order cannot be merged by id-matching, so it parks with the typing on screen
+    http.expectNone({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' });
+    expect(editor.status()).toBe('conflict');
+    expect(editor.conflictIds()).toEqual([]);
+    expect(editor.parkedReason()).toContain('block order');
+    expect(el.textContent).toContain('Your block order cannot be merged');
+    expect(JSON.stringify(editor.page()!.body)).toContain('Two'); // the reordered document stays on screen
+  });
+
   it('a DM editor rebases an autosave 409 the same way: disjoint blocks both kept (I4.2 two-DM proof)', async () => {
     const hello = para('a', 'Hello');
     const world = para('b', 'World');

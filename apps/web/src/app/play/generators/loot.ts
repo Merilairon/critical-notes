@@ -42,7 +42,7 @@ export interface MagicRow {
   max?: number;
   item?: string;
   spellLevel?: number;
-  choose?: { fromMatching?: { rarity?: string } };
+  choose?: { fromMatching?: { rarity?: string }; fromGeneric?: unknown; fromGroup?: unknown; fromItems?: unknown };
 }
 export interface LootSources {
   gems: { type: number; source: string; table: string[] }[];
@@ -120,6 +120,12 @@ export function rollLoot(entry: LootEntryData, sources: LootSources, roller: Rol
         out.rarityPicks.push({ rarity, uid: pick.uid, name: pick.name });
       } else if (row.item) {
         out.magicItems.push({ table: type, ref: row.item, spellLevel: row.spellLevel ?? null });
+      } else {
+        // G10.1 review (major): choose.fromGeneric / fromGroup / fromItems rows name an item group, not a
+        // concrete item, and the indexed data cannot resolve them yet — dropping them silently under-delivers
+        // the table (loot.json carries 100 fromGeneric, 6 fromGroup and 51 fromItems rows). Say so honestly.
+        const form = row.choose?.fromGeneric != null ? 'fromGeneric' : row.choose?.fromGroup != null ? 'fromGroup' : row.choose?.fromItems != null ? 'fromItems' : 'an unnamed group';
+        out.notes.push(`Magic item table "${type}" row ${roll} chooses ${form}, which this roller cannot resolve yet — no item rolled for this row.`);
       }
     }
   };

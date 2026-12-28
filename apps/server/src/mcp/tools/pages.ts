@@ -120,7 +120,7 @@ export function pageTools(t: Tools) {
   t.write(
     'update_page',
     'Edit a page',
-    'Changes a page. Text: "markdown" replaces all of it (needs the revision from get_page); "edits" replaces exact snippets; "appendMarkdown" adds to the end. Moving: "parent" (id, exact title, or "" for the top level) and "after" (a sibling to follow). Only the fields you give change. Conflicts: a write based on a stale revision fails and names the current revision — read the page again with get_page, re-apply the edit and retry; concurrent changes are never merged automatically. "edits" and "appendMarkdown" given without a revision re-apply once onto the newer version and report it in warnings.',
+    'Changes a page. Text: "markdown" replaces all of it (needs the revision from get_page); "edits" replaces exact snippets; "appendMarkdown" adds to the end. Moving: "parent" (id, exact title, or "" for the top level) and "after" (a sibling to follow). Only the fields you give change. Conflicts: the server never merges concurrent changes — a write based on a stale revision fails with the current revision named; read the page again with get_page, re-apply the edit and retry. A write given without a revision that hits a conflict re-applies once onto the newer version and says so in warnings.',
     z.object({
       campaignId,
       pageId,
@@ -169,11 +169,13 @@ export function pageTools(t: Tools) {
       try {
         page = await save(current);
       } catch (err) {
-        // Someone saved in between: edits and appends are re-applied once to the newer version
+        // Someone saved in between: a revision-less write is re-applied once to the newer version, and the
+        // response says so in warnings (G10.1 review: the description promised this warning — it now exists).
         if (!(err instanceof ApiError && err.status === 409) || a.revision !== undefined) throw err;
         warnings.length = 0;
         current = await getPage(a.campaignId, a.pageId);
         page = await save(current);
+        warnings.push(`Someone saved in between; re-applied once onto the newer version (the page is now at revision ${page.revision}) — read it again with get_page before further edits`);
       }
       if (a.parent !== undefined || a.after !== undefined) {
         const parentId = a.parent === undefined ? page.parentId : a.parent === '' ? null : dir.idFor(a.parent, undefined, 'the parent');

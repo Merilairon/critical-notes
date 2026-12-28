@@ -21,7 +21,7 @@ export function activityRoutes(deps: { campaigns: CampaignService; activity: Act
   const feedQuery = z.object({
     mode: z.enum(['dm', 'player']).optional(),
     before: z.string().min(1).max(120).optional(),
-    limit: z.preprocess((v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v), z.number().int().min(1).max(MAX_FEED_PAGE)).optional(),
+    limit: z.preprocess((v) => (typeof v === 'string' && /^(0|[1-9]\d*)$/.test(v) ? Number(v) : v), z.number().int().min(1).max(MAX_FEED_PAGE)).optional(),
   });
 
   app.get('/:campaignId/activity', validate('query', feedQuery), (c) => {

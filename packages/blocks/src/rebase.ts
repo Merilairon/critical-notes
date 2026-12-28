@@ -149,6 +149,41 @@ export function diffBlocksById(base: BlockDocument | null, edited: BlockDocument
 }
 
 /**
+ * True when `edited` reorders same-level blocks relative to `base` — the same ids at a level in a different
+ * order. diffBlocksById matches by id and records no position, so a pure reorder produces an empty diff and
+ * applyPlayerDiff would silently drop it while the editor reports 'saved' (G10.1 review, major): the rebase
+ * parks under the banner instead. Additions and removals interleaved with the reorder are detected too (the
+ * matched ids are compared in order); a cross-level move is not a reorder (it reads as removal + addition,
+ * which preserves it).
+ */
+export function hasSameLevelReorder(base: BlockDocument | null, edited: BlockDocument): boolean {
+  const walk = (b: BlockNode[] | undefined, e: BlockNode[] | undefined): boolean => {
+    const bn = b ?? [];
+    const en = e ?? [];
+    const bIds = bn.map((n) => idOf(n)).filter((x): x is string => !!x);
+    const eIds = en.map((n) => idOf(n)).filter((x): x is string => !!x);
+    const eSet = new Set(eIds);
+    const bSet = new Set(bIds);
+    const bPresent = bIds.filter((id) => eSet.has(id)); // the matched ids, in baseline order
+    const ePresent = eIds.filter((id) => bSet.has(id)); // the same ids, in edited order
+    if (bPresent.length > 1 && bPresent.some((id, i) => id !== ePresent[i])) return true;
+    // Recurse into containers paired by id (same type), as diffBlocksById does
+    const bById = new Map<string, BlockNode>();
+    for (const n of bn) {
+      const id = idOf(n);
+      if (id) bById.set(id, n);
+    }
+    for (const n of en) {
+      const id = idOf(n);
+      const before = id ? bById.get(id) : undefined;
+      if (before && isContainer(before) && isContainer(n) && before.type === n.type && walk(before.content, n.content)) return true;
+    }
+    return false;
+  };
+  return walk(base?.content, edited.content);
+}
+
+/**
  * Blocks both sides touched so the player's edit cannot be merged automatically. Both merely removing the same
  * block is agreement, not a conflict; additions between different parents never conflict (new ids are distinct).
  * Ancestor/descendant races count too (F1.2 QA): the other side editing inside a subtree the player removed, removing

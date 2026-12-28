@@ -115,6 +115,9 @@
               </div>
             </div>
           }
+        } @else if (parkedReason()) {
+          <span>{{ parkedReason() }}</span>
+          <button type="button" class="cn-btn rounded border-accent px-2 py-0.5 text-sm font-normal text-accent touch:min-h-[44px]" (click)="reloadAfterConflict()">Reload page</button>
         } @else {
           <span>Someone else changed this page. Your unsaved text is still here; Reload page merges it into the new version.</span>
           <button type="button" class="cn-btn rounded border-accent px-2 py-0.5 text-sm font-normal text-accent touch:min-h-[44px]" (click)="reloadAfterConflict()">Reload page</button>

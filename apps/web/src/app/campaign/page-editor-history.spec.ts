@@ -283,11 +283,21 @@ describe('PageEditor history wiring', () => {
     const patch = http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' });
     // the editor now shows another page (as a finished load would)
     (fixture.componentInstance as unknown as { page: { set(p: PageDto): void } }).page.set(reply({ id: 'p2', title: 'New page' }) as unknown as PageDto);
-    patch.flush(reply({ title: 'Old edit', revision: 9 }));
+    patch.flush(
+      reply({
+        title: 'Old edit',
+        revision: 9,
+        body: { schemaVersion: 1, type: 'doc', content: [{ type: 'paragraph', attrs: { id: 'old' }, content: [{ type: 'text', text: 'OLD PAGE BODY' }] }] },
+      }),
+    );
     await settle();
     expect(editor.page().id).toBe('p2');
     expect(editor.page().title).toBe('New page');
     expect(editor.status()).not.toBe('saved');
+    // G10.1 review (major): the late answer must not poison the new page's rebase baseline either — a
+    // poisoned baseline made the next rebase read every block as an addition and duplicate them on save
+    const baseline = (fixture.componentInstance as unknown as { baselineDoc(): unknown }).baselineDoc();
+    expect(JSON.stringify(baseline)).not.toContain('OLD PAGE BODY');
   });
 
   it('a failed save for the old page does not put its change back as pending on the new page', async () => {

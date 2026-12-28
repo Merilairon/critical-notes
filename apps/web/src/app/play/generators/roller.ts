@@ -6,8 +6,9 @@
  */
 export type Roller = (expr: string, label?: string) => number;
 
-/** Uniform 1..max from an injectable RNG (0..1). */
-export const randInt = (rng: () => number, max: number): number => 1 + Math.floor(rng() * max);
+/** Uniform 1..max from an injectable RNG returning [0,1) (Math.random's contract); clamped so an rng() of
+ * exactly 1 cannot return max+1 and crash the `!` call sites (G10.1 review). */
+export const randInt = (rng: () => number, max: number): number => Math.min(max, 1 + Math.floor(rng() * max));
 
 /** The row a roll lands on (`max` defaults to `min`). */
 export function pickRow<T extends { min: number; max?: number }>(rows: readonly T[], roll: number): T | null {

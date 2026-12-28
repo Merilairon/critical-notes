@@ -67,8 +67,8 @@ describe('DM feed', () => {
     } while (cursor);
     expect(seen).toEqual([...created].reverse()); // newest first, no duplicates, none skipped
 
-    for (const bad of ['0', '51', '1e0', '+1', '0x1', '%201', '1.5', 'x']) expect([bad, (await feed(dm, `?limit=${bad}`)).status]).toEqual([bad, 400]);
-    for (const bad of ['garbage', '1:2', '1::2', 'abc:def:1']) expect([bad, (await feed(dm, `?before=${bad}`)).status]).toEqual([bad, 400]);
+    for (const bad of ['0', '01', '007', '51', '1e0', '+1', '0x1', '%201', '1.5', 'x']) expect([bad, (await feed(dm, `?limit=${bad}`)).status]).toEqual([bad, 400]);
+    for (const bad of ['garbage', '1:2', '1::2', 'abc:def:1', '1:2:3:x', '1:2:3:4:5']) expect([bad, (await feed(dm, `?before=${bad}`)).status]).toEqual([bad, 400]);
   });
 
   it('carries the entry shape, cause and source labels, newest first', async () => {
@@ -94,7 +94,7 @@ describe('DM feed', () => {
     expect(res.body.entries[0].pageId).toBe(p.id); // the newest write overall leads the feed
   });
 
-  it('honors folding: a run of saves is one entry starting when the run began', async () => {
+  it('honors folding: a run of saves is one entry carrying the latest save time (sliding window, G10.1 review)', async () => {
     const t0 = Date.now();
     const now = vi.spyOn(Date, 'now').mockReturnValue(t0);
     const p = await newPage({ title: 'Run' });
@@ -106,13 +106,19 @@ describe('DM feed', () => {
 
     let mine = (await feed(dm)).body.entries.filter((e: { pageId: string }) => e.pageId === p.id);
     expect(mine.map((e: { cause: string }) => e.cause)).toEqual(['edit', 'create']); // one edit row for revisions 2-4
-    expect(mine[0]).toMatchObject({ revision: 4, at: t0 }); // the run keeps its first time
+    expect(mine[0]).toMatchObject({ revision: 4, at: t0 + 119_000 }); // the run carries its latest save's time
 
-    now.mockReturnValue(t0 + 3 * 60_000);
-    await edit(p.id, { body: doc(para('four')) }); // window passed, measured from the run's first save
+    now.mockReturnValue(t0 + 180_000);
+    await edit(p.id, { body: doc(para('four')) }); // still inside the window: it slides (61 s since the last save)
+    mine = (await feed(dm)).body.entries.filter((e: { pageId: string }) => e.pageId === p.id);
+    expect(mine.map((e: { cause: string }) => e.cause)).toEqual(['edit', 'create']);
+    expect(mine[0]).toMatchObject({ revision: 5, at: t0 + 180_000 });
+
+    now.mockReturnValue(t0 + 301_000);
+    await edit(p.id, { body: doc(para('five')) }); // window passed (121 s since the last save)
     mine = (await feed(dm)).body.entries.filter((e: { pageId: string }) => e.pageId === p.id);
     expect(mine.map((e: { cause: string }) => e.cause)).toEqual(['edit', 'edit', 'create']);
-    expect(mine[0]).toMatchObject({ revision: 5, at: t0 + 3 * 60_000 });
+    expect(mine[0]).toMatchObject({ revision: 6, at: t0 + 301_000 });
   });
 
   it('labels MCP writes with the token name and never folds them', async () => {
@@ -205,5 +211,105 @@ describe('player feed', () => {
   it('answers 404 for a member of another campaign', async () => {
     const other = (await dm.post('/api/campaigns', { name: 'Other', ruleset: '2014' })).body.id;
     expect((await player.get(`/api/campaigns/${other}/activity`)).status).toBe(404);
+  });
+
+  it('paginates the player feed across the marker move (G10.1 review: page 2 must not come back empty)', async () => {
+    const t0 = Date.now();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(t0);
+    const camp = (await dm.post('/api/campaigns', { name: 'Paginated', ruleset: '2014' })).body.id;
+    const inv = await dm.post(`/api/campaigns/${camp}/invites`, { role: 'player' });
+    const pg = new TestClient(app);
+    expect((await pg.post('/api/auth/register', { token: inv.body.token, username: 'pag', displayName: 'Pag', password: 'a long enough password' })).status).toBe(201);
+    const pgId = (await pg.get('/api/auth/me')).body.user.id;
+    const ids: string[] = [];
+    for (let i = 1; i <= 5; i++) {
+      now.mockReturnValue(t0 + i * 1000);
+      ids.push((await dm.post(`/api/campaigns/${camp}/pages`, { title: `PG${i}`, visibility: 'all' })).body.id);
+    }
+
+    // Opening read: newest 2, marker moves to the read's start.
+    now.mockReturnValue(t0 + 10_000);
+    const p1 = await pg.get(`/api/campaigns/${camp}/activity?limit=2`);
+    expect(p1.status).toBe(200);
+    expect(p1.body.entries.map((e: { pageId: string }) => e.pageId)).toEqual([ids[4], ids[3]]);
+    expect(p1.body.nextCursor).toBeTruthy();
+    const markerAfterOpen = markerOf(pgId);
+    expect(markerAfterOpen).toBe(t0 + 10_000);
+
+    // Page 2 keeps the opening window from the cursor: the next 2, not an empty page.
+    now.mockReturnValue(t0 + 11_000);
+    const p2 = await pg.get(`/api/campaigns/${camp}/activity?limit=2&before=${encodeURIComponent(p1.body.nextCursor)}`);
+    expect(p2.status).toBe(200);
+    expect(p2.body.since).toBeNull(); // the opening read had no marker yet
+    expect(p2.body.entries.map((e: { pageId: string }) => e.pageId)).toEqual([ids[2], ids[1]]);
+    expect(markerOf(pgId)).toBe(markerAfterOpen); // paged reads never write the marker
+
+    // Page 3: the last one, cursor exhausted.
+    const p3 = await pg.get(`/api/campaigns/${camp}/activity?limit=2&before=${encodeURIComponent(p2.body.nextCursor)}`);
+    expect(p3.body.entries.map((e: { pageId: string }) => e.pageId)).toEqual([ids[0]]);
+    expect(p3.body.nextCursor).toBeNull();
+
+    // A fresh read after the marker moved shows only what is newer than it.
+    now.mockReturnValue(t0 + 12_000);
+    const cur = (await dm.get(`/api/campaigns/${camp}/pages/${ids[0]}`)).body;
+    await dm.patch(`/api/campaigns/${camp}/pages/${ids[0]}`, { revision: cur.revision, title: 'PG1 b' });
+    now.mockReturnValue(t0 + 13_000);
+    const fresh = await pg.get(`/api/campaigns/${camp}/activity`);
+    expect(fresh.body.since).toBe(markerAfterOpen);
+    expect(fresh.body.entries.map((e: { pageId: string }) => e.pageId)).toEqual([ids[0]]);
+  });
+
+  it('shows a save that folds into an older run once it is newer than the marker (G10.1 review)', async () => {
+    const t0 = Date.now();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(t0);
+    const camp = (await dm.post('/api/campaigns', { name: 'Folded', ruleset: '2014' })).body.id;
+    const inv = await dm.post(`/api/campaigns/${camp}/invites`, { role: 'player' });
+    const pg = new TestClient(app);
+    expect((await pg.post('/api/auth/register', { token: inv.body.token, username: 'fol', displayName: 'Fol', password: 'a long enough password' })).status).toBe(201);
+    const p = (await dm.post(`/api/campaigns/${camp}/pages`, { title: 'Folded', visibility: 'all' })).body;
+
+    now.mockReturnValue(t0 + 10_000);
+    await dm.patch(`/api/campaigns/${camp}/pages/${p.id}`, { revision: p.revision, body: doc(para('one')) });
+    // Player opens at t0+30 s: sees both rows, marker moves to t0+30 s.
+    now.mockReturnValue(t0 + 30_000);
+    const first = await pg.get(`/api/campaigns/${camp}/activity`);
+    expect(first.body.entries).toHaveLength(2);
+
+    // DM saves again at t0+60 s: folds into the t0+10 s edit row, which now carries t0+60 s.
+    now.mockReturnValue(t0 + 60_000);
+    const cur = (await dm.get(`/api/campaigns/${camp}/pages/${p.id}`)).body;
+    await dm.patch(`/api/campaigns/${camp}/pages/${p.id}`, { revision: cur.revision, body: doc(para('two')) });
+
+    // The folded row is newer than the marker, so the player sees it (it carried t0+10 s before the fix).
+    now.mockReturnValue(t0 + 70_000);
+    const second = await pg.get(`/api/campaigns/${camp}/activity`);
+    expect(second.body.since).toBe(t0 + 30_000);
+    expect(second.body.entries).toHaveLength(1);
+    expect(second.body.entries[0]).toMatchObject({ pageId: p.id, cause: 'edit', at: t0 + 60_000 });
+  });
+
+  it('never leaks a DM-era revision title after a page is shared (G10.1 blocker: live-title projection)', async () => {
+    const camp = (await dm.post('/api/campaigns', { name: 'Flip', ruleset: '2014' })).body.id;
+    const inv = await dm.post(`/api/campaigns/${camp}/invites`, { role: 'player' });
+    const pg = new TestClient(app);
+    expect((await pg.post('/api/auth/register', { token: inv.body.token, username: 'flip', displayName: 'Flip', password: 'a long enough password' })).status).toBe(201);
+
+    // Written while DM-only: the title changes twice, then the page is shared (a visibility-only write
+    // records no revision row, so nothing bounds the player feed to post-share rows).
+    const p = (await dm.post(`/api/campaigns/${camp}/pages`, { title: 'Operation Blackstone', visibility: 'dm' })).body;
+    await dm.patch(`/api/campaigns/${camp}/pages/${p.id}`, { revision: p.revision, title: 'Blackstone 2' });
+    const cur = (await dm.get(`/api/campaigns/${camp}/pages/${p.id}`)).body;
+    await dm.patch(`/api/campaigns/${camp}/pages/${p.id}`, { revision: cur.revision, visibility: 'all' });
+
+    // Player first read (no marker): the page's rows are visible now, but only under its LIVE title.
+    const playerWire = JSON.stringify((await pg.get(`/api/campaigns/${camp}/activity`)).body.entries);
+    expect(playerWire).toContain(p.id);
+    expect(playerWire).toContain('Blackstone 2');
+    expect(playerWire).not.toContain('Operation Blackstone');
+
+    // The DM feed keeps the historical titles — game masters may see their own history.
+    const dmWire = JSON.stringify((await dm.get(`/api/campaigns/${camp}/activity`)).body.entries);
+    expect(dmWire).toContain('Operation Blackstone');
+    expect(dmWire).toContain('Blackstone 2');
   });
 });

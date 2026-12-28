@@ -1208,7 +1208,30 @@ describe('sentinel crawl: the activity feed (N2.2)', () => {
     expect(wire).toContain(open.id); // positive control: a visible page IS in the feed
     expect(wire).not.toContain(hidden.id);
     expect(wire).not.toContain('SENTINEL feed hidden'); // neither title of the DM-only page (substring covers the retitle)
-    if (ids['trashed']) expect(wire).not.toContain(ids['trashed']);
+    expect(wire).not.toContain(ids['trashed']); // unconditional (G10.1 review): the fixture always plants it
+    // G10.1 review: every branch of the player predicate, both directions — the characterFacets branch had no leg.
+    expect(wire).toContain(ids['pc']); // own character (visibility dm, facet → player): the characterFacets branch
+    expect(wire).toContain(ids['selectedMe']); // selected-for-me: the pageViewers branch
+    for (const key of ['hidden', 'selectedOther', 'spy', 'scout', 'trashed']) expect(wire).not.toContain(ids[key]);
+    expect(wire).not.toContain('SENTINEL spy'); // a character facet pointing at the DM, not the player
+    expect(wire).not.toContain('SENTINEL unseen scout');
+  });
+
+  it('player feed: sharing a page never leaks its DM-era revision titles (G10.1 review blocker)', async () => {
+    // Fresh plants, created after the leg above moved the player's marker, so their rows sit above it.
+    const p = (await dm.post(`${base()}/pages`, { title: 'SENTINEL flip old title', visibility: 'dm' })).body;
+    let cur = (await dm.get(`${base()}/pages/${p.id}`)).body;
+    expect((await dm.patch(`${base()}/pages/${p.id}`, { revision: cur.revision, title: 'SENTINEL flip new title' })).status).toBe(200);
+    cur = (await dm.get(`${base()}/pages/${p.id}`)).body;
+    expect((await dm.patch(`${base()}/pages/${p.id}`, { revision: cur.revision, visibility: 'all' })).status).toBe(200);
+
+    const playerWire = JSON.stringify((await player.get(`${base()}/activity`)).body.entries);
+    expect(playerWire).toContain(p.id);
+    expect(playerWire).toContain('SENTINEL flip new title'); // the live title
+    expect(playerWire).not.toContain('SENTINEL flip old title'); // the DM-era revision title never reaches a player
+    // The DM feed keeps the historical titles (game masters may see their own history)
+    const dmWire = JSON.stringify((await dm.get(`${base()}/activity`)).body.entries);
+    expect(dmWire).toContain('SENTINEL flip old title');
   });
 
   it('DM feed: trashed pages absent; MCP writes labelled with the token name; players never see the GM-only MCP page', async () => {

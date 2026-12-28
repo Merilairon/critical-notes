@@ -54,7 +54,14 @@ export class OnboardingChecklist {
     effect(() => {
       const id = this.store.id();
       const me = this.store.myId();
-      this.dismissed.set(!!id && !!me && localStorage.getItem(dismissKey(id, me)) === '1');
+      // G10.1 review: storage can throw (blocked cookies, private mode) — the checklist then simply reappears
+      let dismissed = false;
+      try {
+        dismissed = !!id && !!me && localStorage.getItem(dismissKey(id, me)) === '1';
+      } catch {
+        // leave dismissed false
+      }
+      this.dismissed.set(dismissed);
     });
   }
 
@@ -83,7 +90,11 @@ export class OnboardingChecklist {
   protected dismiss() {
     const id = this.store.id();
     const me = this.store.myId();
-    if (id && me) localStorage.setItem(dismissKey(id, me), '1');
+    try {
+      if (id && me) localStorage.setItem(dismissKey(id, me), '1');
+    } catch {
+      // Storage blocked: the dismissal lasts for this session only (G10.1 review)
+    }
     this.dismissed.set(true);
   }
 }
