@@ -171,15 +171,24 @@ describe('PageEditor history wiring', () => {
     expect(editor.status()).toBe('conflict');
   });
 
-  it('keeps the unsent changes when a save hits a conflict, so a later restore sees them', async () => {
+  it('refuses a restore while an autosave conflict rebases inline; the rebase then saves the edit merged (I4.2)', async () => {
     const { editor, http } = await mount(true);
     editor.queue({ title: 'Mine' }, true);
     await settle();
     http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' }).flush({ error: 'changed' }, { status: 409, statusText: 'Conflict' });
     await settle();
-    expect(editor.status()).toBe('conflict');
-    expect(editor.pending).toEqual({ title: 'Mine' });
+    // The 409 started an inline rebase (I4.2, D55): the refetch is in flight and the rebase owns the page,
+    // so a history restore must not swap the document out from under the merge
+    expect(editor.status()).toBe('saving');
     expect(editor.adoptHistory(reply({ title: 'Restored', revision: 4 }) as unknown as PageDto)).toBe(false);
+    http.expectOne({ method: 'GET', url: '/api/campaigns/c1/pages/p1' }).flush(reply({ title: 'Theirs', revision: 2 }));
+    await settle();
+    const merged = http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' });
+    expect(merged.request.body.title).toBe('Mine');
+    expect(merged.request.body.revision).toBe(2);
+    merged.flush(reply({ title: 'Mine', revision: 3 }));
+    await settle();
+    expect(editor.status()).toBe('saved');
   });
 
   it('closing the panel mid-restore keeps the autosave held until the restore ends, then sends the typing that waited', async () => {
@@ -293,7 +302,7 @@ describe('PageEditor history wiring', () => {
     expect(editor.status()).not.toBe('conflict');
   });
 
-  it('puts an unsent save back with facet and props merged per key', async () => {
+  it('carries facet and props merged per key into the inline rebase save (I4.2)', async () => {
     const { editor, http } = await mount(true);
     editor.queue({ facet: { kind: 'site' }, props: { mood: 'calm' } }, true);
     await settle();
@@ -302,19 +311,37 @@ describe('PageEditor history wiring', () => {
     editor.queue({ facet: { role: 'host' }, props: { mood: 'tense' } });
     req.flush({ error: 'changed' }, { status: 409, statusText: 'Conflict' });
     await settle();
-    expect(editor.pending).toMatchObject({ facet: { kind: 'site', role: 'host' }, props: { mood: 'tense' } });
+    // The inline rebase carries the non-body fields, merged per key, onto the newer revision
+    http.expectOne({ method: 'GET', url: '/api/campaigns/c1/pages/p1' }).flush(reply({ revision: 2 }));
+    await settle();
+    const merged = http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' });
+    expect(merged.request.body.facet).toMatchObject({ kind: 'site', role: 'host' });
+    expect(merged.request.body.props).toMatchObject({ mood: 'tense' });
+    expect(merged.request.body.revision).toBe(2);
+    merged.flush(reply({ revision: 3 }));
+    await settle();
+    expect(editor.status()).toBe('saved');
   });
 
-  it('does not retry a doomed save on every keystroke while in conflict', async () => {
+  it('holds the autosave while an inline rebase runs; the merged save carries the latest fields (I4.2)', async () => {
     const { editor, http } = await mount(true);
     editor.queue({ title: 'One' }, true);
     await settle();
     http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' }).flush({ error: 'changed' }, { status: 409, statusText: 'Conflict' });
     await settle();
-    expect(editor.status()).toBe('conflict');
+    // The inline rebase owns the save: keystrokes during it fire no racing PATCH
     editor.queue({ title: 'Two' }, true);
     editor.queue({ title: 'Three' }, true);
     await settle();
     http.expectNone({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' });
+    // The rebase refetches and saves once, carrying the newest non-body fields
+    http.expectOne({ method: 'GET', url: '/api/campaigns/c1/pages/p1' }).flush(reply({ revision: 2 }));
+    await settle();
+    const merged = http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' });
+    expect(merged.request.body.title).toBe('Three');
+    expect(merged.request.body.revision).toBe(2);
+    merged.flush(reply({ title: 'Three', revision: 3 }));
+    await settle();
+    expect(editor.status()).toBe('saved');
   });
 });

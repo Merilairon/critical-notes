@@ -34,12 +34,16 @@ const isContainer = (n: BlockNode) => {
   return rule === 'blocks' || (typeof rule === 'object' && rule !== null);
 };
 
-/** attrs without the fields the server owns, so a round trip through the editor never reads as an edit. */
+/** attrs without the fields the server owns, so a round trip through the editor never reads as an edit.
+ * Null-valued attrs are dropped too: the server normalizes e.g. `textAlign: null` into storage while the
+ * editor omits the key on the way out, and that round trip must not read as a change either (I4.2 found
+ * the hole: two editors with disjoint edits falsely conflicted on every block the other side touched). */
 const ownAttrs = (n: BlockNode): Record<string, unknown> | undefined => {
   const attrs = n.attrs;
   if (!attrs) return undefined;
   const { revealed: _r, visibility: _v, ...rest } = attrs;
-  return Object.keys(rest).length ? rest : undefined;
+  const own = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== null && v !== undefined));
+  return Object.keys(own).length ? own : undefined;
 };
 
 /** JSON with object keys sorted, so key order never reads as a content difference. Undefined object values are

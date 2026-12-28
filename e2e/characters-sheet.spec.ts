@@ -268,7 +268,7 @@ test('a stale tracking edit (409) shows the fresh values and keeps focus', async
   const stepper = band.getByRole('button', { name: 'Add a death-save failure to Wren the Bold' });
   await stepper.focus();
   await stepper.click();
-  // (The page editor's own body autosave may show its conflict banner too — its save raced the same peer write)
+  // (The page editor's own body autosave raced the same peer write too — since I4.2 it rebases inline instead of parking under its conflict banner)
   await expect(page.locator('cn-character-sheet [role=alert]')).toContainText('Changed underneath');
   // The fresh values show (the peer's write), focus stays on the control used, never body
   await expect(band.getByText('2 of 3')).toBeVisible();

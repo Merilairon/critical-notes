@@ -41,12 +41,12 @@ const para = (id: string | null, text: string, attrs: Record<string, unknown> = 
 
 const docWith = (...content: object[]) => ({ schemaVersion: 1, type: 'doc', content });
 
-async function mount(phone: boolean, body: object = { schemaVersion: 1, type: 'doc', content: [] }) {
+async function mount(phone: boolean, body: object = { schemaVersion: 1, type: 'doc', content: [] }, gm = false) {
   const layout = { phone: signal(phone) };
   const store = {
     id: signal('c1'),
-    isGm: () => false,
-    canEdit: () => false,
+    isGm: () => gm,
+    canEdit: () => gm,
     members: signal([]),
     loadMembers: async () => undefined,
     ancestors: () => [],
@@ -213,34 +213,94 @@ describe('PageEditor save and reload (live toast)', () => {
     expect(el.textContent).toContain('Hello plus keys');
   });
 
-  it('the banner Reload page rebases a mergeable conflict from a debounced save (F1.2)', async () => {
+  it('a debounced save that hits a 409 rebases inline: the typing merges onto the newer revision with no reload (I4.2)', async () => {
     const hello = para('a', 'Hello');
     const revealed = para('dm1', 'Revealed', { revealed: true });
     const { fixture, el } = await mount(false, docWith(hello));
     const http = TestBed.inject(HttpTestingController);
     const editor = fixture.componentInstance as unknown as {
       onBody(d: object): void;
-      flush(): Promise<void>;
-      reloadAfterConflict(): Promise<void>;
+      flush(): Promise<boolean>;
       status(): string;
+      page(): { body: object; revision: number } | null;
     };
     editor.onBody(docWith(para('a', 'Hello typed')));
-    // The debounced save hits the 409 on its own (no toast involved)
+    // The debounced save hits the 409 on its own (no toast involved) and the rebase takes over inline (I4.2, D55)
     const flushing = editor.flush();
     await settle();
     http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' }).flush('', { status: 409, statusText: 'Conflict' });
-    await flushing;
-    fixture.detectChanges();
-    expect(el.textContent).toContain('Reload page merges it into the new version');
-    const rebasing = editor.reloadAfterConflict();
     await settle();
+    // The rebase refetches, merges the typing onto the fresh copy and saves it on the new revision — no banner, no click
     http.expectOne({ method: 'GET', url: '/api/campaigns/c1/pages/p1' }).flush(pageDto(2, docWith(hello, revealed)));
     await settle();
     const save = http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' });
     expect(save.request.body.revision).toBe(2);
+    expect(save.request.body.body.content.map((n: { attrs?: { id?: string } }) => n.attrs?.id)).toEqual(['a', 'dm1']);
+    expect(save.request.body.body.content[0].content[0].text).toBe('Hello typed');
     save.flush(pageDto(3, save.request.body.body));
-    await rebasing;
+    expect(await flushing).toBe(true);
+    fixture.detectChanges();
+    expect(el.textContent).not.toContain('Someone else changed this page');
+    expect(editor.status()).toBe('saved');
+    expect(editor.page()!.revision).toBe(3);
+  });
+
+  it('an unmergeable conflict on a debounced save still parks under the banner with the typing on screen (I4.2)', async () => {
+    const hello = para('a', 'Hello');
+    const { fixture, el } = await mount(false, docWith(hello));
+    const http = TestBed.inject(HttpTestingController);
+    const editor = fixture.componentInstance as unknown as {
+      onBody(d: object): void;
+      flush(): Promise<boolean>;
+      status(): string;
+      conflictIds(): string[];
+      page(): { body: object } | null;
+    };
+    editor.onBody(docWith(para('a', 'Player version')));
+    const flushing = editor.flush();
     await settle();
+    http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' }).flush('', { status: 409, statusText: 'Conflict' });
+    await settle();
+    // The inline rebase refetches and refuses the block both sides changed: everything stays pending and on screen
+    http.expectOne({ method: 'GET', url: '/api/campaigns/c1/pages/p1' }).flush(pageDto(2, docWith(para('a', 'DM version'))));
+    expect(await flushing).toBe(true);
+    await settle();
+    fixture.detectChanges();
+    http.expectNone({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' });
+    expect(editor.status()).toBe('conflict');
+    expect(editor.conflictIds()).toEqual(['a']);
+    expect(el.textContent).toContain('Same block changed on both sides');
+    expect(el.textContent).toContain('Player version');
+    expect(el.textContent).toContain('Copy my text');
+    expect(JSON.stringify(editor.page()!.body)).toContain('Player version');
+  });
+
+  it('a DM editor rebases an autosave 409 the same way: disjoint blocks both kept (I4.2 two-DM proof)', async () => {
+    const hello = para('a', 'Hello');
+    const world = para('b', 'World');
+    const { fixture } = await mount(false, docWith(hello, world), true); // a DM context, not a player
+    const http = TestBed.inject(HttpTestingController);
+    const editor = fixture.componentInstance as unknown as {
+      onBody(d: object): void;
+      flush(): Promise<boolean>;
+      status(): string;
+    };
+    // DM A edits block a; DM B edited block b and saved first (the 409)
+    editor.onBody(docWith(para('a', 'Hello typed by A'), world));
+    const flushing = editor.flush();
+    await settle();
+    http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' }).flush('', { status: 409, statusText: 'Conflict' });
+    await settle();
+    http.expectOne({ method: 'GET', url: '/api/campaigns/c1/pages/p1' }).flush(pageDto(2, docWith(hello, para('b', 'World edited by B'))));
+    await settle();
+    // The merged save is an ordinary whole-document PATCH on the new revision — nothing player-specific gates it
+    const save = http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' });
+    expect(save.request.body.revision).toBe(2);
+    expect(save.request.body.body.content.map((n: { attrs?: { id?: string } }) => n.attrs?.id)).toEqual(['a', 'b']);
+    expect(save.request.body.body.content[0].content[0].text).toBe('Hello typed by A');
+    expect(save.request.body.body.content[1].content[0].text).toBe('World edited by B');
+    save.flush(pageDto(3, save.request.body.body));
+    expect(await flushing).toBe(true);
     expect(editor.status()).toBe('saved');
   });
 
@@ -406,15 +466,13 @@ describe('PageEditor save and reload (live toast)', () => {
     await done;
     await settle();
     fixture.detectChanges();
-    // p2's next save 409s (the DM edited p2 meanwhile) and the banner Reload rebases it: the diff base must be
+    // p2's next save 409s (the DM edited p2 meanwhile) and rebases inline (I4.2): the diff base must be
     // p2's own document, not the late p1 answer's body — otherwise p2's blocks read as additions onto p1's
     // baseline and the merge duplicates them
     editor.onBody(docWith(para('b', 'B body edited')));
     const firstSave = editor.flush();
     await settle();
     http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p2' }).flush('', { status: 409, statusText: 'Conflict' });
-    await firstSave;
-    const rebasing = editor.reloadAfterConflict();
     await settle();
     http.expectOne({ method: 'GET', url: '/api/campaigns/c1/pages/p2' }).flush(p2Dto(2, docWith(para('b', 'B body'), para('dm9', 'DM new')), 'B page'));
     await settle();
@@ -423,7 +481,7 @@ describe('PageEditor save and reload (live toast)', () => {
     expect(ids(merged.request.body.body)).toEqual(['b', 'dm9']);
     expect(merged.request.body.body.content[0].content[0].text).toBe('B body edited');
     merged.flush(p2Dto(3, merged.request.body.body, 'B page'));
-    await rebasing;
+    expect(await firstSave).toBe(true);
     await settle();
     expect(editor.status()).toBe('saved');
   });
@@ -534,21 +592,38 @@ describe('PageEditor handout sharing', () => {
     expect(t.http.match((r) => r.method === 'PATCH' && r.url.endsWith('/p2'))).toEqual([]);
   });
 
-  for (const status of [500, 409]) {
-    it(`a failed share save (${status}) shows no confirmation and the page goes back to DM only`, async () => {
-      const t = await mountHandout('dm');
-      t.btn('Share now')!.click();
-      const req = await t.visibilityPatch();
-      req.flush({ message: 'boom' }, { status, statusText: 'Failed' });
-      await settle();
-      t.fixture.detectChanges();
-      expect(t.el.textContent).not.toContain('Shared with all players');
-      const select = Array.from(t.el.querySelectorAll('select')).find((s) => s.closest('label')?.textContent?.includes('Visible to'))!;
-      expect(select.selectedOptions[0]!.textContent).toContain('DM only');
-      expect(t.btn('Share now')).toBeDefined();
-      expect(t.el.querySelector('[role="alert"]')).not.toBeNull();
-    });
-  }
+  it('a failed share save (500) shows no confirmation and the page goes back to DM only', async () => {
+    const t = await mountHandout('dm');
+    t.btn('Share now')!.click();
+    const req = await t.visibilityPatch();
+    req.flush({ message: 'boom' }, { status: 500, statusText: 'Failed' });
+    await settle();
+    t.fixture.detectChanges();
+    expect(t.el.textContent).not.toContain('Shared with all players');
+    const select = Array.from(t.el.querySelectorAll('select')).find((s) => s.closest('label')?.textContent?.includes('Visible to'))!;
+    expect(select.selectedOptions[0]!.textContent).toContain('DM only');
+    expect(t.btn('Share now')).toBeDefined();
+    expect(t.el.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it('a share save that hits a 409 rebases inline and lands merged on the newer revision (I4.2)', async () => {
+    const t = await mountHandout('dm');
+    t.btn('Share now')!.click();
+    const req = await t.visibilityPatch();
+    // Someone else saved first: the share save 409s and the inline rebase carries the visibility change onto the fresh revision
+    req.flush({ message: 'changed' }, { status: 409, statusText: 'Conflict' });
+    await settle();
+    t.http.expectOne({ method: 'GET', url: '/api/campaigns/c1/pages/p1' }).flush({ ...t.page, revision: 2 });
+    await settle();
+    const merged = await t.visibilityPatch();
+    expect(merged.request.body).toMatchObject({ visibility: 'all', revision: 2 });
+    merged.flush({ ...t.page, visibility: 'all', revision: 3 });
+    await settle();
+    t.fixture.detectChanges();
+    expect(t.el.textContent).toContain('Shared with all players');
+    const select = Array.from(t.el.querySelectorAll('select')).find((s) => s.closest('label')?.textContent?.includes('Visible to'))!;
+    expect(select.selectedOptions[0]!.textContent).toContain('All players');
+  });
 
   it('Reveal now in the real editor saves a PATCH with revealed:true and every block id', async () => {
     const para = (id: string, text: string) => ({ type: 'paragraph', attrs: { id }, content: [{ type: 'text', text }] });

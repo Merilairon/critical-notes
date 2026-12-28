@@ -133,7 +133,7 @@ test('the player edits their own character', async () => {
   expect(stored).toContain('SMOKE-WREN-NOTE');
 });
 
-test('unsaved typing plus a DM reveal: Reload merges both instead of losing the typing (F1.2)', async () => {
+test('unsaved typing plus a DM reveal: the debounced save rebases inline and merges both (I4.2)', async () => {
   const { page } = shared;
   // The DM fetches Wren before the player types, so both reveal saves land inside the player's save debounce
   const wren = await api<{ revision: number; body: { content: Record<string, unknown>[] } }>(page, 'GET', `/api/campaigns/${campaignId}/pages/${wrenId}`);
@@ -152,15 +152,9 @@ test('unsaved typing plus a DM reveal: Reload merges both instead of losing the 
     revision: wren.revision + 1,
     body: { ...withHidden, content: [...withHidden.content.slice(0, -1), { ...hidden, attrs: { ...hidden.attrs, revealed: true } }] },
   });
-  // Reload (the toast's, or the banner's if the debounced save hit the 409 first) rebases instead of losing the typing
-  const reload = player
-    .locator('cn-live-toast')
-    .getByRole('button', { name: 'Reload' })
-    .or(player.getByRole('button', { name: 'Reload page' }))
-    .first();
-  await expect(reload).toBeVisible();
-  await reload.click();
-  // The merged document: the typing saved, the revealed block shown, no conflict banner
+  // I4.2 (D55): the player's debounced save hits the 409 and rebases inline — no Reload click is needed.
+  // The merged document adopts on its own: the typing saved, the revealed block shown, no conflict banner
+  await expect(ed.getByText('F12-REVEALED: the guild vault code')).toBeVisible({ timeout: 10_000 });
   await expect(ed.getByText('Typed by Pia.')).toBeVisible();
   await expect(ed.getByText('F12-REVEALED: the guild vault code')).toBeVisible();
   await expect(player.getByText('Someone else changed this page')).toHaveCount(0);
@@ -172,7 +166,7 @@ test('unsaved typing plus a DM reveal: Reload merges both instead of losing the 
   expect(stored).toContain('SMOKE-WREN-NOTE');
 });
 
-test('a DM edit to the same block keeps the typing on screen and names the block (F1.2)', async () => {
+test('a DM edit to the same block keeps the typing on screen and names the block (I4.2)', async () => {
   const { page } = shared;
   const wren = await api<{ revision: number; body: { content: { attrs?: { id?: string }; content?: unknown }[] } }>(page, 'GET', `/api/campaigns/${campaignId}/pages/${wrenId}`);
   await player.goto(`/c/${campaignId}/p/${wrenId}`);
@@ -187,11 +181,9 @@ test('a DM edit to the same block keeps the typing on screen and names the block
     n.attrs?.id === 'w1' ? { ...n, content: [{ type: 'text', text: 'Wren, a wandering bard. DM rewrite.' }] } : n,
   );
   await api(page, 'PATCH', `/api/campaigns/${campaignId}/pages/${wrenId}`, { revision: wren.revision, body: { schemaVersion: 1, type: 'doc', content } });
-  const bannerReload = player.getByRole('button', { name: 'Reload page' });
-  await expect(bannerReload).toBeVisible();
-  await bannerReload.click();
-  // The rebase refuses the block: the banner names it, the typing stays on screen, copy is offered, nothing saved
-  await expect(player.getByText('Same block changed on both sides')).toBeVisible();
+  // I4.2 (D55): the player's debounced save hits the 409 and the inline rebase refuses the block both sides
+  // changed — the banner names it directly, with no Reload click first
+  await expect(player.getByText('Same block changed on both sides')).toBeVisible({ timeout: 10_000 });
   // The banner names the block by the player's own text (truncated at 60 chars), the typing stays in the editor
   await expect(player.locator('[role=alert]').getByText('Typed by Pia')).toBeVisible();
   await expect(player.getByRole('button', { name: 'Copy my text' })).toBeVisible();

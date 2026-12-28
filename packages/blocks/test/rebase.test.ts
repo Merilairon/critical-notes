@@ -73,6 +73,17 @@ describe('diffBlocksById', () => {
     expect(diffBlocksById(doc(p('a', 'Hello')), reordered).changed.size).toBe(0);
   });
 
+  it('treats null-valued attrs as missing, so the server normalization round trip never reads as an edit (I4.2)', () => {
+    // The server stores textAlign: null on every paragraph; the editor omits the key on the way out. Without
+    // this, every block reads as changed in every diff and two editors with disjoint edits falsely conflict.
+    const base = doc(p('a', 'Hello', { textAlign: null }), p('b', 'World', { textAlign: null }));
+    const edited = doc(ep('a', 'Hello'), ep('b', 'World'));
+    expect(diffBlocksById(base, edited).changed.size).toBe(0);
+    // A real attr value still reads as a change
+    const realEdit = doc(ep('a', 'Hello', { textAlign: 'center' }), ep('b', 'World'));
+    expect([...diffBlocksById(base, realEdit).changed.keys()]).toEqual(['a']);
+  });
+
   it('reads an edit inside a container as a change of the inner block, not the container', () => {
     const base = doc(quote('q', p('a', 'Inner')));
     const edited = doc(equote('q', ep('a', 'Inner edited')));

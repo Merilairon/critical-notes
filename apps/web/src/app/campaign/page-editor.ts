@@ -186,20 +186,18 @@ export class PageEditor implements OnDestroy {
   }
 
   /**
-   * "Save and reload" from the live toast: save the pending edit first, and only reload when that worked. When the save
-   * hit a conflict (the DM changed the page), rebase instead of giving up: the pending edits are merged onto the newer
-   * revision (F1.2), so the typing is saved and the new blocks appear. An unmergeable conflict keeps the text on screen
-   * under the banner, which names the blocks and offers copy.
+   * "Save and reload" from the live toast: save the pending edit first, and only reload when that worked. A save
+   * that hits a conflict (the DM changed the page) rebases inline inside flush() since I4.2 (D55) — the pending
+   * edits are merged onto the newer revision (F1.2), so the typing is saved and the new blocks appear; flush()
+   * reports that a rebase took over and there is nothing left to reload. An unmergeable conflict keeps the text
+   * on screen under the banner, which names the blocks and offers copy.
    */
   protected async saveAndReload(id: string) {
     // Typing during a save lands in a new pending change: save again until nothing is left, so no edit is dropped or sent late
     do {
-      await this.flush();
+      const rebased = await this.flush();
       if (this.status() === 'error') return;
-      if (this.status() === 'conflict') {
-        await this.rebase(id);
-        return;
-      }
+      if (rebased) return;
     } while (Object.keys(this.pending).length);
     clearTimeout(this.timer);
     await this.load(id);
@@ -388,22 +386,23 @@ export class PageEditor implements OnDestroy {
     void this.flush();
   }
 
-  private async flush(): Promise<void> {
+  private async flush(): Promise<boolean> {
     clearTimeout(this.timer);
-    if (this.rebasing()) return; // the rebase owns the save while it runs (F1.2 QA)
+    if (this.rebasing()) return false; // the rebase owns the save while it runs (F1.2 QA)
     if (this.saving) await this.saving;
     const p = this.page();
-    if (!p || !Object.keys(this.pending).length) return;
+    if (!p || !Object.keys(this.pending).length) return false;
     if (this.pendingPageId !== p.id) {
       // The pending edits belong to another page (navigation raced a save): they cannot be saved onto this one
       this.pending = {};
       this.pendingPageId = null;
-      return;
+      return false;
     }
     const change = this.pending;
     this.pending = {};
     this.pendingPageId = null;
     this.status.set('saving');
+    let conflicted = false;
     this.saving = (async () => {
       try {
         const saved = await firstValueFrom(this.http.patch<PageDto>(`/api/campaigns/${this.store.id()}/pages/${p.id}`, { ...change, revision: p.revision }));
@@ -419,16 +418,14 @@ export class PageEditor implements OnDestroy {
       } catch (err) {
         // The change belongs to the old page: it cannot be put back as pending on the new one
         if (this.page()?.id !== p.id) return;
+        // `change` is older than whatever was typed since: re-pend it either way
+        this.pending = mergeChanges(change, this.pending);
+        this.pendingPageId = p.id;
         if (err instanceof HttpErrorResponse && err.status === 409) {
-          // Keep what was not saved, so the typing stays on screen and a history restore sees it
-          // `change` is older than whatever was typed since
-          this.pending = mergeChanges(change, this.pending);
-          this.pendingPageId = p.id;
-          this.status.set('conflict');
+          // I4.2 (D55): a conflicting autosave merges instead of parking under the banner — the rebase runs
+          // as soon as this save frame finishes, for every editor (DM, co-DM, player)
+          conflicted = true;
         } else {
-          // `change` is older than whatever was typed since
-          this.pending = mergeChanges(change, this.pending);
-          this.pendingPageId = p.id;
           this.status.set('error');
           this.error.set(errorMessage(err));
         }
@@ -437,10 +434,20 @@ export class PageEditor implements OnDestroy {
       }
     })();
     await this.saving;
+    if (conflicted) {
+      // The 409 path is taken over by the rebase machinery (I4.2). When the page changed under the save the
+      // rebase is skipped — the route effect's load owns the new page — but the caller must still not reload
+      // the old id over it, so the takeover is reported either way.
+      if (this.page()?.id === p.id) await this.rebase(p.id);
+      return true;
+    }
+    return false;
   }
 
   /** Saves pending edits first, so a reveal save carries only the reveal (the live-event detector ignores a block edited in the same save). */
-  protected readonly beforeReveal = () => this.flush();
+  protected readonly beforeReveal = async () => {
+    await this.flush();
+  };
 
   /** A one-click action (reveal) saves now instead of after the debounce; true only when the save succeeded. */
   protected readonly commit = async (): Promise<boolean> => {
@@ -609,7 +616,9 @@ export class PageEditor implements OnDestroy {
    */
   protected readonly adoptHistory = (page: PageDto): boolean => {
     if (page.id !== this.page()?.id) return true;
-    if (Object.keys(this.pending).length || this.saving) {
+    // A rebase empties pending and never sets saving, so it must count as unsaved work itself (F1.2 QA; the
+    // guard matters more since I4.2 lets every autosave 409 start a rebase)
+    if (Object.keys(this.pending).length || this.saving || this.rebasing()) {
       clearTimeout(this.timer);
       this.status.set('conflict');
       return false;
