@@ -2,9 +2,8 @@
  * The campaign activity feed (N2.3): the DM feed on the overview, the player's "what's new since your last
  * visit", live arrival over the existing event stream, and the browser sentinel leg — a DM-only page never
  * reaches the player's feed, DOM or API responses. Live arrival rides the events that exist today:
- * page-shared reaches the player (and the GM's page tree); a regular page edit by someone else emits no event
- * (page-updated is character writes only), so the co-DM leg asserts the feed after a reload — the honest
- * limit, flagged in docs/plans/notes/N2.3.md.
+ * page-shared reaches the player (and the GM's page tree); since N2.4 every committed page write also
+ * publishes a GM-only page-updated, so the co-DM leg asserts the feed live, without a reload.
  *
  * The player session is reused from PLAYER_STATE when it still works (sign-ups are rate limited to 8 a
  * minute), else one fresh sign-up — the same pattern as reveal.spec.ts.
@@ -30,6 +29,10 @@ let playerContext: BrowserContext;
 let player: Page;
 const playerErrors: string[] = [];
 const leaks: string[] = [];
+// The leak sentinel's premise is "this browser belongs to a player". The co-DM leg promotes her mid-file;
+// from that moment the server correctly serves this browser GM content (the role is re-resolved per event
+// and per request), so the sentinel stops applying — see the co-DM leg.
+let promoted = false;
 let campaignId: string;
 let handoutId: string;
 let playerName: string;
@@ -71,9 +74,9 @@ test('the DM prepares a campaign, and the player what-is-new shows only what she
   const token = (await api<{ token: string }>(page, 'POST', `/api/campaigns/${campaignId}/invites`, { role: 'player', expiresInDays: 1, maxUses: 1 })).token;
   playerContext = await playerSession(browser, token);
   player = watch(await playerContext.newPage(), playerErrors);
-  // Every API response the player's browser gets is checked for the DM-only title
+  // Every API response the player's browser gets is checked for the DM-only title (until she is promoted)
   player.on('response', (res) => {
-    if (!res.url().includes('/api/') || res.url().endsWith('/events')) return;
+    if (promoted || !res.url().includes('/api/') || res.url().endsWith('/events')) return;
     void res.text().then(
       (body) => {
         if (body.includes(DM_ONLY_TITLE)) leaks.push(`${DM_ONLY_TITLE} in ${res.url()}`);
@@ -118,21 +121,28 @@ test('live arrival: a newly shared handout prepends in the player what-is-new wi
   await expect(feed).not.toContainText(DM_ONLY_TITLE);
 });
 
-test('a co-DM edit appears in the DM feed with the right author', async () => {
+test('a co-DM edit arrives in the DM feed live, with the right author', async () => {
   const { page } = shared;
+  // The DM's overview, open with its event stream (the shell starts one per campaign).
+  await page.goto(`/c/${campaignId}`);
+  const feed = section(page);
+  await expect(feed.getByRole('heading', { name: 'Activity' })).toBeVisible();
+  await expect(feed).not.toContainText(playerName);
+
   // Promote the player to co-DM (the owner may change roles), then she edits the handout with her own session.
   const { members } = await api<{ members: { userId: string; displayName: string; role: string }[] }>(page, 'GET', `/api/campaigns/${campaignId}/members`);
   const her = members.find((m) => m.displayName === playerName)!;
   expect(her).toBeTruthy();
   await api(page, 'PATCH', `/api/campaigns/${campaignId}/members/${her.userId}`, { role: 'codm' });
+  // From here she is a co-DM: the server re-resolves the role per event and per request, so her open
+  // stream and feed correctly switch to GM content — the player-era leak sentinel no longer applies.
+  promoted = true;
 
   const current = await api<{ revision: number }>(player, 'GET', `/api/campaigns/${campaignId}/pages/${handoutId}`);
   await api(player, 'PATCH', `/api/campaigns/${campaignId}/pages/${handoutId}`, { revision: current.revision, body: doc('Edited by the co-DM.') });
 
-  // A regular edit emits no event (the honest limit), so the DM reloads: the entry is there with her name.
-  await page.reload();
-  const feed = section(page);
-  await expect(feed).toContainText(playerName);
+  // No reload: the committed edit publishes a GM-only page-updated (N2.4) and the feed refetches its head live.
+  await expect(feed).toContainText(playerName, { timeout: 5_000 });
   await expect(feed).toContainText('edited');
   await expect(feed.getByRole('link', { name: HANDOUT }).first()).toBeVisible();
 });

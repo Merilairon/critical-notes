@@ -169,7 +169,7 @@ describe('what the stream announces', () => {
     await p.reader.cancel();
   });
 
-  it('emits nothing for a player editing their own character (they cannot reveal anything)', async () => {
+  it("a player editing their own character reveals nothing — the players' streams stay silent, the DM gets the GM-only page-updated (N2.4)", async () => {
     const pc = await page({ type: 'pc', visibility: 'all', facet: { playerUserId: patId }, body: doc(para('My story', { id: 'm1' }), para('DM note', { id: 'm2', visibility: 'dm' }), secret('m3', 'Hidden')) });
     const [p, b, d] = [await connect(pat), await connect(bo), await connect(dm)];
     const mine = (await pat.get(`${base()}/pages/${pc}`)).body;
@@ -182,7 +182,10 @@ describe('what the stream announces', () => {
     // Their forged flags did not touch the DM's blocks: m2 is still DM-only and m3 still unrevealed
     const kept = (stored.content as { attrs: { id: string; visibility: string; revealed: boolean } }[]).filter((n) => n.attrs.id === 'm2' || n.attrs.id === 'm3');
     expect(kept.map((n) => [n.attrs.visibility, n.attrs.revealed])).toEqual([['dm', false], ['inherit', false]]);
-    for (const r of [p, b, d]) expect(kinds(await r.reader.settle(150).then(() => r.reader))).toEqual(['hello']);
+    // D62 (N2.4): a regular edit is GM-only — the players hear nothing, the DM gets the pointer event
+    for (const r of [p, b]) expect(kinds(await r.reader.settle(150).then(() => r.reader))).toEqual(['hello']);
+    await d.reader.until((f) => f.event === 'page-updated');
+    expect(kinds(d.reader)).toEqual(['hello', 'page-updated']);
     await Promise.all([p.reader.cancel(), b.reader.cancel(), d.reader.cancel()]);
   });
 
@@ -476,14 +479,15 @@ describe('PageService.onCommitted, batch and flushCommitted', () => {
     services.pages.batch(() => {
       for (let i = 0; i < 3; i++) services.pages.create(cid, dmId, input('all'), wctx);
     });
-    expect(got.map((e) => e.kind)).toEqual(['page-shared', 'page-shared', 'page-shared']);
+    // N2.4 (D62): every committed write also publishes its GM-only page-updated, after the reveal events
+    expect(got.map((e) => e.kind)).toEqual(['page-shared', 'page-shared', 'page-shared', 'page-updated', 'page-updated', 'page-updated']);
     expect([...got[0]!.audience].sort()).toEqual(players);
     got.length = 0;
     // More than three: one resync for the players, no page-shared
     services.pages.batch(() => {
       for (let i = 0; i < 5; i++) services.pages.create(cid, dmId, input('all'), wctx);
     });
-    expect(got.map((e) => e.kind)).toEqual(['resync']);
+    expect(got.map((e) => e.kind)).toEqual(['resync', 'page-updated', 'page-updated', 'page-updated', 'page-updated', 'page-updated']);
     expect([...got[0]!.audience].sort()).toEqual(players);
     expect(got[0]!.token).toBe('');
     got.length = 0;
@@ -496,7 +500,7 @@ describe('PageService.onCommitted, batch and flushCommitted', () => {
       during = got.length;
     });
     expect(during).toBe(0);
-    expect(got.map((e) => e.kind)).toEqual(['page-shared']);
+    expect(got.map((e) => e.kind)).toEqual(['page-shared', 'page-updated']);
     got.length = 0;
     expect(() =>
       services.pages.batch(() => {
@@ -509,10 +513,12 @@ describe('PageService.onCommitted, batch and flushCommitted', () => {
     expect(got).toEqual([]);
     services.pages.flushCommitted();
     expect(got).toEqual([]);
-    // A hidden page, or a change that touches neither body nor visibility, costs one compare and no event
+    // A hidden page and a title-only rename publish no REVEAL event; N2.4 (D62): each still publishes its
+    // GM-only page-updated (a create is a committed write; the title compare is what queues the rename)
     const hidden = services.pages.create(cid, dmId, input('dm'), wctx);
     services.pages.update(cid, hidden.id, { revision: hidden.revision, title: 'Renamed' }, wctx);
-    expect(got).toEqual([]);
+    expect(got.map((e) => e.kind)).toEqual(['page-updated', 'page-updated']);
+    expect(got.every((e) => e.gm && e.audience.size === 0)).toBe(true);
     off();
   });
 });

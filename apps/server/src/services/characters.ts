@@ -59,16 +59,15 @@ import {
 const rulesetIdOf = (value: string): RulesetId => ((RULESET_IDS as readonly string[]).includes(value) ? (value as RulesetId) : RULESET_IDS[0]!);
 import { SHEET_VERSION, type CharacterSheetPayload, type RestSpent, type SheetCondition } from '@cn/shared';
 import type { AppDb } from '../db';
-import { characterFacets, characterSheets, campaignMembers, pageRevisions, pages, trackers } from '../db/schema';
+import { characterFacets, characterSheets, pageRevisions, pages, trackers } from '../db/schema';
 import { audit } from '../lib/audit';
 import { badRequest, conflict, forbidden, notFound } from '../lib/http';
 import type { IndexDb } from '../reference/index-db';
-import type { CampaignEventBus } from './event-bus';
 import type { InventoryService } from './inventory';
-import type { PageChange, PageService, SheetWrite } from './pages';
+import type { PageService, SheetWrite } from './pages';
 import type { RevisionCause, WriteContext } from './revisions';
 import type { Viewer } from './visibility';
-import { viewerOf, type VisibilityService } from './visibility';
+import type { VisibilityService } from './visibility';
 
 /** D9: the per-player, per-campaign character cap, enforced by the server. */
 export const MAX_PLAYER_CHARACTERS = 3;
@@ -227,7 +226,7 @@ export class CharacterService {
   constructor(
     private readonly db: AppDb,
     private readonly indexDb: IndexDb,
-    private readonly deps: { pages: PageService; visibility: VisibilityService; bus: CampaignEventBus; inventory: InventoryService },
+    private readonly deps: { pages: PageService; visibility: VisibilityService; inventory: InventoryService },
   ) {}
 
   /**
@@ -1135,42 +1134,6 @@ export class CharacterService {
           }
         : {}),
     };
-  }
-
-  // endregion
-
-  // region The committed flush: `page-updated` events (§5)
-
-  /**
-   * Entry point for the `PageService.onCommitted` chain: every committed flush whose sheet changed publishes a
-   * `page-updated` pointer (audience: the page's visible players; GMs receive it through the event's `gm` flag) so
-   * the web client refetches the open page. Runs only after the outermost transaction committed.
-   */
-  handleCommitted(changes: PageChange[]): void {
-    // Several writes to one page in one flush are one event: the first `before`, the last `after`
-    const merged = new Map<string, PageChange>();
-    for (const c of changes) {
-      const prev = merged.get(c.pageId);
-      merged.set(c.pageId, prev ? { ...c, before: prev.before } : c);
-    }
-    for (const change of merged.values()) {
-      const before = change.before?.sheet ?? null;
-      const after = change.after.sheet ?? null;
-      if (JSON.stringify(before) === JSON.stringify(after)) continue;
-      this.publishPageUpdated(change.campaignId, change.pageId);
-    }
-  }
-
-  private publishPageUpdated(campaignId: string, pageId: string) {
-    const players = this.db
-      .select({ userId: campaignMembers.userId })
-      .from(campaignMembers)
-      .where(eq(campaignMembers.campaignId, campaignId))
-      .all()
-      .map((m) => m.userId);
-    const audience = new Set(players.filter((userId) => this.deps.visibility.canSee(campaignId, viewerOf(userId, 'player'), pageId)));
-    if (!audience.size) return;
-    this.deps.bus.publish(campaignId, { kind: 'page-updated', pageId, audience, gm: true });
   }
 
   // endregion

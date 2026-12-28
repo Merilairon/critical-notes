@@ -35,6 +35,7 @@ import { playRoutes } from './routes/play';
 import { eventRoutes } from './routes/events';
 import { InMemoryCampaignEventBus } from './services/event-bus';
 import { EventStreamHub } from './services/event-streams';
+import { PageUpdatedService } from './services/page-updated';
 import { RevealService } from './services/reveal';
 import { inviteRoutes } from './routes/invites';
 import { EncounterService } from './services/encounters';
@@ -90,16 +91,18 @@ export function createServices({ indexDb, db, config }: AppDeps) {
   const inventory = new InventoryService(db, reference);
   const visibility = new VisibilityService(db);
   // Reveal events (docs/design/reveal.md): committed page writes -> per-player detector -> bus -> open streams.
-  // Character writes publish `page-updated` from the same committed flush (C0.4 §5), after the sheet changed.
+  // `page-updated` publishes from the same committed flush for every page write (N2.4, D62): sheet writes keep
+  // their visible-player audience (C0.4 §5), regular edits are GM-only.
   const eventBus = new InMemoryCampaignEventBus();
   const reveal = new RevealService(db, visibility, eventBus);
+  const pageUpdated = new PageUpdatedService({ db, visibility, bus: eventBus });
   // `inventory` joins the character service's deps in C2.3: creation, build edits and level-ups grant the chosen
   // starting equipment and gold through the same service the loot blocks write with (one source of equipment).
-  const characters = new CharacterService(db, indexDb, { pages, visibility, bus: eventBus, inventory });
+  const characters = new CharacterService(db, indexDb, { pages, visibility, inventory });
   invalidateCharacterContent = () => characters.invalidate();
   pages.onCommitted = (changes) => {
     reveal.handle(changes);
-    characters.handleCommitted(changes);
+    pageUpdated.handleCommitted(changes);
   };
   const eventStreams = new EventStreamHub(
     { db, campaigns, visibility, bus: eventBus },

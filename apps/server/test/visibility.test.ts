@@ -1167,6 +1167,31 @@ describe('sentinel crawl: the event stream', () => {
     expect(frames.filter((f) => f.id).map((f) => f.event)).toEqual(['page-shared', 'block-revealed']);
     expect(reader.frames.filter((f) => f.id === undefined).every((f) => ['hello', 'ping'].includes(f.event))).toBe(true);
   }, 20_000);
+
+  it('regular edits on a page the player can see emit no page-updated to her stream (N2.4, D62)', async () => {
+    // Fresh plants, so the leg is self-contained whatever earlier describes left behind
+    const open = (await dm.post(`${base()}/pages`, { title: 'N2.4 open page', visibility: 'all', body: doc(para('hello')) })).body;
+    const { res, reader } = await openEvents(app, player, campaignId);
+    expect(res.status).toBe(200);
+    await reader.until((f) => f.event === 'hello');
+    // The DM makes a regular body edit and a title edit on a page the player can see
+    const page = (await dm.get(`${base()}/pages/${open.id}`)).body;
+    const content = structuredClone(page.body.content as Record<string, unknown>[]);
+    content.push(para('N2.4 regular edit'));
+    expect((await dm.patch(`${base()}/pages/${open.id}`, { revision: page.revision, body: { type: 'doc', content } })).status).toBe(200);
+    const page2 = (await dm.get(`${base()}/pages/${open.id}`)).body;
+    expect((await dm.patch(`${base()}/pages/${open.id}`, { revision: page2.revision, title: 'N2.4 open page retitled' })).status).toBe(200);
+    // The player's stream gains nothing: regular edits are GM-only (D62), even on pages she can see
+    expect((await reader.settle(300)).map((f) => f.event)).toEqual(['hello']);
+    // Positive controls: the page really is visible to her, and the stream itself works
+    expect((await player.get(`${base()}/pages/${open.id}`)).status).toBe(200);
+    const handout = (await dm.post(`${base()}/pages`, { title: 'N2.4 handout', visibility: 'dm' })).body.id as string;
+    expect((await dm.patch(`${base()}/pages/${handout}`, { revision: 1, visibility: 'all' })).status).toBe(200);
+    const frames = await reader.settle(3000);
+    await reader.cancel();
+    expect(frames.map((f) => f.event)).toEqual(['hello', 'page-shared']);
+    expect(JSON.parse(frames[1]!.data)).toEqual({ pageId: handout });
+  });
 });
 
 describe('sentinel crawl: the activity feed (N2.2)', () => {

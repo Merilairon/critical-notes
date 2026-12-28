@@ -5,8 +5,9 @@
  * merged save as an ordinary whole-document PATCH; only player saves go through mergePlayerEdit).
  *
  * Scenario 1 of the acceptance scenario; I4.3 extends this spec with the yours/theirs resolution and the
- * DM + MCP-token legs. A page edit emits no live event until N2.4 (D62), so the second editor provably
- * holds the stale revision — the 409 is guaranteed, not raced.
+ * DM + MCP-token legs. Since N2.4 (D62) a page edit does publish a live page-updated, but the page editor
+ * does not refetch on that signal (only the activity feed and an open sheet consume it), so the second
+ * editor still provably holds the stale revision — the 409 is guaranteed, not raced.
  */
 import { expect, test } from '@playwright/test';
 import { api, dmState, editor, newPage, saved, sharedPage } from './support';

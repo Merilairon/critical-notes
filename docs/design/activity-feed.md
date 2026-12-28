@@ -16,7 +16,7 @@ The console `audit()` log (`apps/server/src/lib/audit.ts`) is **not** a candidat
 - Entry shape: `{ at, pageId, pageTitle, pageType, cause, revision, author: { id, displayName } | null, source, tokenName }`.
 - Cause labels: create / edit / restore / template sync / template apply / edition migration / import / tracker / character / level-up / tracking / baseline — the UI renders the existing `RevisionCause` vocabulary; `system` rows (lazy baselines) are excluded from the feed.
 - MCP writes show as "via AI assistant (token name)" — the same label the history panel uses (N1).
-- Live arrival: the client prepends entries when the existing `page-updated` / `page-shared` SSE events fire (`packages/shared/src/events.ts`; no new event kinds, no polling).
+- Live arrival: the client prepends entries when the existing `page-updated` / `page-shared` SSE events fire (`packages/shared/src/events.ts`; no new event kinds, no polling). Since N2.4 (D62) `page-updated` publishes for **every** committed page write — regular edits GM-only, sheet writes to their visible-player audience — so another GM's regular edit now arrives live; deletions/restores and details/properties-only writes still emit nothing (notes `docs/plans/notes/N2.4.md`).
 
 ## 3. Player "what's new" contract (D54)
 

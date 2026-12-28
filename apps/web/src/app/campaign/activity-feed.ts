@@ -3,12 +3,11 @@
  * One section on the campaign overview, two contracts off the same endpoint (the server defaults the mode by
  * role): the DM feed — who changed what recently — and the player's "what's new since your last visit".
  * Entries carry titles and metadata only, never bodies. Live arrival rides the existing signals —
- * `LiveService.pageUpdated` (character writes, both roles), `LiveService.newPages` (shares, players) and the
+ * `LiveService.pageUpdated` (every committed page write since N2.4/D62: regular edits GM-only, sheet writes to
+ * their visible audience), `LiveService.newPages` (shares, players) and the
  * store's page tree (reloads on shares, reveals and resyncs, GMs) — each a refetch of the feed's head merged
  * by entry key: the event payloads are pointers, so nothing is fabricated client-side, and this file stays out
- * of the stream code. **Honest limit (flagged in docs/plans/notes/N2.3.md):** a regular page edit by someone
- * else emits no event at all today (`page-updated` is character writes only), so such entries appear on the
- * next load, not live; extending emission is an owner decision, not smuggled in here.
+ * of the stream code.
  * Honest limits, stated in the copy (design section 4): quick successive saves fold into one entry, and the
  * feed reaches only as far back as the page history retains.
  */

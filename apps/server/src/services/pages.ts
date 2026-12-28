@@ -82,6 +82,8 @@ export interface PageState {
   body: BlockDoc | null;
   /** The character sheet payload at this state, or null when the page has no sheet (C0.4 §3). */
   sheet: unknown | null;
+  /** The title, so a title-only edit still queues a change (N2.4: every committed page write emits). */
+  title: string;
 }
 /** A committed page write, delivered to `PageService.onCommitted` (the reveal detector). `before` is null for a new page. */
 export interface PageChange {
@@ -199,6 +201,7 @@ export class PageService {
       before &&
       before.visibility === after.visibility &&
       before.deletedAt === after.deletedAt &&
+      before.title === after.title &&
       JSON.stringify(before.body) === JSON.stringify(after.body) &&
       JSON.stringify(before.sheet) === JSON.stringify(after.sheet) &&
       [...before.viewers].sort().join() === [...after.viewers].sort().join()
@@ -513,7 +516,7 @@ export class PageService {
       if (input.props) this.properties.setValues(campaignId, id, input.props, (pid) => this.assertPageInCampaign(campaignId, pid));
       this.record(tx, campaignId, id, null, ctx);
     });
-    this.committed({ campaignId, pageId: id, before: null, after: { visibility: input.visibility, viewers: [], deletedAt: null, body, sheet: input.sheet?.payload ?? null } });
+    this.committed({ campaignId, pageId: id, before: null, after: { visibility: input.visibility, viewers: [], deletedAt: null, body, sheet: input.sheet?.payload ?? null, title: input.title } });
     this.reindex(campaignId, id);
     return this.get(campaignId, id);
   }
@@ -609,13 +612,14 @@ export class PageService {
     this.committed({
       campaignId,
       pageId,
-      before: { visibility: current.visibility as PageVisibility, viewers: viewersBefore, deletedAt: current.deletedAt, body: current.body as BlockDoc | null, sheet: sheetBefore },
+      before: { visibility: current.visibility as PageVisibility, viewers: viewersBefore, deletedAt: current.deletedAt, body: current.body as BlockDoc | null, sheet: sheetBefore, title: current.title },
       after: {
         visibility: (input.visibility ?? current.visibility) as PageVisibility,
         viewers: input.viewers !== undefined ? [...new Set(input.viewers)] : viewersBefore,
         deletedAt: current.deletedAt,
         body: storedBody ?? (current.body as BlockDoc | null),
         sheet: input.sheet ? input.sheet.payload : sheetBefore,
+        title: input.title ?? current.title,
       },
     });
     this.reindex(campaignId, pageId);

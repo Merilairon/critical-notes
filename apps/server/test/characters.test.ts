@@ -568,7 +568,7 @@ describe('the builder options', () => {
 });
 
 describe('the page-updated event', () => {
-  it('publishes a sheet write to the page\u2019s visible players and the GMs', async () => {
+  it('publishes a sheet write to the page’s visible players and the GMs', async () => {
     const patStream = await openEvents(app, pat, campaignId);
     const dmStream = await openEvents(app, dm, campaignId);
     const samStream = await openEvents(app, sam, campaignId);
@@ -580,12 +580,45 @@ describe('the page-updated event', () => {
       await dmStream.reader.until((f) => f.event === 'page-updated');
       // sam sees the character page too (visibility all): the event is for every visible player
       await samStream.reader.until((f) => f.event === 'page-updated');
-      // A page edit without a sheet change publishes nothing new
-      await dm.patch(`${base()}/pages/${charId}`, { revision: (await gmPage()).revision, title: 'Pat the Bold' });
-      const settled = await patStream.reader.settle(150);
-      expect(settled.filter((f) => f.event === 'page-updated')).toHaveLength(1);
     } finally {
       await Promise.all([patStream.reader.cancel(), dmStream.reader.cancel(), samStream.reader.cancel()]);
+    }
+  });
+
+  it('publishes a regular body edit to the GMs only — players keep page-shared/block-revealed (N2.4, D62)', async () => {
+    const patStream = await openEvents(app, pat, campaignId);
+    const dmStream = await openEvents(app, dm, campaignId);
+    const codmStream = await openEvents(app, codm, campaignId);
+    try {
+      const full = (await dm.get(`${base()}/pages/${charId}`)).body as { revision: number; body: { content: unknown[] } };
+      const res = await dm.patch(`${base()}/pages/${charId}`, {
+        revision: full.revision,
+        body: { ...full.body, content: [...full.body.content, { type: 'paragraph', content: [{ type: 'text', text: 'N2.4 body note' }] }] },
+      });
+      expect(res.status).toBe(200);
+      // Both game masters receive the pointer…
+      const frame = await dmStream.reader.until((f) => f.event === 'page-updated');
+      expect(JSON.parse(frame.data)).toEqual({ pageId: charId });
+      await codmStream.reader.until((f) => f.event === 'page-updated');
+      // …and no player does: the audience of a regular edit is empty (D62)
+      const settled = await patStream.reader.settle(200);
+      expect(settled.filter((f) => f.event === 'page-updated')).toHaveLength(0);
+    } finally {
+      await Promise.all([patStream.reader.cancel(), dmStream.reader.cancel(), codmStream.reader.cancel()]);
+    }
+  });
+
+  it('publishes a title-only edit to the GMs only (N2.4)', async () => {
+    const patStream = await openEvents(app, pat, campaignId);
+    const dmStream = await openEvents(app, dm, campaignId);
+    try {
+      const res = await dm.patch(`${base()}/pages/${charId}`, { revision: (await gmPage()).revision, title: 'Pat the Bold' });
+      expect(res.status).toBe(200);
+      await dmStream.reader.until((f) => f.event === 'page-updated');
+      const settled = await patStream.reader.settle(200);
+      expect(settled.filter((f) => f.event === 'page-updated')).toHaveLength(0);
+    } finally {
+      await Promise.all([patStream.reader.cancel(), dmStream.reader.cancel()]);
     }
   });
 });
