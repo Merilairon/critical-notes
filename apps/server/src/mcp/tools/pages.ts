@@ -120,7 +120,7 @@ export function pageTools(t: Tools) {
   t.write(
     'update_page',
     'Edit a page',
-    'Changes a page. Text: "markdown" replaces all of it (needs the revision from get_page); "edits" replaces exact snippets; "appendMarkdown" adds to the end. Moving: "parent" (id, exact title, or "" for the top level) and "after" (a sibling to follow). Only the fields you give change.',
+    'Changes a page. Text: "markdown" replaces all of it (needs the revision from get_page); "edits" replaces exact snippets; "appendMarkdown" adds to the end. Moving: "parent" (id, exact title, or "" for the top level) and "after" (a sibling to follow). Only the fields you give change. Conflicts: a write based on a stale revision fails and names the current revision — read the page again with get_page, re-apply the edit and retry; concurrent changes are never merged automatically. "edits" and "appendMarkdown" given without a revision re-apply once onto the newer version and report it in warnings.',
     z.object({
       campaignId,
       pageId,

@@ -184,8 +184,10 @@ test('a DM edit to the same block keeps the typing on screen and names the block
   // I4.2 (D55): the player's debounced save hits the 409 and the inline rebase refuses the block both sides
   // changed — the banner names it directly, with no Reload click first
   await expect(player.getByText('Same block changed on both sides')).toBeVisible({ timeout: 10_000 });
-  // The banner names the block by the player's own text (truncated at 60 chars), the typing stays in the editor
-  await expect(player.locator('[role=alert]').getByText('Typed by Pia')).toBeVisible();
+  // The banner names the block by the player's own text (truncated at 60 chars) on the per-block card
+  // (I4.3 moved the labels from the summary sentence into the cards), the typing stays in the editor
+  await expect(player.locator('[data-conflict-block] p').first()).toContainText('Typed by Pia');
+  await expect(player.locator('[data-conflict-block]').getByRole('button', { name: /Choose mine/ })).toBeVisible();
   await expect(player.getByRole('button', { name: 'Copy my text' })).toBeVisible();
   await expect(ed.getByText('More from Pia.')).toBeVisible();
   const stored = JSON.stringify((await api<{ body: unknown }>(page, 'GET', `/api/campaigns/${campaignId}/pages/${wrenId}`)).body);

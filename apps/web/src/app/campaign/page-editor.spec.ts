@@ -151,6 +151,89 @@ describe('PageEditor save and reload (live toast)', () => {
     expect(editor.conflictIds()).toEqual([]);
   });
 
+  it('choosing mine in the banner resolves the conflict and saves the user version (I4.3)', async () => {
+    const hello = para('a', 'Hello');
+    const { fixture, el } = await mount(false, docWith(hello));
+    const http = TestBed.inject(HttpTestingController);
+    const editor = fixture.componentInstance as unknown as {
+      onBody(d: object): void;
+      saveAndReload(id: string): Promise<void>;
+      chooseConflict(id: string, choice: 'mine' | 'theirs'): Promise<void>;
+      status(): string;
+      conflictIds(): string[];
+      conflictChoices(): Record<string, string>;
+      page(): { body: object; revision: number } | null;
+    };
+    editor.onBody(docWith(para('a', 'Player version')));
+    const done = editor.saveAndReload('p1');
+    await settle();
+    http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' }).flush('', { status: 409, statusText: 'Conflict' });
+    await settle();
+    http.expectOne({ method: 'GET', url: '/api/campaigns/c1/pages/p1' }).flush(pageDto(2, docWith(para('a', 'DM version'))));
+    await done;
+    fixture.detectChanges();
+    // Parked under the banner with the per-block yours/theirs view (I4.3)
+    expect(editor.status()).toBe('conflict');
+    expect(editor.conflictIds()).toEqual(['a']);
+    expect(el.textContent).toContain('Yours');
+    expect(el.textContent).toContain('Theirs');
+    expect(el.textContent).toContain('Player version');
+    expect(el.textContent).toContain('DM version');
+    const chooseMine = [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim().startsWith('Choose mine'));
+    expect(chooseMine).toBeTruthy();
+
+    // Choosing mine re-runs the rebase with the choice applied and saves the user's version
+    chooseMine!.click();
+    await settle();
+    http.expectOne({ method: 'GET', url: '/api/campaigns/c1/pages/p1' }).flush(pageDto(2, docWith(para('a', 'DM version'))));
+    await settle();
+    const save = http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' });
+    expect(save.request.body.revision).toBe(2);
+    expect(save.request.body.body.content[0].content[0].text).toBe('Player version');
+    save.flush(pageDto(3, save.request.body.body));
+    await settle();
+    fixture.detectChanges();
+    expect(editor.status()).toBe('saved');
+    expect(editor.conflictIds()).toEqual([]);
+    expect(editor.conflictChoices()).toEqual({});
+    expect(el.textContent).not.toContain('Choose mine');
+    expect(editor.page()!.revision).toBe(3);
+  });
+
+  it('choosing theirs in the banner resolves the conflict and saves the other side version (I4.3)', async () => {
+    const hello = para('a', 'Hello');
+    const { fixture } = await mount(false, docWith(hello));
+    const http = TestBed.inject(HttpTestingController);
+    const editor = fixture.componentInstance as unknown as {
+      onBody(d: object): void;
+      saveAndReload(id: string): Promise<void>;
+      chooseConflict(id: string, choice: 'mine' | 'theirs'): Promise<void>;
+      status(): string;
+      conflictIds(): string[];
+    };
+    editor.onBody(docWith(para('a', 'Player version')));
+    const done = editor.saveAndReload('p1');
+    await settle();
+    http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' }).flush('', { status: 409, statusText: 'Conflict' });
+    await settle();
+    http.expectOne({ method: 'GET', url: '/api/campaigns/c1/pages/p1' }).flush(pageDto(2, docWith(para('a', 'DM version'))));
+    await done;
+    expect(editor.status()).toBe('conflict');
+
+    const choosing = editor.chooseConflict('a', 'theirs');
+    await settle();
+    http.expectOne({ method: 'GET', url: '/api/campaigns/c1/pages/p1' }).flush(pageDto(2, docWith(para('a', 'DM version'))));
+    await settle();
+    const save = http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' });
+    expect(save.request.body.revision).toBe(2);
+    expect(save.request.body.body.content[0].content[0].text).toBe('DM version');
+    save.flush(pageDto(3, save.request.body.body));
+    await choosing;
+    await settle();
+    expect(editor.status()).toBe('saved');
+    expect(editor.conflictIds()).toEqual([]);
+  });
+
   it('typing during the rebase save merges in a second pass and keeps the new blocks (F1.2)', async () => {
     const hello = para('a', 'Hello');
     const revealed = para('dm1', 'Revealed', { revealed: true });

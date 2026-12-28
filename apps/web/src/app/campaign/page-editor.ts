@@ -27,7 +27,9 @@ import { CharacterSheet } from './character/sheet';
 import { pcDigest } from './facet-digest';
 import { BacklinksPanel } from './backlinks-panel';
 import { CampaignStore } from './campaign.store';
+import { resolveConflictMerge, type ConflictChoice } from './conflict-resolve';
 import { HistoryPanel, type HistoryPrepared } from './history-panel';
+import { diffLines, type DiffLine } from './history-diff';
 import { FacetForm } from './facet-form';
 import { blockIdsOf, LiveService } from './live/live.service';
 import { NpcStatblock } from './npc-statblock';
@@ -64,13 +66,36 @@ export class PageEditor implements OnDestroy {
   private readonly rebasing = signal(false);
   /** Ids of the blocks both sides changed (an unmergeable conflict): named in the banner and offered as copy. */
   protected readonly conflictIds = signal<string[]>([]);
-  protected readonly conflictLabels = computed(() => {
-    const body = this.page()?.body;
-    const baseline = this.baselineDoc();
-    return this.conflictIds().map((id) => {
-      // A removed block is not in the editor's document: name it from the baseline it was removed from
-      const node = (body ? findBlock(body as BlockDocument, id) : null) ?? (baseline ? findBlock(baseline as BlockDocument, id) : null);
-      return node ? blockLabel(node) : id;
+  /** The server document at conflict time: the "theirs" side of the banner's per-block view and the merge base when resolving (I4.3). */
+  private readonly conflictTheirs = signal<BlockDoc | null>(null);
+  /** The per-block choices made in the banner (I4.3, D56); once every conflicting block has one, the rebase re-runs with them applied. */
+  protected readonly conflictChoices = signal<Record<string, ConflictChoice>>({});
+  /** An honest note in the banner, e.g. when a choice cannot be applied automatically. */
+  protected readonly conflictNote = signal('');
+  /** The banner's per-block yours/theirs view (I4.3, D56): both versions' text, the word diff marking what changed. */
+  protected readonly conflictBlocks = computed(() => {
+    const ids = this.conflictIds();
+    if (!ids.length) return [];
+    const mine = this.page()?.body as BlockDocument | null;
+    const theirs = this.conflictTheirs() as BlockDocument | null;
+    const baseline = this.baselineDoc() as BlockDocument | null;
+    const choices = this.conflictChoices();
+    return ids.map((id) => {
+      const myNode = mine ? findBlock(mine, id) : null;
+      const theirNode = theirs ? findBlock(theirs, id) : null;
+      const labelNode = myNode ?? theirNode ?? (baseline ? findBlock(baseline, id) : null);
+      // The diff runs from their text to mine: removed lines are theirs-only, added lines are mine-only
+      const lines = myNode && theirNode ? diffLines(blockText(theirNode), blockText(myNode)) : [];
+      const view = (keep: (l: DiffLine) => boolean) => lines.filter(keep).map((l) => ({ parts: l.parts, added: l.kind === 'added', removed: l.kind === 'removed' }));
+      return {
+        id,
+        label: labelNode ? blockLabel(labelNode) : id,
+        mine: myNode ? view((l) => l.kind !== 'removed') : [],
+        theirs: theirNode ? view((l) => l.kind !== 'added') : [],
+        mineMissing: !myNode,
+        theirsMissing: !theirNode,
+        choice: choices[id] as ConflictChoice | undefined,
+      };
     });
   });
   protected readonly copied = signal(false);
@@ -176,7 +201,7 @@ export class PageEditor implements OnDestroy {
       this.page.set(page);
       this.loadedDoc.set(page.body);
       this.baselineDoc.set(page.body);
-      this.conflictIds.set([]);
+      this.clearConflict();
       this.showProps.set(Object.keys(page.props).length > 0);
       this.status.set('idle');
     } catch {
@@ -269,14 +294,36 @@ export class PageEditor implements OnDestroy {
           ? diffBlocksById(theirsBase as BlockDocument, server.body as BlockDocument)
           : { changed: new Map<string, BlockNode>(), added: [], removed: new Set<string>(), removedAll: new Set<string>() };
         const conflicts = findConflicts(player, theirs);
-        if (conflicts.length) {
-          // Unmergeable: put everything back as pending, keep the text on screen, name the blocks
+        const choices = this.conflictChoices();
+        if (conflicts.some((id) => !choices[id])) {
+          // Unmergeable, or not every block has a choice yet: put everything back as pending, keep the text on
+          // screen, and show the banner's per-block yours/theirs view (I4.3, D56)
           restore(edited);
           this.conflictIds.set(conflicts);
+          this.conflictTheirs.set(server.body);
+          // Choices for blocks that are no longer conflicts are dropped; the rest stay for the banner
+          this.conflictChoices.set(Object.fromEntries(conflicts.filter((id) => choices[id]).map((id) => [id, choices[id]!])));
           this.status.set('conflict');
           return;
         }
-        const merged = applyPlayerDiff(server.body as BlockDocument, player) as BlockDoc;
+        let merged: BlockDoc;
+        if (conflicts.length) {
+          // Every conflicting block has a choice (I4.3, D56): merge with the choices applied. A "mine" choice
+          // whose target the other side deleted is re-inserted from the editor's document; when a choice cannot
+          // be honored the banner stays and says so — nothing is saved over.
+          const resolved = resolveConflictMerge(server.body as BlockDocument, edited as BlockDocument, player, conflicts, choices);
+          if (!resolved) {
+            restore(edited);
+            this.conflictIds.set(conflicts);
+            this.conflictTheirs.set(server.body);
+            this.conflictNote.set('One of your choices cannot be applied automatically: its parent block was deleted on the other side. Choose the other version for that block, or copy your text and reload.');
+            this.status.set('conflict');
+            return;
+          }
+          merged = resolved as BlockDoc;
+        } else {
+          merged = applyPlayerDiff(server.body as BlockDocument, player) as BlockDoc;
+        }
         takeNonBody();
         let saved: PageDto;
         try {
@@ -302,7 +349,7 @@ export class PageEditor implements OnDestroy {
           // Adopt the merged document: the editor shows it (the new blocks appear) and the baseline moves to it
           this.page.set(saved);
           this.loadedDoc.set(saved.body);
-          this.conflictIds.set([]);
+          this.clearConflict();
           this.status.set('saved');
           this.savedCount.update((n) => n + 1);
           return;
@@ -348,6 +395,28 @@ export class PageEditor implements OnDestroy {
       setTimeout(() => this.copied.set(false), 2000);
     } catch {
       this.error.set('Copy failed: select the text and copy it by hand.');
+    }
+  }
+
+  /** Clears the banner's conflict state: the ids, the theirs document, the choices and the note. */
+  private clearConflict() {
+    this.conflictIds.set([]);
+    this.conflictTheirs.set(null);
+    this.conflictChoices.set({});
+    this.conflictNote.set('');
+  }
+
+  /**
+   * A banner choice (I4.3, D56): keep my version or the other side's for one conflicting block. Once every
+   * conflicting block has a choice, the rebase re-runs with the choices applied and saves the resolved
+   * document; until then the autosave stays stopped (a conflict is never saved over).
+   */
+  protected async chooseConflict(id: string, choice: ConflictChoice) {
+    this.conflictChoices.update((m) => ({ ...m, [id]: choice }));
+    this.conflictNote.set('');
+    const ids = this.conflictIds();
+    if (ids.length && ids.every((i) => this.conflictChoices()[i])) {
+      await this.rebase(this.pageId());
     }
   }
 
@@ -408,7 +477,7 @@ export class PageEditor implements OnDestroy {
         const saved = await firstValueFrom(this.http.patch<PageDto>(`/api/campaigns/${this.store.id()}/pages/${p.id}`, { ...change, revision: p.revision }));
         this.store.patchSummary(saved);
         this.baselineDoc.set(saved.body);
-        this.conflictIds.set([]);
+        this.clearConflict();
         // The editor may show another page by now: a late answer for the old one must not overwrite it
         if (this.page()?.id !== p.id) return;
         // Keep local unsaved edits (e.g. typing during the request) and adopt the server's state otherwise
@@ -665,7 +734,7 @@ export class PageEditor implements OnDestroy {
    */
   protected async reloadAfterConflict() {
     if (this.conflictIds().length) {
-      this.conflictIds.set([]);
+      this.clearConflict();
       this.pending = {};
       this.pendingPageId = null;
       clearTimeout(this.timer);

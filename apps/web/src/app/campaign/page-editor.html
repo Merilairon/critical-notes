@@ -43,14 +43,81 @@
     </header>
 
     @if (status() === 'conflict') {
-      <div class="mt-2 flex flex-wrap items-center gap-3 rounded-md border border-accent/50 bg-accent/5 px-3 py-2 text-sm" role="alert" aria-live="assertive">
+      <div class="mt-2 flex flex-wrap items-center gap-3 rounded-md border border-accent/50 bg-accent/5 px-3 py-2 text-sm" role="alert" aria-live="assertive" data-conflict-banner>
         @if (conflictIds().length) {
-          <span>Same block changed on both sides: @for (label of conflictLabels(); track label) {<span class="font-semibold">“{{ label }}”</span>@if (!$last) {<span>, </span>}}. Your text there is kept on screen but not saved.</span>
-          <button type="button" class="cn-btn rounded border-accent px-2 py-0.5 text-sm font-normal text-accent" (click)="copyMyText()">{{ copied() ? 'Copied' : 'Copy my text' }}</button>
-          <button type="button" class="cn-btn rounded border-accent px-2 py-0.5 text-sm font-normal text-accent" (click)="reloadAfterConflict()">Reload page</button>
+          <span>Same block changed on both sides. Your text is kept on screen but not saved — choose a version for each block below, or copy your text.</span>
+          <button type="button" class="cn-btn rounded border-accent px-2 py-0.5 text-sm font-normal text-accent touch:min-h-[44px]" (click)="copyMyText()">{{ copied() ? 'Copied' : 'Copy my text' }}</button>
+          <button type="button" class="cn-btn rounded border-accent px-2 py-0.5 text-sm font-normal text-accent touch:min-h-[44px]" (click)="reloadAfterConflict()">Reload page</button>
+          @if (conflictNote()) {
+            <p class="w-full text-sm text-accent">{{ conflictNote() }}</p>
+          }
+          @for (block of conflictBlocks(); track block.id) {
+            <div class="w-full rounded-md border border-line bg-panel px-3 py-2" [attr.data-conflict-block]="block.id">
+              <p class="text-sm font-semibold">“{{ block.label }}”</p>
+              <div class="mt-1 grid gap-2 sm:grid-cols-2">
+                <div class="min-w-0">
+                  <p class="text-xs font-semibold tracking-wide text-muted uppercase">Yours</p>
+                  @if (block.mineMissing) {
+                    <p class="text-sm text-muted">(you deleted this block)</p>
+                  } @else {
+                    @for (line of block.mine; track $index) {
+                      <p class="font-mono text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">
+                        @for (part of line.parts; track $index) {
+                          @if (line.added && part.changed) {
+                            <ins class="font-semibold underline decoration-2"><span class="sr-only">added: </span>{{ part.text }}</ins>
+                          } @else {
+                            <span>{{ part.text }}</span>
+                          }
+                        }
+                      </p>
+                    }
+                  }
+                </div>
+                <div class="min-w-0">
+                  <p class="text-xs font-semibold tracking-wide text-muted uppercase">Theirs</p>
+                  @if (block.theirsMissing) {
+                    <p class="text-sm text-muted">(deleted on the other side)</p>
+                  } @else {
+                    @for (line of block.theirs; track $index) {
+                      <p class="font-mono text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">
+                        @for (part of line.parts; track $index) {
+                          @if (line.removed && part.changed) {
+                            <del class="line-through"><span class="sr-only">removed: </span>{{ part.text }}</del>
+                          } @else {
+                            <span>{{ part.text }}</span>
+                          }
+                        }
+                      </p>
+                    }
+                  }
+                </div>
+              </div>
+              <div class="mt-2 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  class="cn-btn rounded border-accent px-2 py-1 text-sm font-normal text-accent touch:min-h-[44px]"
+                  [attr.aria-pressed]="block.choice === 'mine'"
+                  (click)="chooseConflict(block.id, 'mine')"
+                >
+                  Choose mine<span class="sr-only"> for “{{ block.label }}”</span>
+                </button>
+                <button
+                  type="button"
+                  class="cn-btn rounded border-accent px-2 py-1 text-sm font-normal text-accent touch:min-h-[44px]"
+                  [attr.aria-pressed]="block.choice === 'theirs'"
+                  (click)="chooseConflict(block.id, 'theirs')"
+                >
+                  Choose theirs<span class="sr-only"> for “{{ block.label }}”</span>
+                </button>
+                @if (block.choice) {
+                  <span class="text-xs text-muted">{{ block.choice === 'mine' ? 'Your version kept' : 'Their version kept' }}</span>
+                }
+              </div>
+            </div>
+          }
         } @else {
           <span>Someone else changed this page. Your unsaved text is still here; Reload page merges it into the new version.</span>
-          <button type="button" class="cn-btn rounded border-accent px-2 py-0.5 text-sm font-normal text-accent" (click)="reloadAfterConflict()">Reload page</button>
+          <button type="button" class="cn-btn rounded border-accent px-2 py-0.5 text-sm font-normal text-accent touch:min-h-[44px]" (click)="reloadAfterConflict()">Reload page</button>
         }
       </div>
     }
