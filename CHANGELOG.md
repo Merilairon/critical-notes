@@ -9,6 +9,87 @@ Before you update, read the entries between your version and the new one, and
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-28
+
+Stay in sync: the campaign activity feed, generators from the 5etools data, merge on edit conflict,
+snippets in players' search, and the guided first campaign. **Three changes apply when the server starts
+after an update, and all three are expected and lose nothing.** (1) The page-search index rebuilds
+(`INDEX_SCHEMA_VERSION` 5→6): its full-text table was contentless, so every search snippet was always
+empty — it is now content-full and snippets actually render. (2) The reference index rebuilds
+(`INDEXER_VERSION` 7→8) for the two new generator kinds. Both are derived indexes (`index.sqlite`), not
+app-schema migrations; they rebuild on first start. (3) One app-schema migration runs automatically:
+`last_seen_at` on `campaign_members` (SQLite `0011` + Postgres `0007`), the marker behind the player's
+"what's new since your last visit". Back up first as for any update
+([Updating](README.md#updating)); updating from a populated 1.7.0-pre volume was drilled and loses
+nothing.
+
+### Added
+
+- **The campaign activity feed (N2, D53/D54/D62).** The campaign overview carries an Activity panel for
+  game masters — who changed what recently, with author, source (web / player / via AI assistant (token
+  name)) and cause, page titles as links, cursor pagination — and a "What's new since your last visit"
+  section for players, filtered through the visible-page set by construction (a SQL predicate mirroring
+  the search route's filter; DM-only page titles never leave the database). Live arrival rides the existing
+  event stream: since N2.4 every committed page write publishes a `page-updated` pointer (regular edits
+  GM-only, sheet writes to their visible players), so another GM's edit now arrives live. Quick successive
+  saves fold into one entry and the feed reaches only as far back as page history retains — both stated in
+  the UI copy.
+- **Generators from the 5etools data (N4, D58).** A generator panel at `/c/:id/generators` (game masters):
+  a loot roller (CR band or party levels → the data's own band, full resolution including XDMG
+  `randomByLevel` tables and rarity picks), a name roller (race + option row), and a random-encounter draw
+  (party levels + environment + target difficulty over environment-tagged monsters, both editions' math
+  from the ruleset module, with the draw handed to the encounter builder). Roll-on-click tables on the new
+  `loottable`/`nametable` reference entity pages, kind labels and list filters, and every roll through the
+  dice service into the per-browser log. Rolls execute client-side; generator outputs are names, dice
+  results and reference links, never rules text.
+- **Merge on edit conflict (I4, D55/D56).** A conflicting autosave now rebases inline for every editor
+  (DM, co-DM, player) instead of parking under the banner: disjoint edits merge without a reload. When
+  both sides touched the same block, the banner shows a per-block yours/theirs view (both versions' text
+  with the word diff) and choose-mine / choose-theirs per block; resolving every block saves the resolved
+  document. A choice that cannot be applied automatically (its parent block was deleted on the other side)
+  is refused honestly rather than saved over. MCP writes keep the honest 409 — the `update_page`
+  description now states the re-read-and-retry contract.
+- **Snippets in players' search (I5, D57).** Player search results render the snippet under the title,
+  computed from the player-projected text column (DM-only and secret blocks excluded by construction,
+  AppSec-verified with a planted-bug proof). This also fixed a pre-existing bug: the search index's
+  full-text table was contentless, so every snippet — the DM's included — was always empty.
+- **The guided first campaign (I10, D59/D61).** A first-run checklist on the campaign overview for game
+  masters — create a session, create an NPC, invite a player — each a link into the existing flow, with
+  progress derived from real state (no stored flags), client-side dismissal (remembered on this browser
+  only, stated in the copy) and auto-hide once all three artifacts exist. Useful empty states across the
+  overview, sessions, NPCs, locations, quests and the members panel, each naming the one action that fills
+  it.
+
+### Changed
+
+- **`page-updated` now publishes for every committed page write** (D62): one pointer event per page per
+  flush; regular edits are GM-only, sheet writes keep their visible-player audience. Sheet writes on pages
+  no player can see now emit GM-only events where the old emitter stayed silent. Deletions, restores and
+  details/properties-only writes still emit nothing (the feed still records them; only live arrival is
+  silent). Measured volume: exactly one event per committed save, ~104 bytes per frame.
+- The conflict banner's copy/reload buttons gained the standing 44 px touch target, and the choose
+  buttons' accessible names carry the block name (an axe Label-in-Name finding, fixed).
+- Role changes take effect on open event streams immediately (the hub re-resolves the member's role per
+  event) — pre-existing behavior, now reachable because regular edits emit.
+
+### Fixed
+
+- **Every search snippet was always empty** (found in I5.1): the page-search full-text table was
+  contentless, so `snippet()` returned NULL in both modes. The index is now content-full
+  (`INDEX_SCHEMA_VERSION` 5→6, derived-index rebuild on first start).
+- **False conflicts between disjoint editors** (found in I4.2, pre-existing since F1.2): the rebase diff
+  read the server's `textAlign: null` normalization as an edit on every block. Null-valued attrs are now
+  dropped from the comparison.
+
+### Notes
+
+- Honest limits, stated in the UI where they apply: feed entries fold within the 2-minute coalesce window
+  and reach only as far back as history retention; the encounter draw covers the 1456 of 4571 bestiary
+  monsters that carry environment tags; `dragonMundaneItems` (25 anonymous rows) is not indexed, so
+  dragon-hoard mundane-item sub-rolls are unavailable; checklist dismissal is per browser; the reference
+  search's own snippets are still empty (the same contentless-table bug in `entity_fts` — a recorded
+  follow-up, not smuggled into this release).
+
 ## [1.7.0-pre] - 2026-12-26
 
 Books in the reference: books, source books and adventure books join the reference as new browsable
