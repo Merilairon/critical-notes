@@ -1,0 +1,1 @@
+CREATE INDEX "page_revisions_campaign_created" ON "page_revisions" USING btree ("campaign_id","created_at");

@@ -500,7 +500,13 @@ export const pageRevisions = pgTable(
     bytes: integer('bytes').notNull(),
     createdAt: createdAt(),
   },
-  (t) => [primaryKey({ columns: [t.pageId, t.revision] }), index('page_revisions_created').on(t.createdAt)],
+  (t) => [
+    primaryKey({ columns: [t.pageId, t.revision] }),
+    index('page_revisions_created').on(t.createdAt),
+    // 1.7.1 (G10.1 review S6): the activity feed filters campaign_id + created_at and orders by
+    // (created_at, page_id, revision) — without this the DM feed scans the whole created_at index.
+    index('page_revisions_campaign_created').on(t.campaignId, t.createdAt),
+  ],
 );
 
 /** Every saved version of a template (linked instances re-render from the current one). */

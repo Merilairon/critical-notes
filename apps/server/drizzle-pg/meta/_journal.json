@@ -57,6 +57,13 @@
       "when": 1798389941135,
       "tag": "0007_abnormal_leper_queen",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798531397858,
+      "tag": "0008_same_juggernaut",
+      "breakpoints": true
     }
   ]
 }
