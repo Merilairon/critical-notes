@@ -23,6 +23,26 @@ function cloneNode(n: BlockNode): BlockNode {
   return { ...n, attrs: n.attrs ? { ...n.attrs } : undefined, marks: n.marks ? [...n.marks] : undefined, content: n.content?.map(cloneNode) };
 }
 
+/**
+ * Server-owned attrs are never set by a client save: `applyPlayerDiff` keeps the fresh copy's
+ * `revealed`/`visibility` and deletes the keys when the fresh copy lacks them. A re-inserted block has no
+ * fresh copy (the other side deleted it), so — mirroring that "else delete" branch — the keys are dropped
+ * recursively and the server applies its defaults on save (1.7.1, G10.1 review C8). Note the semantics: a
+ * "mine" re-insertion restores the block's content and position, not its old reveal/visibility state.
+ */
+function stripServerOwned(n: BlockNode): BlockNode {
+  const clone = cloneNode(n);
+  const strip = (node: BlockNode): void => {
+    if (node.attrs) {
+      delete node.attrs['revealed'];
+      delete node.attrs['visibility'];
+    }
+    node.content?.forEach(strip);
+  };
+  strip(clone);
+  return clone;
+}
+
 /** The block with this id anywhere in the document (ids are unique), or null. */
 function findBlock(doc: BlockDocument, id: string): BlockNode | null {
   let found: BlockNode | null = null;
@@ -160,6 +180,6 @@ function reinsert(doc: BlockDocument, edited: BlockDocument, id: string): boolea
     }
   }
   if (at === null) at = Math.min(loc.index, parentContent.length);
-  parentContent.splice(at, 0, cloneNode(node));
+  parentContent.splice(at, 0, stripServerOwned(node));
   return true;
 }

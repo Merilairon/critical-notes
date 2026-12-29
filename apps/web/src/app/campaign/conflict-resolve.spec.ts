@@ -163,4 +163,33 @@ describe('resolveConflictMerge', () => {
     resolveConflictMerge(server, edited, player, conflicts, { b: 'mine' });
     expect(JSON.stringify({ server, edited, changed: [...player.changed.entries()] })).toBe(before);
   });
+
+  it('1.7.1 (C8): a re-inserted subtree carries no server-owned attrs — revealed/visibility are stripped recursively', () => {
+    const base = doc(box('p', p('x', 'X')));
+    // The user's document round-tripped stale server-owned attrs (a revealed secret, an explicit visibility):
+    // a re-insertion must not write them back — the server owns those keys and applies its defaults on save.
+    // The scenario mirrors 'mine on an addition whose parent the other side deleted' above (x unchanged, n added).
+    const edited = doc({
+      type: 'blockquote',
+      attrs: { id: 'p', visibility: 'dm', revealed: true },
+      content: [
+        { type: 'paragraph', attrs: { id: 'x', visibility: 'dm', revealed: true }, content: [{ type: 'text', text: 'X' }] },
+        { type: 'paragraph', attrs: { id: 'n', revealed: true }, content: [{ type: 'text', text: 'New under p' }] },
+      ],
+    } as BlockNode);
+    const server = doc(); // the other side deleted p
+    const { player, conflicts } = setup(base, edited, server);
+    expect(conflicts).toEqual(['p']);
+    const resolved = resolveConflictMerge(server, edited, player, conflicts, { p: 'mine' });
+    expect(resolved).not.toBeNull();
+    const walk = (nodes: BlockNode[] | undefined): Record<string, unknown>[] => (nodes ?? []).flatMap((n) => [n.attrs ?? {}, ...walk(n.content)]);
+    for (const attrs of walk(resolved!.content)) {
+      expect(attrs).not.toHaveProperty('revealed');
+      expect(attrs).not.toHaveProperty('visibility');
+    }
+    // The strip costs nothing else: content and position survive
+    expect(texts(resolved!)).toEqual(['X New under p']);
+    // And the user's document is not mutated by the strip (it clones first)
+    expect((edited.content![0] as BlockNode).attrs).toHaveProperty('revealed', true);
+  });
 });

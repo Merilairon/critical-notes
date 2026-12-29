@@ -847,3 +847,293 @@ describe('PageEditor live baseline (offline-gap comparison)', () => {
     expect(last().isDirty()).toBe(false);
   });
 });
+
+describe('PageEditor conflict banner races (1.7.1)', () => {
+  it('C4: a choice made while a rebase is in flight is ignored — the in-flight rebase owns the banner', async () => {
+    const hello = para('a', 'Hello');
+    const { fixture } = await mount(false, docWith(hello));
+    const http = TestBed.inject(HttpTestingController);
+    const editor = fixture.componentInstance as unknown as {
+      onBody(d: object): void;
+      flush(): Promise<boolean>;
+      chooseConflict(id: string, choice: 'mine' | 'theirs'): Promise<void>;
+      rebasing(): boolean;
+      conflictChoices(): Record<string, string>;
+      status(): string;
+    };
+    editor.onBody(docWith(para('a', 'Hello typed')));
+    const flushing = editor.flush();
+    await settle();
+    http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' }).flush('', { status: 409, statusText: 'Conflict' });
+    await settle();
+    // The 409 handed the save to the rebase: its refetch is in flight and rebasing() holds
+    expect(editor.rebasing()).toBe(true);
+    const refetch = http.expectOne({ method: 'GET', url: '/api/campaigns/c1/pages/p1' });
+    // A choice clicked now (a stale banner, a double click) must not record anything
+    await editor.chooseConflict('a', 'mine');
+    expect(editor.conflictChoices()).toEqual({});
+    // The in-flight rebase is untouched and completes normally
+    refetch.flush(pageDto(2, docWith(hello, para('dm1', 'DM block'))));
+    await settle();
+    const save = http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' });
+    save.flush(pageDto(3, save.request.body.body));
+    expect(await flushing).toBe(true);
+    expect(editor.status()).toBe('saved');
+  });
+
+  it('C4: the banner choose buttons are disabled while the choose-triggered rebase is in flight', async () => {
+    const hello = para('a', 'Hello');
+    const { fixture, el } = await mount(false, docWith(hello));
+    const http = TestBed.inject(HttpTestingController);
+    const editor = fixture.componentInstance as unknown as {
+      onBody(d: object): void;
+      saveAndReload(id: string): Promise<void>;
+      reloadAfterConflict(): Promise<void>;
+      rebasing(): boolean;
+      status(): string;
+    };
+    editor.onBody(docWith(para('a', 'Player version')));
+    const done = editor.saveAndReload('p1');
+    await settle();
+    http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' }).flush('', { status: 409, statusText: 'Conflict' });
+    await settle();
+    http.expectOne({ method: 'GET', url: '/api/campaigns/c1/pages/p1' }).flush(pageDto(2, docWith(para('a', 'DM version'))));
+    await done;
+    fixture.detectChanges();
+    expect(editor.status()).toBe('conflict');
+
+    const chooseButtons = () =>
+      [...el.querySelectorAll<HTMLButtonElement>('button')].filter((b) => b.textContent?.trim().startsWith('Choose'));
+    const mine = chooseButtons().find((b) => b.textContent!.includes('mine'))!;
+    expect(mine.disabled).toBe(false);
+    mine.click();
+    // The click recorded the last choice and started the rebase; the banner is still up while it runs
+    expect(editor.rebasing()).toBe(true);
+    fixture.detectChanges();
+    for (const b of chooseButtons()) expect(b.disabled).toBe(true);
+    // 1.7.1 review minor: Reload is guarded the same way — disabled in the template and a no-op in the handler
+    const reload = [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Reload page')!;
+    expect(reload.disabled).toBe(true);
+    await editor.reloadAfterConflict(); // must not clear the banner or issue a load mid-rebase
+    // The rebase completes against the same revision and saves the chosen version
+    http.expectOne({ method: 'GET', url: '/api/campaigns/c1/pages/p1' }).flush(pageDto(2, docWith(para('a', 'DM version'))));
+    await settle();
+    const save = http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' });
+    expect(save.request.body.body.content[0].content[0].text).toBe('Player version');
+    save.flush(pageDto(3, save.request.body.body));
+    await settle();
+    fixture.detectChanges();
+    expect(editor.status()).toBe('saved');
+  });
+
+  it('C5: the other side saved again while choosing — the banner re-parks with the fresh theirs and cleared choices', async () => {
+    const hello = para('a', 'Hello');
+    const { fixture } = await mount(false, docWith(hello));
+    const http = TestBed.inject(HttpTestingController);
+    const editor = fixture.componentInstance as unknown as {
+      onBody(d: object): void;
+      saveAndReload(id: string): Promise<void>;
+      chooseConflict(id: string, choice: 'mine' | 'theirs'): Promise<void>;
+      status(): string;
+      conflictChoices(): Record<string, string>;
+      conflictNote(): string;
+      conflictTheirsRevision(): number | null;
+      conflictTheirs(): { content: object[] } | null;
+      page(): { body: object } | null;
+    };
+    editor.onBody(docWith(para('a', 'Player version')));
+    const done = editor.saveAndReload('p1');
+    await settle();
+    http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' }).flush('', { status: 409, statusText: 'Conflict' });
+    await settle();
+    http.expectOne({ method: 'GET', url: '/api/campaigns/c1/pages/p1' }).flush(pageDto(2, docWith(para('a', 'DM version'))));
+    await done;
+    fixture.detectChanges();
+    expect(editor.status()).toBe('conflict');
+    expect(editor.conflictTheirsRevision()).toBe(2);
+
+    // Choosing mine starts the rebase; before its refetch answers, the other side saves again (revision 3)
+    const choosing = editor.chooseConflict('a', 'mine');
+    await settle();
+    http.expectOne({ method: 'GET', url: '/api/campaigns/c1/pages/p1' }).flush(pageDto(3, docWith(para('a', 'DM version newer'))));
+    await choosing;
+    await settle();
+    fixture.detectChanges();
+    // Re-parked, not saved: no PATCH went out, the choices are cleared, the note says so, the theirs is the fresh one
+    http.expectNone({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' });
+    expect(editor.status()).toBe('conflict');
+    expect(editor.conflictChoices()).toEqual({});
+    expect(editor.conflictNote()).toContain('saved again');
+    expect(editor.conflictTheirsRevision()).toBe(3);
+    // The banner's theirs is the fresh revision-3 document (the rendered column is a word diff, so assert the state)
+    expect(JSON.stringify(editor.conflictTheirs())).toContain('DM version newer');
+    expect(JSON.stringify(editor.page()!.body)).toContain('Player version'); // the typing is still on screen
+
+    // Choosing again against the fresh theirs resolves and saves on revision 3
+    const again = editor.chooseConflict('a', 'mine');
+    await settle();
+    http.expectOne({ method: 'GET', url: '/api/campaigns/c1/pages/p1' }).flush(pageDto(3, docWith(para('a', 'DM version newer'))));
+    await settle();
+    const save = http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' });
+    expect(save.request.body.revision).toBe(3);
+    expect(save.request.body.body.content[0].content[0].text).toBe('Player version');
+    save.flush(pageDto(4, save.request.body.body));
+    await again;
+    await settle();
+    expect(editor.status()).toBe('saved');
+  });
+
+  it('C5 review minor: a pass-2 conflict after our own save parks with the standard banner, not the "saved again" note', async () => {
+    const hello = para('a', 'Hello');
+    const world = para('b', 'World');
+    const { fixture, el } = await mount(false, docWith(hello, world));
+    const http = TestBed.inject(HttpTestingController);
+    const editor = fixture.componentInstance as unknown as {
+      onBody(d: object): void;
+      saveAndReload(id: string): Promise<void>;
+      chooseConflict(id: string, choice: 'mine' | 'theirs'): Promise<void>;
+      status(): string;
+      conflictIds(): string[];
+      conflictChoices(): Record<string, string>;
+      conflictNote(): string;
+      page(): { body: object } | null;
+    };
+    // Pass 1: the player edited a; the DM edited a (conflict) and b (disjoint, merges in)
+    editor.onBody(docWith(para('a', 'Player version'), world));
+    const done = editor.saveAndReload('p1');
+    await settle();
+    http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' }).flush('', { status: 409, statusText: 'Conflict' });
+    await settle();
+    http.expectOne({ method: 'GET', url: '/api/campaigns/c1/pages/p1' }).flush(pageDto(2, docWith(para('a', 'DM version'), para('b', 'DM b edit'))));
+    await done;
+    fixture.detectChanges();
+    expect(editor.status()).toBe('conflict');
+    expect(editor.conflictIds()).toEqual(['a']);
+
+    // Choosing mine saves the resolved document; the player types into b while that save is in flight
+    const choosing = editor.chooseConflict('a', 'mine');
+    await settle();
+    http.expectOne({ method: 'GET', url: '/api/campaigns/c1/pages/p1' }).flush(pageDto(2, docWith(para('a', 'DM version'), para('b', 'DM b edit'))));
+    await settle();
+    const save = http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' });
+    editor.onBody(docWith(para('a', 'Player version'), para('b', 'World plus keys')));
+    save.flush(pageDto(3, save.request.body.body));
+    await choosing;
+    await settle();
+    fixture.detectChanges();
+    // Pass 2: the new keystrokes on b conflict with the DM b edit the merge brought in. The revision moved
+    // because OUR save landed — the stale-choices check must not fire, so the note stays empty and the
+    // standard per-block banner parks (choice for b still to make)
+    http.expectNone({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' });
+    expect(editor.status()).toBe('conflict');
+    expect(editor.conflictIds()).toEqual(['b']);
+    expect(editor.conflictNote()).toBe('');
+    expect(editor.conflictChoices()).toEqual({});
+    expect(el.textContent).toContain('World plus keys');
+    expect(el.textContent).toContain('DM b edit');
+    expect(JSON.stringify(editor.page()!.body)).toContain('World plus keys');
+  });
+
+  it('C5 review minor: the reorder park clears per-block banner state left over from an earlier park', async () => {
+    const a = para('a', 'One');
+    const b = para('b', 'Two');
+    const c = para('c', 'Three');
+    const { fixture } = await mount(false, docWith(a, b, c));
+    const http = TestBed.inject(HttpTestingController);
+    const editor = fixture.componentInstance as unknown as {
+      onBody(d: object): void;
+      flush(): Promise<boolean>;
+      chooseConflict(id: string, choice: 'mine' | 'theirs'): Promise<void>;
+      status(): string;
+      conflictIds(): string[];
+      conflictChoices(): Record<string, string>;
+      conflictTheirsRevision(): number | null;
+      parkedReason(): string;
+    };
+    // Park with a per-block conflict and a lingering (partial) choice
+    editor.onBody(docWith(para('a', 'One edited'), para('b', 'Two edited'), c));
+    const first = editor.flush();
+    await settle();
+    http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' }).flush('', { status: 409, statusText: 'Conflict' });
+    await settle();
+    http.expectOne({ method: 'GET', url: '/api/campaigns/c1/pages/p1' }).flush(pageDto(2, docWith(para('a', 'DM a'), para('b', 'DM b'), c)));
+    expect(await first).toBe(true);
+    await settle();
+    expect(editor.status()).toBe('conflict');
+    expect([...editor.conflictIds()].sort()).toEqual(['a', 'b']);
+    await editor.chooseConflict('a', 'mine'); // partial: b still unchosen, so no rebase runs
+    expect(editor.conflictChoices()).toEqual({ a: 'mine' });
+
+    // Now a same-level reorder parks instead: the per-block state must not linger into it
+    editor.onBody(docWith(c, para('a', 'One edited'), para('b', 'Two edited')));
+    const second = editor.flush();
+    await settle();
+    http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' }).flush('', { status: 409, statusText: 'Conflict' });
+    await settle();
+    http.expectOne({ method: 'GET', url: '/api/campaigns/c1/pages/p1' }).flush(pageDto(2, docWith(para('a', 'DM a'), para('b', 'DM b'), c)));
+    expect(await second).toBe(true);
+    await settle();
+    expect(editor.status()).toBe('conflict');
+    expect(editor.parkedReason()).toContain('block order');
+    expect(editor.conflictIds()).toEqual([]);
+    expect(editor.conflictChoices()).toEqual({});
+    expect(editor.conflictTheirsRevision()).toBeNull();
+  });
+
+  it('C9: the parked banner offers Copy my text for the whole document and says Reload discards it', async () => {
+    const copied: string[] = [];
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t: string) => void copied.push(t) }, configurable: true });
+    const a = para('a', 'One');
+    const b = para('b', 'Two');
+    const { fixture, el } = await mount(false, docWith(a, b));
+    const http = TestBed.inject(HttpTestingController);
+    const editor = fixture.componentInstance as unknown as {
+      onBody(d: object): void;
+      flush(): Promise<boolean>;
+      status(): string;
+      parkedReason(): string;
+    };
+    editor.onBody(docWith(para('b', 'Two'), para('a', 'One'))); // a same-level reorder: unmergeable, no per-block ids
+    const flushing = editor.flush();
+    await settle();
+    http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' }).flush('', { status: 409, statusText: 'Conflict' });
+    await settle();
+    http.expectOne({ method: 'GET', url: '/api/campaigns/c1/pages/p1' }).flush(pageDto(2, docWith(a, b, para('dm1', 'DM block'))));
+    expect(await flushing).toBe(true);
+    await settle();
+    fixture.detectChanges();
+    expect(editor.status()).toBe('conflict');
+    expect(editor.parkedReason()).toContain('discards');
+    const copy = [...el.querySelectorAll<HTMLButtonElement>('button')].find((btn) => btn.textContent?.trim() === 'Copy my text')!;
+    expect(copy).toBeTruthy();
+    copy.click();
+    await settle();
+    // No conflict ids in the parked state: the offer falls back to the whole document, in the on-screen order
+    expect(copied).toEqual(['Two\n\nOne']);
+  });
+
+  it('C9: the yours/theirs view says choosing theirs restores a block you deleted, subtree included', async () => {
+    const hello = para('a', 'Hello');
+    const world = para('b', 'World');
+    const { fixture, el } = await mount(false, docWith(hello, world));
+    const http = TestBed.inject(HttpTestingController);
+    const editor = fixture.componentInstance as unknown as {
+      onBody(d: object): void;
+      saveAndReload(id: string): Promise<void>;
+      status(): string;
+      conflictIds(): string[];
+    };
+    editor.onBody(docWith(hello)); // the user deleted block b
+    const done = editor.saveAndReload('p1');
+    await settle();
+    http.expectOne({ method: 'PATCH', url: '/api/campaigns/c1/pages/p1' }).flush('', { status: 409, statusText: 'Conflict' });
+    await settle();
+    http.expectOne({ method: 'GET', url: '/api/campaigns/c1/pages/p1' }).flush(pageDto(2, docWith(hello, para('b', 'World edited by DM'))));
+    await done;
+    fixture.detectChanges();
+    expect(editor.status()).toBe('conflict');
+    expect(editor.conflictIds()).toEqual(['b']);
+    expect(el.textContent).toContain('you deleted this block');
+    expect(el.textContent).toContain('choosing theirs restores it with its whole subtree');
+  });
+});

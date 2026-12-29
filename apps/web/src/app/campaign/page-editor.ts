@@ -63,11 +63,13 @@ export class PageEditor implements OnDestroy {
   /** The server state the editor's document is based on (every load and every successful save): the rebase baseline. */
   private readonly baselineDoc = signal<BlockDoc | null>(null);
   /** Set while a rebase runs, so the debounced save waits instead of firing a stale PATCH into it. */
-  private readonly rebasing = signal(false);
+  protected readonly rebasing = signal(false);
   /** Ids of the blocks both sides changed (an unmergeable conflict): named in the banner and offered as copy. */
   protected readonly conflictIds = signal<string[]>([]);
   /** The server document at conflict time: the "theirs" side of the banner's per-block view and the merge base when resolving (I4.3). */
   private readonly conflictTheirs = signal<BlockDoc | null>(null);
+  /** The revision `conflictTheirs` was captured at: choices are only valid against that theirs (1.7.1, C5). */
+  private readonly conflictTheirsRevision = signal<number | null>(null);
   /** The per-block choices made in the banner (I4.3, D56); once every conflicting block has one, the rebase re-runs with them applied. */
   protected readonly conflictChoices = signal<Record<string, ConflictChoice>>({});
   /** An honest note in the banner, e.g. when a choice cannot be applied automatically. */
@@ -272,6 +274,9 @@ export class PageEditor implements OnDestroy {
     };
     try {
       let server = await firstValueFrom(this.http.get<PageDto>(`/api/campaigns/${this.store.id()}/pages/${id}`));
+      // Whether the current `server` is our own successful save (the typedDuring second pass) rather than a
+      // refetch: the C5 stale-choices check must not fire on a revision our own save moved (review minor).
+      let ownSave = false;
       let base = this.baselineDoc();
       let theirsBase = base;
       for (let attempt = 0; attempt < 4; attempt++) {
@@ -298,9 +303,11 @@ export class PageEditor implements OnDestroy {
           // 'saved'. Park instead: the typing stays on screen and Reload deliberately takes the other
           // side's version (D55's unmergeable-conflict shape — there is no per-block choice for an order).
           restore(edited);
-          this.conflictIds.set([]);
+          // Clear any per-block banner state from an earlier park first (review minor): lingering choices
+          // would otherwise feed the C5 stale-choices check on a later rebase.
+          this.clearConflict();
           this.parkedReason.set(
-            'Your block order cannot be merged with the other side’s changes automatically. Your text is still on screen — Reload page takes the other side’s version; re-apply your order after it loads.',
+            'Your block order cannot be merged with the other side’s changes automatically. Your text is still on screen — copy it now if you want to keep it: Reload page discards it and takes the other side’s version.',
           );
           this.status.set('conflict');
           return;
@@ -311,12 +318,28 @@ export class PageEditor implements OnDestroy {
           : { changed: new Map<string, BlockNode>(), added: [], removed: new Set<string>(), removedAll: new Set<string>() };
         const conflicts = findConflicts(player, theirs);
         const choices = this.conflictChoices();
+        // 1.7.1 (C5): choices are only valid against the theirs the banner displayed. If the refetch moved
+        // past the capture revision, every made choice is stale — re-park with the fresh theirs and cleared
+        // choices instead of applying choices against a version the user never saw. Skipped when `server` is
+        // our own save (the typedDuring second pass): that revision moved because we saved, not because the
+        // other side did, and the normal parking branch below preserves still-valid choices.
+        if (!ownSave && conflicts.length && Object.keys(choices).length && this.conflictTheirsRevision() !== null && server.revision !== this.conflictTheirsRevision()) {
+          restore(edited);
+          this.conflictIds.set(conflicts);
+          this.conflictTheirs.set(server.body);
+          this.conflictTheirsRevision.set(server.revision);
+          this.conflictChoices.set({});
+          this.conflictNote.set('The other side saved again while you were choosing — the versions below are newer. Review them and choose again.');
+          this.status.set('conflict');
+          return;
+        }
         if (conflicts.some((id) => !choices[id])) {
           // Unmergeable, or not every block has a choice yet: put everything back as pending, keep the text on
           // screen, and show the banner's per-block yours/theirs view (I4.3, D56)
           restore(edited);
           this.conflictIds.set(conflicts);
           this.conflictTheirs.set(server.body);
+          this.conflictTheirsRevision.set(server.revision);
           // Choices for blocks that are no longer conflicts are dropped; the rest stay for the banner
           this.conflictChoices.set(Object.fromEntries(conflicts.filter((id) => choices[id]).map((id) => [id, choices[id]!])));
           this.status.set('conflict');
@@ -332,6 +355,7 @@ export class PageEditor implements OnDestroy {
             restore(edited);
             this.conflictIds.set(conflicts);
             this.conflictTheirs.set(server.body);
+            this.conflictTheirsRevision.set(server.revision);
             this.conflictNote.set('One of your choices cannot be applied automatically: its parent block was deleted on the other side. Choose the other version for that block, or copy your text and reload.');
             this.status.set('conflict');
             return;
@@ -351,6 +375,7 @@ export class PageEditor implements OnDestroy {
             // Someone else saved between the refetch and this save: refetch and merge onto the newer copy.
             // theirsBase stays: the conflict check must still see every DM change since the player's diff base.
             server = await firstValueFrom(this.http.get<PageDto>(`/api/campaigns/${this.store.id()}/pages/${id}`));
+            ownSave = false;
             continue;
           }
           throw err;
@@ -375,6 +400,7 @@ export class PageEditor implements OnDestroy {
         // so the conflict check still sees every DM change the player's keystrokes are not based on.
         theirsBase = edited;
         server = saved;
+        ownSave = true;
         base = edited;
       }
       // Repeated misses (someone saves continuously): put everything back and show the banner — only while the
@@ -401,13 +427,18 @@ export class PageEditor implements OnDestroy {
   protected async copyMyText() {
     const body = this.page()?.body as BlockDocument | null;
     if (!body) return;
-    const text = this.conflictIds()
-      .map((id) => {
-        const node = findBlock(body, id);
-        return node ? blockText(node) : '';
-      })
-      .filter(Boolean)
-      .join('\n\n');
+    // 1.7.1 (C9): the parked state (no per-block conflicts — e.g. an unmergeable block order) has no ids to
+    // copy, so the offer falls back to the whole document; the parked copy says Reload discards the text.
+    const ids = this.conflictIds();
+    const text = ids.length
+      ? ids
+          .map((id) => {
+            const node = findBlock(body, id);
+            return node ? blockText(node) : '';
+          })
+          .filter(Boolean)
+          .join('\n\n')
+      : wholeDocText(body);
     try {
       await navigator.clipboard.writeText(text);
       this.copied.set(true);
@@ -421,6 +452,7 @@ export class PageEditor implements OnDestroy {
   private clearConflict() {
     this.conflictIds.set([]);
     this.conflictTheirs.set(null);
+    this.conflictTheirsRevision.set(null);
     this.conflictChoices.set({});
     this.conflictNote.set('');
     this.parkedReason.set('');
@@ -432,6 +464,9 @@ export class PageEditor implements OnDestroy {
    * document; until then the autosave stays stopped (a conflict is never saved over).
    */
   protected async chooseConflict(id: string, choice: ConflictChoice) {
+    // 1.7.1 (C4): a rebase already in flight owns the banner — a choice made now would be applied against
+    // a theirs the in-flight rebase has already moved past.
+    if (this.rebasing()) return;
     this.conflictChoices.update((m) => ({ ...m, [id]: choice }));
     this.conflictNote.set('');
     const ids = this.conflictIds();
@@ -756,6 +791,9 @@ export class PageEditor implements OnDestroy {
    * copy, or parked with a reason such as a same-level reorder) discards deliberately, as the old button did.
    */
   protected async reloadAfterConflict() {
+    // A rebase in flight owns the banner (C4, extended to Reload by the 1.7.1 review): reloading mid-rebase
+    // would clear the banner state and pending while the loop continues, resurrecting discarded edits.
+    if (this.rebasing()) return;
     // A per-block conflict or a parked reorder: Reload deliberately takes the other side's version.
     // A plain mergeable 409 rebases instead (F1.2).
     if (this.conflictIds().length || this.parkedReason()) {
@@ -843,6 +881,11 @@ function blockText(node: BlockNode): string {
   };
   collect(node);
   return parts.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+/** The plain text of a whole document — every top-level block's subtree, one block per paragraph. */
+function wholeDocText(doc: BlockDocument): string {
+  return (doc.content ?? []).map(blockText).filter(Boolean).join('\n\n');
 }
 
 function withoutNulls(values: Record<string, unknown>): Record<string, unknown> {
