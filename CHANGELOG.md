@@ -9,6 +9,43 @@ Before you update, read the entries between your version and the new one, and
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-29
+
+A patch release: the conflict-banner race fixes and copy-honesty improvements deferred from the 1.7.0
+pre-push review (owner decision D63). **One app-schema migration runs automatically on start: an additive
+index on `page_revisions (campaign_id, created_at)`** (SQLite `0012` + Postgres `0008`), which speeds the
+activity feed's campaign-wide read. It changes no data; updating from a populated 1.7.0 volume was drilled
+and loses nothing. Back up first as for any update ([Updating](README.md#updating)).
+
+### Fixed
+
+- **A conflict-banner choice made while a rebase was running could be applied stale** (deferred from the
+  1.7.0 pre-push review): the choose buttons are now disabled while a rebase runs and the handler ignores
+  clicks mid-rebase; the Reload button is guarded the same way.
+- **Choices could be applied against a version the banner never showed**: if the other side saved again
+  while you were choosing, the banner now re-parks with the fresh versions and says so, instead of applying
+  choices made against the older one. (The check ignores revision moves caused by your own save.)
+- **A "choose mine" re-insertion could write back server-owned block state** (`revealed`/`visibility`):
+  re-inserted blocks now carry content and position only; the server applies its own defaults on save.
+- **Conflict-banner copy could mislead**: choosing "theirs" on a block you deleted now says it restores the
+  block with its whole subtree; the parked-reorder message states that Reload discards the unsaved text
+  (not just the order); and the parked banner gains a Copy-my-text offer that copies the whole on-screen
+  document.
+- **The player feed's window was implicit**: "What's new" now names the window the server returned
+  ("What's new since Today 14:32") instead of only "since your last visit".
+
+### Changed
+
+- The MCP `update_page` description states that a write given without a revision applies to the page's
+  current version at call time (the re-apply-once-on-409 behavior itself shipped in 1.7.0 and is now
+  covered by a deterministic test).
+
+### Notes
+
+- The remaining pre-push review findings (reference-search snippets, `fromGeneric` resolution,
+  `dragonMundaneItems`, invite-step semantics and the smaller deferred items) moved to release 1.8 per
+  the owner's scope decision (D63); nothing in this patch changes stored data beyond the additive index.
+
 ## [1.7.0] - 2026-12-28
 
 Stay in sync: the campaign activity feed, generators from the 5etools data, merge on edit conflict,
