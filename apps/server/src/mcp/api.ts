@@ -60,6 +60,19 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Test hook (set by tests only; null in production): runs before every internal request the MCP tools make,
+ * so a test can stage a concurrent save between a tool's refetch and its patch — a deterministic 409
+ * without a timing race (1.7.1 T3). The object stays module-private: production code gets no mutable
+ * handle, only the explicitly test-named setter below (AppSec 1.7.1 review minor).
+ */
+const apiTestHook: { beforeRequest: ((method: string, url: string) => void | Promise<void>) | null } = { beforeRequest: null };
+
+/** Test-only: install (or clear, with null) the hook that runs before every internal tool request. */
+export function __setApiTestHook(hook: ((method: string, url: string) => void | Promise<void>) | null): void {
+  apiTestHook.beforeRequest = hook;
+}
+
 /** Builds an API path, encoding every value so ids from the model can't change the path; `.` and `..` segments are rejected. */
 export function path(strings: TemplateStringsArray, ...values: (string | number)[]): string {
   return strings.reduce((out, s, i) => {
@@ -100,6 +113,7 @@ export class Api {
 
   async request<T>(method: string, url: string, body?: unknown, query?: Record<string, string | number | undefined>): Promise<T> {
     if (!isAllowed(method, url)) throw new ApiError(403, `Not available to AI assistants: ${method} ${url}`, null);
+    await apiTestHook.beforeRequest?.(method, url);
     const params = new URLSearchParams(Object.entries(query ?? {}).flatMap(([k, v]): [string, string][] => (v === undefined || v === '' ? [] : [[k, String(v)]])));
     const target = `http://internal${url}${params.size ? `?${params}` : ''}`;
     const res = await this.app.request(

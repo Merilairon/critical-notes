@@ -3,7 +3,7 @@ import type { Client } from '@modelcontextprotocol/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { apiTokens } from '../src/db/schema';
 import { hashToken, internalAuth } from '../src/auth/session';
-import { Api } from '../src/mcp/api';
+import { Api, __setApiTestHook } from '../src/mcp/api';
 import { HOMEBREW_WARMUP_TIMEOUT, warmHomebrewValidator, createFixture, createSignedInApp, TestClient, type Fixture, type TestApp } from './helpers';
 import { callTool, makeToken, mcpClient } from './mcp-client';
 
@@ -152,6 +152,37 @@ describe('pages through MCP', () => {
     expect(stale.text).toContain('read it again');
     const ambiguous = await callTool(mcp, 'update_page', { campaignId, pageId: npcId, edits: [{ find: 'e', replace: 'E' }] });
     expect(ambiguous.text).toContain('more than once');
+  });
+
+  it('a revision-less write that hits a 409 re-applies once onto the newer version and says so in warnings (1.7.1 T3)', async () => {
+    const created = await callTool(mcp, 'create_page', { campaignId, title: 'Race page', type: 'npc', markdown: 'Original text.' });
+    const pageId = created.data.id as string;
+    // Stage a concurrent save between the tool's refetch and its patch, through the api test hook — deterministic, no timing race
+    let staged = false;
+    __setApiTestHook(async (method, url) => {
+      if (staged || method !== 'PATCH' || !url.endsWith(`/pages/${pageId}`)) return;
+      staged = true;
+      const current = (await dm.get(`${base()}/pages/${pageId}`)).body as { revision: number; body: { content: unknown[] } };
+      const res = await dm.patch(`${base()}/pages/${pageId}`, {
+        revision: current.revision,
+        title: 'Saved in between',
+        body: { type: 'doc', content: [...current.body.content, { type: 'paragraph', attrs: { id: 'staged1' }, content: [{ type: 'text', text: 'Staged paragraph' }] }] },
+      });
+      expect(res.status).toBe(200);
+    });
+    try {
+      const res = await callTool(mcp, 'update_page', { campaignId, pageId, edits: [{ find: 'Original', replace: 'Edited' }] });
+      expect(staged).toBe(true);
+      expect(res.isError).toBe(false);
+      expect(res.data.warnings).toEqual([expect.stringContaining('re-applied once onto the newer version')]);
+      const after = (await dm.get(`${base()}/pages/${pageId}`)).body as { title: string; revision: number; body: unknown };
+      expect(after.title).toBe('Saved in between'); // the concurrent save survived the retry
+      expect(after.revision).toBe(res.data.revision);
+      expect(JSON.stringify(after.body)).toContain('Staged paragraph'); // the retry read the newer version…
+      expect(JSON.stringify(after.body)).toContain('Edited'); // …and re-applied the edit onto it
+    } finally {
+      __setApiTestHook(null);
+    }
   });
 
   it('moves, deletes and restores pages', async () => {
