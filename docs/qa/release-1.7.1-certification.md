@@ -4,9 +4,9 @@
 |---|---|
 | Release | 1.7.1 (patch on 1.7.0 — Stay in sync) |
 | Certified | 2026-12-29 |
-| Tree | the working tree at certification (T1–T5 + review-minor fixes + version bump + CHANGELOG); every gate leg below ran on this code state — no app-code change between the tested tree and the tree to be tagged |
+| Tree | the tagged tree `0ed4341` (version bump + CHANGELOG + records on top of the tested code) — **no app-code change between the tested tree and the tagged tree**; the full gate was re-run on the exact tagged tree after tagging (green, below) |
 | Plan | [docs/plans/1.7.1.md](../plans/1.7.1.md) · task notes: [1.7.1-T1](../plans/notes/1.7.1-T1.md) · [T2](../plans/notes/1.7.1-T2.md) · [T3](../plans/notes/1.7.1-T3.md) · [T4](../plans/notes/1.7.1-T4.md) · [T5](../plans/notes/1.7.1-T5.md) |
-| Owner decisions | D63 (2026-12-28): 1.7.1 scope = the base list only (T1–T5 below); all optional items move to 1.8 · push/tag go-ahead: **asked at this gate, pending** |
+| Owner decisions | D63 (2026-12-28): 1.7.1 scope = the base list only (T1–T5 below); all optional items move to 1.8 · push/tag go-ahead: **granted 2026-12-29** ("Push + tag now") |
 
 ## Scope (D63 base list)
 
@@ -56,8 +56,8 @@ Full details in the task notes (links above). Planted-bug proofs: the T3 warning
 
 ## Remaining before tag
 
-All legs done 2026-12-29 on the final tree (gate, e2e ×3, Docker e2e, restore drill, upgrade drill) and all four reviews PASS with minors fixed. **Owner go-ahead for push + tag `v1.7.1`: pending.**
+None — all legs done 2026-12-29 (gate, e2e ×3, Docker e2e, restore drill, upgrade drill), all four reviews PASS with minors fixed, and the **full gate re-run on the exact tagged tree `0ed4341` after tagging: typecheck + lint clean, root 80 files / 1756 tests + web 69 files / 820 tests, exit 0**. Owner granted push + tag 2026-12-29.
 
 ## Shipment record
 
-(to be completed at shipment)
+- **2026-12-29:** annotated tag `v1.7.1` on `0ed4341`; `main` pushed (`c2bef4e..0ed4341` — all of release 1.7.1's seven commits) and the tag pushed. CI run `52487601785` success (3m22s), CodeQL run `52487600628` success (2m50s), release workflow run `52487604419` success (7m39s). GitHub Release **Critical Notes 1.7.1** published 2026-12-29T09:13:08Z (not draft, not prerelease). Image `ghcr.io/merilairon/critical-notes:1.7.1` multi-arch (`linux/amd64`, `linux/arm64`; index digest `sha256:a8385e62…`) pulled without credentials and healthy (`{"ok":true,"version":"1.7.1"}`); `latest` moved to the same digest `sha256:a8385e62…`. Shipment recorded in `docs/STATUS.md` and the PROJECT.md release table.
