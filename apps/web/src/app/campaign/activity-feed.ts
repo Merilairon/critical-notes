@@ -78,7 +78,7 @@ function who(e: ActivityEntry): string {
   template: `
     <section class="mt-6" aria-labelledby="cn-activity-heading">
       <h2 id="cn-activity-heading" class="mb-2 text-xs font-semibold tracking-wide text-muted uppercase">
-        {{ store.isGm() ? 'Activity' : "What's new since your last visit" }}
+        {{ heading() }}
       </h2>
       @if (error()) {
         <p class="rounded-lg border border-line bg-panel px-3 py-2 text-sm" role="alert">
@@ -99,7 +99,7 @@ function who(e: ActivityEntry): string {
             </li>
           } @empty {
             <li class="px-3 py-3 text-sm text-muted">
-              {{ store.isGm() ? 'No activity yet — new pages and edits will show here.' : 'Nothing new since your last visit.' }}
+              {{ emptyText() }}
             </li>
           }
         </ul>
@@ -123,6 +123,9 @@ export class ActivityFeedComponent {
 
   protected readonly entries = signal<ActivityEntry[]>([]);
   protected readonly nextCursor = signal<string | null>(null);
+  /** Player mode only: the window start the server returned — the marker value before this read moved it.
+   *  `undefined` until the first load settles (a returning player must not briefly see the implicit copy). */
+  protected readonly since = signal<number | null | undefined>(undefined);
   protected readonly loading = signal(true);
   protected readonly loadingMore = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -134,6 +137,22 @@ export class ActivityFeedComponent {
   protected readonly verb = (e: ActivityEntry) => CAUSE_VERB[e.cause] ?? 'changed';
   protected readonly when = (ms: number) => whenText(ms);
   protected readonly iso = (ms: number) => new Date(ms).toISOString();
+  /** 1.7.1 T5: the player's heading names the honest window the server returned, not an implicit "last visit".
+   *  While the first load is in flight no window is known yet, so the heading stays neutral. */
+  protected readonly heading = () => {
+    if (this.store.isGm()) return 'Activity';
+    const s = this.since();
+    if (s === undefined) return "What's new";
+    return s === null ? "What's new since your last visit" : `What's new since ${whenText(s)}`;
+  };
+  protected readonly emptyText = () => {
+    if (this.store.isGm()) return 'No activity yet — new pages and edits will show here.';
+    const s = this.since();
+    // Rendered only once the owning load settled (a stale load cannot clear loading, see load()); an
+    // undefined here would need the campaign to switch between the id check and the render — treat it as
+    // the never-read case rather than claim a window that was never returned.
+    return s === null || s === undefined ? 'Nothing new since your last visit.' : `Nothing new since ${whenText(s)}.`;
+  };
 
   private loaded = false;
   private refreshing = false;
@@ -186,11 +205,16 @@ export class ActivityFeedComponent {
       if (this.store.id() !== id) return; // G10.1 review: a slow answer for campaign A must not land on B
       this.entries.set(feed.entries);
       this.nextCursor.set(feed.nextCursor);
+      // The window start belongs to the loaded head; live refreshes prepend within it, so it is not moved here
+      this.since.set(feed.since);
       this.loaded = true;
     } catch (e) {
-      this.error.set(errorMessage(e));
+      // A stale answer (the campaign switched mid-flight) must not land its error on the new campaign either
+      if (this.store.id() === id) this.error.set(errorMessage(e));
     } finally {
-      this.loading.set(false);
+      // Only the load that owns the current campaign clears the flag: a stale load's finally must not
+      // clobber a newer load's loading=true (1.7.1 review minor — it exposed the empty state mid-load).
+      if (this.store.id() === id) this.loading.set(false);
     }
   }
 

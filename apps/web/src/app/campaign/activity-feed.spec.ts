@@ -5,6 +5,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ActivityFeedComponent, type ActivityEntry, type ActivityFeed } from './activity-feed';
 import { CampaignStore } from './campaign.store';
+import { whenText } from './history-panel';
 import { LiveService } from './live/live.service';
 
 const settle = () => new Promise((r) => setTimeout(r));
@@ -35,6 +36,7 @@ interface Mounted {
   fixture: ComponentFixture<ActivityFeedComponent>;
   http: HttpTestingController;
   el: HTMLElement;
+  id: ReturnType<typeof signal<string>>;
   isGm: ReturnType<typeof signal<boolean>>;
   pageUpdated: ReturnType<typeof signal<{ pageId: string; seq: number } | null>>;
   newPages: ReturnType<typeof signal<ReadonlySet<string>>>;
@@ -42,6 +44,7 @@ interface Mounted {
 }
 
 function mount(gm = true): Mounted {
+  const id = signal('c1');
   const isGm = signal(gm);
   const pageUpdated = signal<{ pageId: string; seq: number } | null>(null);
   const newPages = signal<ReadonlySet<string>>(new Set());
@@ -51,19 +54,19 @@ function mount(gm = true): Mounted {
       provideRouter([]),
       provideHttpClient(),
       provideHttpClientTesting(),
-      { provide: CampaignStore, useValue: { id: signal('c1'), isGm, pages } },
+      { provide: CampaignStore, useValue: { id, isGm, pages } },
       { provide: LiveService, useValue: { pageUpdated, newPages } },
     ],
   });
   const fixture = TestBed.createComponent(ActivityFeedComponent);
   const http = TestBed.inject(HttpTestingController);
   fixture.detectChanges();
-  return { fixture, http, el: fixture.nativeElement as HTMLElement, isGm, pageUpdated, newPages, pages };
+  return { fixture, http, el: fixture.nativeElement as HTMLElement, id, isGm, pageUpdated, newPages, pages };
 }
 
 /** The one activity request in flight (the head refetch or a page). */
-function activityReq(http: HttpTestingController): TestRequest {
-  const reqs = http.match((r) => r.url.includes('/api/campaigns/c1/activity'));
+function activityReq(http: HttpTestingController, cid = 'c1'): TestRequest {
+  const reqs = http.match((r) => r.url.includes(`/api/campaigns/${cid}/activity`));
   expect(reqs.length, 'one activity request').toBe(1);
   return reqs[0];
 }
@@ -106,13 +109,26 @@ describe('ActivityFeedComponent (N2.3)', () => {
     expect([...m.el.querySelectorAll('button')].map((b) => b.textContent)).not.toContain('Older activity');
   });
 
-  it('renders the player contract: the what-is-new heading and empty state', async () => {
+  it('renders the player contract: the what-is-new heading and empty state when the feed was never read', async () => {
     const m = mount(false);
     await tick(m.fixture);
-    activityReq(m.http).flush(feed([], null, 12345));
+    activityReq(m.http).flush(feed([], null, null));
     await tick(m.fixture);
     expect(m.el.querySelector('h2')?.textContent).toContain("What's new since your last visit");
     expect(m.el.textContent).toContain('Nothing new since your last visit.');
+  });
+
+  it('names the window the server returned in the player heading and empty state (1.7.1 T5)', async () => {
+    const m = mount(false);
+    await tick(m.fixture);
+    // While the first load is in flight no window is known: the heading stays neutral, not the implicit copy
+    expect(m.el.querySelector('h2')?.textContent?.trim()).toBe("What's new");
+    activityReq(m.http).flush(feed([], null, T0));
+    await tick(m.fixture);
+    const window = whenText(T0);
+    expect(m.el.querySelector('h2')?.textContent).toContain(`What's new since ${window}`);
+    expect(m.el.querySelector('h2')?.textContent).not.toContain('your last visit');
+    expect(m.el.textContent).toContain(`Nothing new since ${window}.`);
   });
 
   it('paginates with the cursor: Older activity appends and the button follows nextCursor', async () => {
@@ -185,5 +201,24 @@ describe('ActivityFeedComponent (N2.3)', () => {
     await tick(m.fixture);
     expect(m.el.querySelectorAll('li')).toHaveLength(1);
     expect(m.el.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('a stale load answer neither lands nor clears the new campaign load (1.7.1 review minor)', async () => {
+    const m = mount(false);
+    await tick(m.fixture);
+    const stale = activityReq(m.http); // campaign c1's load in flight
+    m.id.set('c2'); // the user switches campaign: c2's load starts
+    await tick(m.fixture);
+    expect(m.el.textContent).toContain('Loading activity');
+    stale.flush(feed([entry({ pageTitle: 'Campaign A page' })])); // the stale c1 answer arrives now
+    await tick(m.fixture);
+    // It must not land its entries, and its finally must not clear c2's loading flag
+    expect(m.el.textContent).toContain('Loading activity');
+    expect(m.el.textContent).not.toContain('Campaign A page');
+    expect(m.el.querySelectorAll('li')).toHaveLength(0);
+    activityReq(m.http, 'c2').flush(feed([entry({ pageTitle: 'Campaign B page' })]));
+    await tick(m.fixture);
+    expect(m.el.textContent).toContain('Campaign B page');
+    expect(m.el.textContent).not.toContain('Loading activity');
   });
 });
